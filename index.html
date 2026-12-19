@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USAAIO Prep Tool</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        canvas: '#0b0f19',
+                        surface: '#111827',
+                        surfaceHover: '#1f2937',
+                        borderSubtle: '#1f293d',
+                        borderCrisp: '#30363d',
+                        accent: '#818cf8',
+                        accentDim: 'rgba(129, 140, 248, 0.12)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #f3f4f6;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Smooth fade-in transition for switching tabs */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+            animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0f19;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- Sticky Header / Navbar -->
+    <header class="sticky top-0 z-50 bg-[#0b0f19]/80 backdrop-blur-md border-b border-[#30363d]">
+        <div class="max-w-[1000px] mx-auto px-4 sm:px-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pt-3 sm:pt-0 sm:h-16 gap-3 sm:gap-0">
+                
+                <!-- Brand Title & Subtitle Badge -->
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-400 shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <h1 class="text-base font-semibold tracking-tight text-gray-100">USAAIO Prep</h1>
+                        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#161b22] text-gray-400 border border-[#30363d]">
+                            USA Artificial Intelligence Olympiad
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <nav class="flex items-center gap-1 sm:h-full" role="tablist" aria-label="USAAIO Prep Tabs">
+                    <button 
+                        id="tab-btn-1"
+                        type="button"
+                        role="tab"
+                        aria-selected="true"
+                        aria-controls="tab-1"
+                        data-tab="tab-1"
+                        class="tab-btn relative px-4 py-2.5 sm:py-0 sm:h-full text-sm font-medium transition-colors rounded-t-lg text-indigo-300 flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
+                    >
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 transition-opacity opacity-100 dot-indicator"></span>
+                        <span>Tab 1</span>
+                        <span class="active-bar absolute bottom-0 left-0 right-0 h-[2px] bg-indigo-400 rounded-t-full transition-all duration-200"></span>
+                    </button>
+
+                    <button 
+                        id="tab-btn-2"
+                        type="button"
+                        role="tab"
+                        aria-selected="false"
+                        aria-controls="tab-2"
+                        data-tab="tab-2"
+                        class="tab-btn relative px-4 py-2.5 sm:py-0 sm:h-full text-sm font-medium transition-colors rounded-t-lg text-gray-400 hover:text-gray-200 flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
+                    >
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 transition-opacity opacity-0 dot-indicator"></span>
+                        <span>Tab 2</span>
+                        <span class="active-bar absolute bottom-0 left-0 right-0 h-[2px] bg-transparent rounded-t-full transition-all duration-200"></span>
+                    </button>
+                </nav>
+
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 w-full max-w-[1000px] mx-auto px-4 sm:px-6 py-10 sm:py-12">
+
+        <!-- ======================================================= -->
+        <!-- TAB 1 CONTENT START                                     -->
+        <!-- Replace the starter card below with your Tab 1 feature. -->
+        <!-- ======================================================= -->
+        <section id="tab-1" role="tabpanel" aria-labelledby="tab-btn-1" class="tab-panel active">
+            <div class="rounded-xl bg-[#161b22]/60 border border-dashed border-[#30363d] p-10 sm:p-16 text-center flex flex-col items-center justify-center min-h-[380px]">
+                <div class="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-400/20 flex items-center justify-center text-indigo-400 mb-5">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                    </svg>
+                </div>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-400/20 mb-3">
+                    Tab 1
+                </span>
+                <h2 class="text-xl font-semibold text-gray-100 tracking-tight mb-2">
+                    Ready to implement
+                </h2>
+                <p class="text-sm text-gray-400 max-w-md leading-relaxed">
+                    This workspace is set up as a clean container for your first USAAIO prep module. Locate the <code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-indigo-300 text-xs">&lt;!-- TAB 1 CONTENT START --&gt;</code> marker in <code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-gray-300 text-xs">index.html</code> to drop in your feature.
+                </p>
+            </div>
+        </section>
+        <!-- TAB 1 CONTENT END -->
+
+        <!-- ======================================================= -->
+        <!-- TAB 2 CONTENT START                                     -->
+        <!-- Replace the starter card below with your Tab 2 feature. -->
+        <!-- ======================================================= -->
+        <section id="tab-2" role="tabpanel" aria-labelledby="tab-btn-2" class="tab-panel">
+            <div class="rounded-xl bg-[#161b22]/60 border border-dashed border-[#30363d] p-10 sm:p-16 text-center flex flex-col items-center justify-center min-h-[380px]">
+                <div class="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-400/20 flex items-center justify-center text-indigo-400 mb-5">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+                    </svg>
+                </div>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-400/20 mb-3">
+                    Tab 2
+                </span>
+                <h2 class="text-xl font-semibold text-gray-100 tracking-tight mb-2">
+                    Ready to implement
+                </h2>
+                <p class="text-sm text-gray-400 max-w-md leading-relaxed">
+                    This workspace is set up as a clean container for your second USAAIO prep module. Locate the <code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-indigo-300 text-xs">&lt;!-- TAB 2 CONTENT START --&gt;</code> marker in <code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-gray-300 text-xs">index.html</code> to drop in your feature.
+                </p>
+            </div>
+        </section>
+        <!-- TAB 2 CONTENT END -->
+
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="border-t border-[#30363d]/60 mt-auto">
+        <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-500">
+            <p>USAAIO Prep Tool &bull; Dark Mode</p>
+            <p class="text-gray-600">Hosted on GitHub Pages</p>
+        </div>
+    </footer>
+
+    <!-- Interactive Tab Switching & URL Hash Sync -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            const tabPanels = document.querySelectorAll('.tab-panel');
+            const validTabs = Array.from(tabButtons).map(btn => btn.getAttribute('data-tab'));
+
+            /**
+             * Activates the target tab button and panel, and updates the URL hash.
+             * @param {string} tabId - The ID of the tab panel to display (e.g., 'tab-1').
+             * @param {boolean} updateHash - Whether to update the browser URL hash.
+             */
+            function switchTab(tabId, updateHash = true) {
+                if (!validTabs.includes(tabId)) {
+                    tabId = validTabs[0];
+                }
+
+                // Update buttons
+                tabButtons.forEach(btn => {
+                    const isActive = btn.getAttribute('data-tab') === tabId;
+                    const bar = btn.querySelector('.active-bar');
+                    const dot = btn.querySelector('.dot-indicator');
+
+                    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+
+                    if (isActive) {
+                        btn.classList.remove('text-gray-400', 'hover:text-gray-200');
+                        btn.classList.add('text-indigo-300');
+                        if (bar) {
+                            bar.classList.remove('bg-transparent');
+                            bar.classList.add('bg-indigo-400');
+                        }
+                        if (dot) {
+                            dot.classList.remove('opacity-0');
+                            dot.classList.add('opacity-100');
+                        }
+                    } else {
+                        btn.classList.remove('text-indigo-300');
+                        btn.classList.add('text-gray-400', 'hover:text-gray-200');
+                        if (bar) {
+                            bar.classList.remove('bg-indigo-400');
+                            bar.classList.add('bg-transparent');
+                        }
+                        if (dot) {
+                            dot.classList.remove('opacity-100');
+                            dot.classList.add('opacity-0');
+                        }
+                    }
+                });
+
+                // Update panels
+                tabPanels.forEach(panel => {
+                    if (panel.id === tabId) {
+                        panel.classList.add('active');
+                    } else {
+                        panel.classList.remove('active');
+                    }
+                });
+
+                // Sync URL hash without triggering page jump
+                if (updateHash && window.location.hash !== `#${tabId}`) {
+                    history.replaceState(null, null, `#${tabId}`);
+                }
+            }
+
+            // Attach click listeners to tab buttons
+            tabButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetTab = btn.getAttribute('data-tab');
+                    switchTab(targetTab, true);
+                });
+            });
+
+            // Initialize active tab from URL hash on page load
+            const initialHash = window.location.hash.replace('#', '');
+            if (initialHash && validTabs.includes(initialHash)) {
+                switchTab(initialHash, false);
+            } else {
+                switchTab('tab-1', false);
+            }
+
+            // Handle manual hash changes (e.g., browser back/forward)
+            window.addEventListener('hashchange', () => {
+                const newHash = window.location.hash.replace('#', '');
+                if (newHash && validTabs.includes(newHash)) {
+                    switchTab(newHash, false);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
