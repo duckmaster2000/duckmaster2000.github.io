@@ -1,0 +1,7 @@
+# Made by render.py: the website keeps finished renders in the "lecture-renders" release, not in git.
+build/
+rendered/
+media/
+manim.cfg
+__pycache__/
+*.pyc

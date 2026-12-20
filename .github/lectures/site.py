@@ -1,0 +1,488 @@
+"""Render lectures and build the website.  Run by .github/workflows/lectures.yml.
+
+    python .github/lectures/site.py plan                    which lectures need rendering (to $GITHUB_OUTPUT)
+    python .github/lectures/site.py render SLUG Q HASH      render one lecture into out/
+    python .github/lectures/site.py publish                 keep the renders, build _site/ for GitHub Pages
+
+A lecture is a folder manim-teaching/lectures/SLUG/ with lecture.py and meta.json.  It is on the website when
+its meta.json says "website": true; "web_quality" is l (480p), m (720p) or h (1080p).
+
+Finished renders are kept as assets of one GitHub release, "lecture-renders": SLUG.tar for each lecture plus
+state.json, which records what each render was made from.  Videos therefore never go into the git history.
+A lecture is rendered again only when its code, the shared code it uses or its quality changes.
+Only runs on main write to the release and publish the website; runs on other branches render what changed
+and leave the built site as a downloadable artifact.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from collections import deque
+from pathlib import Path
+
+REPO = Path(os.environ.get("LECTURES_REPO") or Path(__file__).resolve().parents[2])
+ENGINE = REPO / "manim-teaching"
+OUT = REPO / "out"
+SITE = REPO / "_site"
+TAG = "lecture-renders"
+
+SLUG_RE = re.compile(r"[a-z][a-z0-9_]*\Z")
+QUALITIES = {"l": "480p", "m": "720p", "h": "1080p", "p": "1440p"}
+# Shared code whose change can change every render.
+ENGINE_FILES = ["render.py", "requirements.txt", "utils", "tools/package.py", "lectures/__init__.py"]
+# Not copied from the repository into the website.
+NOT_ON_SITE = {"manim-teaching", "_site", "out", "node_modules"}
+SITE_LIMIT = 1_000_000_000  # GitHub Pages refuses a site larger than 1 GB
+
+
+# ----------------------------------------------------------------------------------------------- GitHub glue
+def annotate(level, title, message=""):
+    """A message that GitHub shows on the run's page (and the teacher page reads)."""
+    def esc(s, extra=""):
+        s = s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        for ch in extra:
+            s = s.replace(ch, {":": "%3A", ",": "%2C"}[ch])
+        return s
+    print(f"::{level} title={esc(title, ':,')}::{esc(message or title)}", flush=True)
+
+
+def write_output(**values):
+    path = os.environ.get("GITHUB_OUTPUT")
+    lines = "".join(f"{k}={v}\n" for k, v in values.items())
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(lines)
+    else:
+        sys.stdout.write(lines)
+
+
+def write_summary(text):
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+    print(text)
+
+
+def on_main():
+    return os.environ.get("GITHUB_REF") == "refs/heads/main"
+
+
+def run_url():
+    server, repo, run = (os.environ.get(k, "") for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"))
+    return f"{server}/{repo}/actions/runs/{run}" if server and repo and run else ""
+
+
+def now():
+    return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+
+
+class Release:
+    """The "lecture-renders" release, through GitHub's gh command.
+
+    LECTURES_RELEASE_DIR=<folder> makes a plain folder stand in for it (used by the tests).
+    """
+
+    def __init__(self):
+        fake = os.environ.get("LECTURES_RELEASE_DIR")
+        self.fake = Path(fake) if fake else None
+        self.repo = os.environ.get("GITHUB_REPOSITORY", "")
+
+    def _gh(self, *args, check=True):
+        p = subprocess.run(["gh", *args, "-R", self.repo], capture_output=True, text=True)
+        if check and p.returncode:
+            raise SystemExit(f"gh {' '.join(args)} failed:\n{p.stderr.strip()}")
+        return p
+
+    def exists(self):
+        if self.fake:
+            return self.fake.is_dir()
+        p = self._gh("release", "view", TAG, "--json", "tagName", check=False)
+        if p.returncode == 0:
+            return True
+        if "not found" in (p.stderr + p.stdout).lower():
+            return False
+        raise SystemExit(f"Could not look up the {TAG} release:\n{p.stderr.strip()}")
+
+    def ensure(self):
+        if self.fake:
+            self.fake.mkdir(parents=True, exist_ok=True)
+        elif not self.exists():
+            self._gh("release", "create", TAG, "--title", "Lecture renders", "--latest=false",
+                     "--target", os.environ.get("GITHUB_SHA", "main"),
+                     "--notes", "Rendered lectures for the website, kept here by the Lectures workflow. "
+                                "Each SLUG.tar is one packaged lecture; state.json says what it was rendered from. "
+                                "Do not edit by hand: delete an asset to make that lecture render again.")
+
+    def download(self, name, folder):
+        """Path of the downloaded asset, or None when the release or the asset does not exist."""
+        folder.mkdir(parents=True, exist_ok=True)
+        if self.fake:
+            src = self.fake / name
+            if not src.is_file():
+                return None
+            shutil.copy2(src, folder / name)
+            return folder / name
+        p = self._gh("release", "download", TAG, "-p", name, "-D", str(folder), "--clobber", check=False)
+        if p.returncode == 0 and (folder / name).is_file():
+            return folder / name
+        msg = (p.stderr + p.stdout).lower()
+        if "not found" in msg or "no assets" in msg:
+            return None
+        raise SystemExit(f"Could not download {name} from the {TAG} release:\n{p.stderr.strip()}")
+
+    def upload(self, path):
+        if self.fake:
+            shutil.copy2(path, self.fake / path.name)
+        else:
+            self._gh("release", "upload", TAG, str(path), "--clobber")
+
+    def delete(self, name):
+        if self.fake:
+            (self.fake / name).unlink(missing_ok=True)
+        else:
+            p = self._gh("release", "delete-asset", TAG, name, "-y", check=False)
+            if p.returncode and "not found" not in (p.stderr + p.stdout).lower():
+                raise SystemExit(f"Could not delete {name} from the {TAG} release:\n{p.stderr.strip()}")
+
+
+def load_state(rel):
+    empty = {"version": 1, "lectures": {}}
+    if not rel.exists():
+        return empty
+    path = rel.download("state.json", REPO / ".downloads")
+    if path is None:
+        return empty
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state.setdefault("lectures", {})
+    return state
+
+
+# ------------------------------------------------------------------------------------------------- lectures
+def lectures():
+    """{slug: meta} for every lecture folder.  A meta.json that cannot be read gets a "_problem"."""
+    found = {}
+    for meta_path in sorted((ENGINE / "lectures").glob("*/meta.json")):
+        slug = meta_path.parent.name
+        if slug.startswith("_"):
+            continue  # support package shared by lectures, not a lecture
+        if not SLUG_RE.match(slug):
+            found[slug] = {"_problem": "The folder name must be lower case letters, digits and _ "
+                                       "(starting with a letter)."}
+            continue
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            if not isinstance(meta, dict):
+                raise ValueError("it is not a JSON object")
+        except (ValueError, UnicodeDecodeError) as e:
+            meta = {"_problem": f"meta.json cannot be read: {e}"}
+        if "_problem" not in meta:
+            q = str(meta.get("web_quality", "m"))
+            q = {v: k for k, v in QUALITIES.items()}.get(q, q)
+            if q not in QUALITIES:
+                meta["_problem"] = f'web_quality must be "l", "m" or "h", not "{meta.get("web_quality")}".'
+            elif not (meta.get("scene") or meta.get("scenes")):
+                meta["_problem"] = 'meta.json does not name the lecture\'s class ("scene").'
+            elif not (meta_path.parent / "lecture.py").is_file():
+                meta["_problem"] = "The folder has no lecture.py."
+            meta["_quality"] = q
+        found[slug] = meta
+    return found
+
+
+def _files(base):
+    if base.is_file():
+        return [base]
+    if not base.is_dir():
+        return []
+    return sorted(p for p in base.rglob("*") if p.is_file())
+
+
+def source_hash(slug, meta):
+    """Fingerprint of everything a render of this lecture depends on.
+
+    meta.json counts only for what changes the video (class names, support packages, quality): a new title or
+    description is applied to the published lecture without rendering it again.
+    """
+    h = hashlib.sha256()
+    key = {k: meta.get(k) for k in ("scene", "scenes", "requires")}
+    key["quality"] = meta.get("_quality")
+    h.update(json.dumps(key, sort_keys=True).encode())
+    requires = [p for p in (meta.get("requires") or []) if isinstance(p, str) and SLUG_RE.match(p.lstrip("_"))]
+    for rel in [f"lectures/{slug}", *(f"lectures/{p}" for p in requires), *ENGINE_FILES]:
+        for f in _files(ENGINE / rel):
+            r = f.relative_to(ENGINE).as_posix()
+            if "__pycache__" in f.parts or f.suffix in (".pyc", ".pyo") or f.name == ".DS_Store":
+                continue
+            if r == f"lectures/{slug}/meta.json":
+                continue
+            h.update(r.encode() + b"\0" + hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()[:16]
+
+
+def lecture_state(slug, meta, entry):
+    """What the website should say about a lecture: published / failed / waiting / hidden / problem."""
+    if "_problem" in meta:
+        return "problem"
+    if not meta.get("website"):
+        return "hidden"
+    h = source_hash(slug, meta)
+    if (entry.get("ok") or {}).get("hash") == h:
+        return "published"
+    if (entry.get("failed") or {}).get("hash") == h:
+        return "failed"
+    return "waiting"
+
+
+# ---------------------------------------------------------------------------------------------------- plan
+def cmd_plan():
+    state = load_state(Release())["lectures"]
+    only = os.environ.get("LECTURE", "").strip()
+    force = os.environ.get("FORCE", "").strip().lower() == "true"
+    lecs = lectures()
+    if only and only not in lecs:
+        annotate("error", "No such lecture", f"There is no lecture folder called '{only}'.")
+        return 1
+    if only and not lecs[only].get("website") and "_problem" not in lecs[only]:
+        annotate("error", "Not on the website", f"'{only}' is not set to show on the website "
+                                                 f'(its meta.json needs "website": true).')
+        return 1
+    jobs, rows = [], []
+    for slug, meta in lecs.items():
+        if only and slug != only:
+            continue
+        if "_problem" in meta:
+            if meta.get("website", True):
+                annotate("error", f"{slug} cannot be rendered", meta["_problem"])
+            rows.append((slug, "cannot render: " + meta["_problem"]))
+            continue
+        if not meta.get("website"):
+            continue
+        h = source_hash(slug, meta)
+        entry = state.get(slug, {})
+        if force:
+            why = "render requested"
+        elif (entry.get("ok") or {}).get("hash") == h:
+            rows.append((slug, "up to date"))
+            continue
+        elif (entry.get("failed") or {}).get("hash") == h:
+            rows.append((slug, "failed last time with this same code: change it, or run the workflow with "
+                               "'render even if nothing changed'"))
+            continue
+        else:
+            why = "changed" if entry else "new"
+        jobs.append({"slug": slug, "quality": meta["_quality"], "hash": h})
+        rows.append((slug, f"{why}: rendering at {QUALITIES[meta['_quality']]}"))
+    write_output(matrix=json.dumps(jobs), count=len(jobs))
+    write_summary("### Lectures\n\n| Lecture | |\n|---|---|\n"
+                  + "".join(f"| {s} | {w} |\n" for s, w in rows) if rows else "No lectures are on the website yet.")
+    return 0
+
+
+# -------------------------------------------------------------------------------------------------- render
+def error_text(lines, rc):
+    keep = [l for l in lines if l.strip()]
+    text = "\n".join(keep[-45:])
+    if len(text) > 6000:
+        text = text[-6000:]
+    return text or f"render.py stopped with exit code {rc} and printed nothing."
+
+
+def cmd_render(slug, quality, h):
+    if not SLUG_RE.match(slug) or quality not in QUALITIES:
+        raise SystemExit(f"bad lecture name or quality: {slug!r} {quality!r}")
+    OUT.mkdir(exist_ok=True)
+    (ENGINE / "manim.cfg").write_text("[CLI]\nprogress_bar = none\n", encoding="utf-8")  # keeps the log readable
+    env = dict(os.environ, PYTHONUNBUFFERED="1", COLUMNS="160", NO_COLOR="1", TERM="dumb")
+    started = time.time()
+    proc = subprocess.Popen([sys.executable, "-u", "render.py", slug, "-q", quality], cwd=ENGINE, env=env,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace")
+    tail = deque(maxlen=200)
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        tail.append(line.rstrip("\n").split("\r")[-1].rstrip())
+    rc = proc.wait()
+    result = {"slug": slug, "quality": quality, "hash": h, "commit": os.environ.get("GITHUB_SHA", ""),
+              "at": now(), "seconds": round(time.time() - started), "run": run_url()}
+    folder = ENGINE / "rendered" / slug
+    if rc == 0 and (folder / "manifest.json").is_file():
+        with tarfile.open(OUT / f"{slug}.tar", "w") as t:
+            t.add(folder, arcname=slug)
+        result.update(ok=True, bytes=sum(f.stat().st_size for f in _files(folder)))
+    else:
+        result.update(ok=False, error=error_text(tail, rc))
+        annotate("error", f"{slug} did not render", result["error"])
+    (OUT / f"{slug}.result.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+    return 0 if result["ok"] else 1
+
+
+# ------------------------------------------------------------------------------------------------- publish
+def _extract(tar_path, dest, slug):
+    with tarfile.open(tar_path) as t:
+        for m in t.getmembers():
+            parts = Path(m.name).parts
+            if not parts or parts[0] != slug or ".." in parts or m.issym() or m.islnk():
+                raise SystemExit(f"{tar_path.name} holds an unexpected file: {m.name}")
+        if hasattr(tarfile, "data_filter"):
+            t.extractall(dest, filter="data")
+        else:
+            t.extractall(dest)
+
+
+def _copy_site_files():
+    if SITE.exists():
+        shutil.rmtree(SITE)
+    SITE.mkdir()
+    for p in sorted(REPO.iterdir()):
+        if p.name.startswith(".") or p.name in NOT_ON_SITE:
+            continue
+        if p.is_dir():
+            shutil.copytree(p, SITE / p.name, ignore=shutil.ignore_patterns(".*", "__pycache__"))
+        else:
+            shutil.copy2(p, SITE / p.name)
+
+
+def _template():
+    """The new-lecture template, filled in, for the teacher page's download link."""
+    import ast  # read, not imported: importing it would need manim, which this job does not install
+    tree = ast.parse((ENGINE / "tools" / "scaffold.py").read_text(encoding="utf-8"))
+    TEMPLATE = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                    and any(getattr(t, "id", "") == "TEMPLATE" for t in n.targets))
+    title = "My Talk"
+    return (TEMPLATE.replace("__TITLE__", title).replace("__RULE__", "=" * len(title))
+            .replace("__SLUG__", "my_talk").replace("__CLASS__", "MyTalkLecture").replace("__AUTHOR__", "Your Name"))
+
+
+def cmd_publish():
+    rel = Release()
+    main = on_main()
+    state = load_state(rel)
+    lecs = lectures()
+    results = {}
+    for p in sorted(OUT.glob("*.result.json")) if OUT.is_dir() else []:
+        r = json.loads(p.read_text(encoding="utf-8"))
+        results[r["slug"]] = r
+
+    # 1. keep this run's renders
+    if main and any(r["ok"] for r in results.values()):
+        rel.ensure()
+    for slug, r in results.items():
+        entry = state["lectures"].setdefault(slug, {})
+        if r["ok"]:
+            if main:
+                rel.upload(OUT / f"{slug}.tar")
+            entry["ok"] = {k: r.get(k) for k in ("hash", "quality", "commit", "at", "seconds", "bytes", "run")}
+            entry.pop("failed", None)
+        else:
+            entry["failed"] = {k: r.get(k) for k in ("hash", "quality", "commit", "at", "error", "run")}
+
+    # 2. build the site
+    _copy_site_files()
+    lec_site = SITE / "lectures"
+    rendered = lec_site / "rendered"
+    rendered.mkdir(parents=True, exist_ok=True)
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    branch = os.environ.get("GITHUB_REF_NAME", "main")
+    index, status = [], {}
+    for slug, meta in lecs.items():
+        entry = state["lectures"].get(slug, {})
+        ok, failed = entry.get("ok") or {}, entry.get("failed") or {}
+        st = lecture_state(slug, meta, entry)
+        info = {"title": meta.get("title", slug), "author": meta.get("author", ""),
+                "website": bool(meta.get("website")), "quality": meta.get("_quality", ""), "state": st}
+        if st == "problem":
+            info["error"] = meta["_problem"]
+        if failed and st == "failed":
+            info.update(error=failed.get("error", ""), failed_at=failed.get("at"), failed_run=failed.get("run"))
+        live = False
+        if meta.get("website") and ok and "_problem" not in meta:
+            local = OUT / f"{slug}.tar"
+            tar = local if (results.get(slug) or {}).get("ok") and local.is_file() \
+                else rel.download(f"{slug}.tar", REPO / ".downloads")
+            if tar is None:
+                annotate("warning", f"{slug}: render missing",
+                         f"The {TAG} release has no {slug}.tar; the lecture will render again on the next run.")
+                state["lectures"][slug].pop("ok", None)
+                info["state"] = "waiting"
+            else:
+                _extract(tar, rendered, slug)
+                man_path = rendered / slug / "manifest.json"
+                man = json.loads(man_path.read_text(encoding="utf-8"))
+                for k in ("title", "author", "description"):  # edits to meta.json apply without a new render
+                    man[k] = meta.get(k, man.get(k, ""))
+                man_path.write_text(json.dumps(man, indent=1), encoding="utf-8")
+                live = True
+                index.append({
+                    "slug": slug, "title": man["title"], "author": man.get("author", ""),
+                    "description": man.get("description", ""), "slides": len(man["slides"]),
+                    "beats": len(man["beats"]),
+                    "minutes": round(sum(s.get("duration", 0) for s in man["slides"]) / 60, 1),
+                    "variants": {k: v["bytes"] for k, v in man["variants"].items()},
+                    "rendered": ok.get("at", ""), "thumb": f"rendered/{slug}/thumbs/000.jpg",
+                    "source": f"{server}/{repo}/blob/{branch}/manim-teaching/lectures/{slug}/lecture.py" if repo else "",
+                })
+                info.update(rendered_at=ok.get("at"), rendered_commit=ok.get("commit"), bytes=ok.get("bytes"))
+        info["live"] = live
+        status[slug] = info
+    index.sort(key=lambda e: e["title"].lower())
+    (rendered / "index.json").write_text(json.dumps(index, indent=1), encoding="utf-8")
+    (lec_site / "status.json").write_text(json.dumps(
+        {"updated": now(), "commit": os.environ.get("GITHUB_SHA", ""), "run": run_url(), "lectures": status},
+        indent=1), encoding="utf-8")
+    (lec_site / "template.py").write_text(_template(), encoding="utf-8")
+
+    size = sum(f.stat().st_size for f in _files(SITE))
+    if size > SITE_LIMIT:
+        annotate("error", "Website too large", f"The site would be {size / 1e6:.0f} MB; GitHub Pages allows 1000 MB. "
+                                               "Take a lecture off the website or use a lower quality.")
+        return 1
+    if size > 0.8 * SITE_LIMIT:
+        annotate("warning", "Website nearly full", f"The site is {size / 1e6:.0f} MB of the 1000 MB GitHub Pages allows.")
+
+    # 3. forget lectures that left the website, then save what the release now holds
+    gone = [s for s in state["lectures"] if s not in lecs or not lecs[s].get("website")]
+    if main:
+        for slug in gone:
+            rel.delete(f"{slug}.tar")
+            del state["lectures"][slug]
+        if results or gone or any(s.get("state") == "waiting" for s in status.values()):
+            rel.ensure()
+            path = REPO / ".downloads" / "state.json"
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(json.dumps(state, indent=1, sort_keys=True), encoding="utf-8")
+            rel.upload(path)
+
+    rows = "".join(f"| {s} | {i['state']} |\n" for s, i in status.items())
+    write_summary(f"### Website\n\n{len(index)} lecture(s) published, {size / 1e6:.0f} MB in all"
+                  + ("" if main else " (not published: this is not the main branch)") + "\n\n| Lecture | State |\n"
+                  "|---|---|\n" + rows)
+    return 0
+
+
+def main(argv):
+    if not argv:
+        print(__doc__)
+        return 2
+    cmd, args = argv[0], argv[1:]
+    if cmd == "plan":
+        return cmd_plan()
+    if cmd == "render" and len(args) == 3:
+        return cmd_render(*args)
+    if cmd == "publish":
+        return cmd_publish()
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

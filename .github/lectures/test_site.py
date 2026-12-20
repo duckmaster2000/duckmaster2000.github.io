@@ -1,0 +1,278 @@
+"""Tests for site.py:  python3 .github/lectures/test_site.py
+
+They copy the repository's lecture code into a temporary folder and use a plain folder in place of the
+GitHub release.  The render tests need a Python that has manim: set MANIM_PYTHON to it (they are skipped
+otherwise), e.g.  MANIM_PYTHON=~/Downloads/"Manim Teaching"/.venv/bin/python
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REAL_REPO = HERE.parents[1]
+SITE_PY = HERE / "site.py"
+MANIM_PYTHON = os.path.expanduser(os.environ.get("MANIM_PYTHON", ""))
+DEMO = "gradient_descent_intro"
+
+BROKEN = '''import sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from manim import *
+from utils.slides import BeatLecture
+
+
+class BrokenLecture(BeatLecture):
+    def main(self):
+        self.beat("Only beat", self.beat_0)
+
+    def beat_0(self):
+        self.play(Write(Text("hi")))
+        raise ValueError("deliberate mistake on line 16")
+'''
+
+
+class SiteTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="lectures_test_"))
+        self.repo = self.tmp / "repo"
+        self.release = self.tmp / "release"
+        self.repo.mkdir()
+        (self.repo / "index.html").write_text("<p>home</p>")
+        (self.repo / "css").mkdir()
+        (self.repo / "css" / "app.css").write_text("body{}")
+        (self.repo / ".github").mkdir()
+        (self.repo / ".github" / "secret.txt").write_text("not for the site")
+        shutil.copytree(REAL_REPO / "manim-teaching", self.repo / "manim-teaching",
+                        ignore=shutil.ignore_patterns("build", "rendered", "media", "__pycache__", "manim.cfg"))
+        # the big lecture would take minutes to render: keep only the demo
+        shutil.rmtree(self.repo / "manim-teaching" / "lectures" / "linear_regression")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # -- helpers ---------------------------------------------------------------------------------------
+    def run_site(self, *args, python=None, ref="refs/heads/main", **env):
+        out = self.tmp / "github_output"
+        out.write_text("")
+        e = dict(os.environ, LECTURES_REPO=str(self.repo), LECTURES_RELEASE_DIR=str(self.release),
+                 GITHUB_OUTPUT=str(out), GITHUB_REF=ref, GITHUB_REF_NAME=ref.rsplit("/", 1)[-1],
+                 GITHUB_SHA="abc123", GITHUB_REPOSITORY="owner/site", GITHUB_SERVER_URL="https://github.com",
+                 GITHUB_RUN_ID="42", **env)
+        e.pop("GITHUB_STEP_SUMMARY", None)
+        p = subprocess.run([python or sys.executable, str(SITE_PY), *args], env=e, capture_output=True, text=True)
+        outputs = dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
+        return p, outputs
+
+    def plan(self, **env):
+        p, o = self.run_site("plan", **env)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return {j["slug"]: j for j in json.loads(o["matrix"])}
+
+    def meta(self, slug):
+        return self.repo / "manim-teaching" / "lectures" / slug / "meta.json"
+
+    def set_meta(self, slug, **changes):
+        m = json.loads(self.meta(slug).read_text())
+        m.update(changes)
+        self.meta(slug).write_text(json.dumps(m))
+
+    def add_lecture(self, slug, text, **meta):
+        d = self.repo / "manim-teaching" / "lectures" / slug
+        d.mkdir()
+        (d / "__init__.py").write_text("")
+        (d / "lecture.py").write_text(text)
+        (d / "meta.json").write_text(json.dumps(dict({"title": slug, "scene": "BrokenLecture", "website": True}, **meta)))
+
+    def fake_render(self, slug, job, ok=True):
+        """What a render job leaves in out/, without running manim."""
+        out = self.repo / "out"
+        out.mkdir(exist_ok=True)
+        if ok:
+            src = self.tmp / "fake" / slug
+            (src / "thumbs").mkdir(parents=True, exist_ok=True)
+            (src / "clips" / "720p").mkdir(parents=True, exist_ok=True)
+            (src / "clips" / "720p" / "000.mp4").write_bytes(b"video")
+            (src / "thumbs" / "000.jpg").write_bytes(b"jpg")
+            (src / "manifest.json").write_text(json.dumps({
+                "slug": slug, "title": "Old title", "author": "", "description": "",
+                "variants": {"720p": {"bytes": 5, "dir": "clips/720p"}}, "beats": [{"index": 0, "slide": 0, "title": "B"}],
+                "slides": [{"i": 0, "beat": 0, "duration": 90.0}]}))
+            with tarfile.open(out / f"{slug}.tar", "w") as t:
+                t.add(src, arcname=slug)
+        result = {"slug": slug, "quality": job["quality"], "hash": job["hash"], "commit": "abc123", "at": "now",
+                  "seconds": 1, "ok": ok, "bytes": 10}
+        if not ok:
+            result["error"] = "ValueError: boom"
+        (out / f"{slug}.result.json").write_text(json.dumps(result))
+
+    def publish(self, ref="refs/heads/main"):
+        p, _ = self.run_site("publish", ref=ref)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        shutil.rmtree(self.repo / "out", ignore_errors=True)
+        site = self.repo / "_site" / "lectures"
+        return (json.loads((site / "rendered" / "index.json").read_text()),
+                json.loads((site / "status.json").read_text())["lectures"])
+
+    # -- tests ---------------------------------------------------------------------------------------------
+    def test_first_plan_renders_every_website_lecture(self):
+        jobs = self.plan()
+        self.assertEqual(list(jobs), [DEMO])
+        self.assertEqual(jobs[DEMO]["quality"], "m")
+
+    def test_lectures_not_on_the_website_are_left_alone(self):
+        self.set_meta(DEMO, website=False)
+        self.assertEqual(self.plan(), {})
+        index, status = self.publish()
+        self.assertEqual(index, [])
+        self.assertEqual(status[DEMO]["state"], "hidden")
+
+    def test_render_publish_and_up_to_date(self):
+        job = self.plan()[DEMO]
+        self.fake_render(DEMO, job)
+        index, status = self.publish()
+        self.assertEqual([e["slug"] for e in index], [DEMO])
+        self.assertEqual(index[0]["title"], "Gradient Descent in Three Steps")   # meta.json wins over the manifest
+        self.assertEqual(index[0]["minutes"], 1.5)
+        self.assertTrue(index[0]["source"].endswith(f"/owner/site/blob/main/manim-teaching/lectures/{DEMO}/lecture.py"))
+        self.assertEqual(status[DEMO]["state"], "published")
+        self.assertTrue((self.release / f"{DEMO}.tar").is_file())
+        site = self.repo / "_site"
+        self.assertTrue((site / "index.html").is_file() and (site / "css" / "app.css").is_file())
+        self.assertFalse((site / ".github").exists() or (site / "manim-teaching").exists())
+        self.assertTrue((site / "lectures" / "rendered" / DEMO / "clips" / "720p" / "000.mp4").is_file())
+        self.assertIn("class MyTalkLecture(BeatLecture)", (site / "lectures" / "template.py").read_text())
+        # nothing changed: nothing to render, and the next site still has the lecture (from the release)
+        self.assertEqual(self.plan(), {})
+        index, _ = self.publish()
+        self.assertEqual([e["slug"] for e in index], [DEMO])
+
+    def test_title_edit_needs_no_render_but_code_edit_does(self):
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        self.set_meta(DEMO, title="A New Title", description="new words")
+        self.assertEqual(self.plan(), {})
+        index, _ = self.publish()
+        self.assertEqual((index[0]["title"], index[0]["description"]), ("A New Title", "new words"))
+        man = json.loads((self.repo / "_site/lectures/rendered" / DEMO / "manifest.json").read_text())
+        self.assertEqual(man["title"], "A New Title")
+        lecture = self.repo / "manim-teaching/lectures" / DEMO / "lecture.py"
+        lecture.write_text(lecture.read_text() + "\n# changed\n")
+        self.assertEqual(list(self.plan()), [DEMO])
+
+    def test_quality_and_shared_code_count(self):
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        self.set_meta(DEMO, web_quality="1080p")         # the long names are accepted too
+        self.assertEqual(self.plan()[DEMO]["quality"], "h")
+        self.set_meta(DEMO, web_quality="m")
+        self.assertEqual(self.plan(), {})
+        style = self.repo / "manim-teaching/utils/style.py"
+        style.write_text(style.read_text() + "\n")
+        self.assertEqual(list(self.plan()), [DEMO])
+
+    def test_bad_meta_is_reported_not_rendered(self):
+        self.set_meta(DEMO, web_quality="4k")
+        p, o = self.run_site("plan")
+        self.assertEqual(json.loads(o["matrix"]), [])
+        self.assertIn("::error title=gradient_descent_intro cannot be rendered::web_quality", p.stdout)
+        _, status = self.publish()
+        self.assertEqual(status[DEMO]["state"], "problem")
+        self.meta(DEMO).write_text("{ not json")
+        _, status = self.publish()
+        self.assertIn("cannot be read", status[DEMO]["error"])
+
+    def test_failure_is_kept_and_not_retried_until_the_code_changes(self):
+        job = self.plan()[DEMO]
+        self.fake_render(DEMO, job)
+        self.publish()
+        lecture = self.repo / "manim-teaching/lectures" / DEMO / "lecture.py"
+        lecture.write_text(lecture.read_text() + "\n# broken now\n")
+        job = self.plan()[DEMO]
+        self.fake_render(DEMO, job, ok=False)
+        index, status = self.publish()
+        self.assertEqual(status[DEMO]["state"], "failed")
+        self.assertEqual(status[DEMO]["error"], "ValueError: boom")
+        self.assertTrue(status[DEMO]["live"], "the last good render stays on the website")
+        self.assertEqual([e["slug"] for e in index], [DEMO])
+        self.assertEqual(self.plan(), {})                             # same code: not tried again
+        self.assertEqual(list(self.plan(FORCE="true")), [DEMO])       # ... unless asked
+        self.assertEqual(list(self.plan(LECTURE=DEMO, FORCE="true")), [DEMO])
+
+    def test_removed_lecture_leaves_the_release(self):
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        self.set_meta(DEMO, website=False)
+        index, _ = self.publish()
+        self.assertEqual(index, [])
+        self.assertFalse((self.release / f"{DEMO}.tar").exists())
+        state = json.loads((self.release / "state.json").read_text())
+        self.assertNotIn(DEMO, state["lectures"])
+
+    def test_missing_asset_renders_again(self):
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        (self.release / f"{DEMO}.tar").unlink()
+        index, status = self.publish()
+        self.assertEqual(index, [])
+        self.assertEqual(status[DEMO]["state"], "waiting")
+        self.assertEqual(list(self.plan()), [DEMO])
+
+    def test_other_branches_never_write_the_release(self):
+        self.fake_render(DEMO, self.plan()[DEMO])
+        index, _ = self.publish(ref="refs/heads/lecture-site")
+        self.assertEqual([e["slug"] for e in index], [DEMO])
+        self.assertFalse(self.release.exists())
+        self.assertIn("/blob/lecture-site/", index[0]["source"])
+
+    def test_unknown_lecture_in_a_manual_run(self):
+        p, _ = self.run_site("plan", LECTURE="nope")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("no lecture folder called 'nope'", p.stdout)
+
+    def test_unsafe_tar_is_refused(self):
+        job = self.plan()[DEMO]
+        self.fake_render(DEMO, job)
+        out = self.repo / "out"
+        with tarfile.open(out / f"{DEMO}.tar", "w") as t:
+            (self.tmp / "evil.txt").write_text("x")
+            t.add(self.tmp / "evil.txt", arcname="../evil.txt")
+        p, _ = self.run_site("publish")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("unexpected file", p.stdout + p.stderr)
+
+    @unittest.skipUnless(MANIM_PYTHON and Path(MANIM_PYTHON).exists(), "set MANIM_PYTHON to a Python with manim")
+    def test_real_render_and_real_failure(self):
+        job = self.plan()[DEMO]
+        p, _ = self.run_site("render", DEMO, "l", job["hash"], python=MANIM_PYTHON)
+        self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
+        result = json.loads((self.repo / "out" / f"{DEMO}.result.json").read_text())
+        self.assertTrue(result["ok"])
+        with tarfile.open(self.repo / "out" / f"{DEMO}.tar") as t:
+            names = t.getnames()
+        self.assertIn(f"{DEMO}/manifest.json", names)
+        self.assertIn(f"{DEMO}/clips/480p/000.mp4", names)
+
+        self.add_lecture("broken_one", BROKEN)
+        job = self.plan()["broken_one"]
+        p, _ = self.run_site("render", "broken_one", job["quality"], job["hash"], python=MANIM_PYTHON)
+        self.assertEqual(p.returncode, 1)
+        result = json.loads((self.repo / "out" / "broken_one.result.json").read_text())
+        self.assertFalse(result["ok"])
+        self.assertIn("deliberate mistake", result["error"])
+        self.assertIn("::error title=broken_one did not render::", p.stdout)
+        index, status = self.publish()
+        self.assertEqual([e["slug"] for e in index], [DEMO])
+        self.assertEqual(status["broken_one"]["state"], "failed")
+        self.assertIn("deliberate mistake", status["broken_one"]["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

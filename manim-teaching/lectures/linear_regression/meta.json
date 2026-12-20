@@ -1,0 +1,8 @@
+{
+  "title": "Linear Regression and Basis Expansion",
+  "author": "Cooper Sigrist",
+  "scene": "LinearRegressionLecture",
+  "description": "Least squares, loss surfaces and the closed form, then basis expansion, overfitting and regularization.",
+  "website": true,
+  "web_quality": "m"
+}

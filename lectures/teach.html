@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher page · Lectures · USAAIO Prep</title>
+    <meta name="robots" content="noindex">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="lectures.css">
+    <script type="module" src="teach.js"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-row">
+            <a class="brand" href="../">USAAIO Prep</a>
+            <nav class="site-nav" aria-label="Site">
+                <a href="../">Lessons</a>
+                <a href="../builder.html">Model builder</a>
+                <a href="./">Lectures</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <noscript><p class="notice">The teacher page needs JavaScript.</p></noscript>
+
+        <div class="page-head">
+            <h1>Teacher page</h1>
+            <p>Upload a Manim lecture here and GitHub renders it and puts it on the <a href="./">Lectures</a> page, usually within a few minutes. Only people who can push to this site's GitHub repository can use it.</p>
+        </div>
+
+        <section class="panel" id="access">
+            <h2>GitHub access</h2>
+            <div id="signed-out">
+                <p class="lead">This page changes the website by committing to its GitHub repository, so it needs a GitHub token that can push there. The token is kept in this browser and only ever sent to GitHub.</p>
+                <label class="field" id="repo-field">
+                    <span>Repository</span>
+                    <input id="repo" type="text" class="mono" placeholder="owner/name" spellcheck="false" autocomplete="off">
+                </label>
+                <label class="field" id="api-field" hidden>
+                    <span>API address (testing on this computer only)</span>
+                    <input id="api" type="url" class="mono" placeholder="https://api.github.com" spellcheck="false">
+                </label>
+                <label class="field">
+                    <span>Token</span>
+                    <input id="token" type="password" placeholder="ghp_… or github_pat_…" spellcheck="false" autocomplete="off">
+                </label>
+                <div class="row">
+                    <button id="connect" class="btn" type="button">Connect</button>
+                    <label class="check"><input id="remember" type="checkbox"> Remember on this computer</label>
+                </div>
+                <p id="access-msg" class="message" hidden></p>
+                <details class="help" style="margin-top: 16px">
+                    <summary>How to make a token</summary>
+                    <ol>
+                        <li>Open <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Lecture%20uploads" target="_blank" rel="noopener">a new classic token on GitHub</a> (sign in first). The <b>repo</b> box is already ticked.</li>
+                        <li>Choose when it expires, then click <b>Generate token</b> at the bottom.</li>
+                        <li>Copy the token (it starts with <code>ghp_</code>) and paste it above.</li>
+                    </ol>
+                    <p>If you own the repository you can use a fine-grained token instead: limit it to this repository and set <b>Contents</b> and <b>Actions</b> to <b>Read and write</b>.</p>
+                </details>
+            </div>
+            <div id="signed-in" hidden>
+                <div class="signed-in">
+                    <span class="who" id="who"></span>
+                    <span class="where" id="where"></span>
+                    <button id="disconnect" class="btn-quiet bordered" type="button">Disconnect</button>
+                </div>
+                <p id="setup-msg" class="message bad" hidden></p>
+            </div>
+        </section>
+
+        <section class="panel" id="add" hidden>
+            <h2>Add a lecture</h2>
+            <p class="lead">Choose a lecture file: a <code>.py</code> file with a class based on <code>BeatLecture</code> (start from <a href="template.py" download="my_talk.py">the template</a>), or a lecture exported from the desktop app. Uploading to a folder name that is already used replaces that lecture.</p>
+            <div id="drop" class="file-pick">
+                <button id="choose" class="btn-quiet bordered" type="button">Choose file…</button>
+                <span id="file-what" class="what">or drop a .py file here</span>
+                <input id="file" type="file" accept=".py" hidden>
+            </div>
+            <div id="upload-form" hidden>
+                <div class="cols">
+                    <label class="field"><span>Title</span><input id="f-title" type="text"></label>
+                    <label class="field">
+                        <span>Folder name</span>
+                        <input id="f-slug" type="text" class="mono" spellcheck="false" autocomplete="off">
+                        <small id="slug-note">Lower case letters, digits and _. It names the lecture's folder and its web address.</small>
+                    </label>
+                    <label class="field"><span>Author</span><input id="f-author" type="text"></label>
+                    <div class="field">
+                        <span class="field-label">Quality</span>
+                        <div id="f-quality"></div>
+                        <small>720p suits most lectures; 1080p files are about twice as large and take longer to render.</small>
+                    </div>
+                </div>
+                <label class="field"><span>Description</span><textarea id="f-desc" rows="2"></textarea></label>
+                <div class="row">
+                    <button id="upload" class="btn" type="button">Upload and render</button>
+                    <button id="cancel-upload" class="btn-quiet" type="button">Cancel</button>
+                </div>
+            </div>
+            <p id="add-msg" class="message" hidden></p>
+            <div id="run" class="run" hidden></div>
+        </section>
+
+        <section class="panel" id="lectures" hidden>
+            <div class="row" style="justify-content: space-between; margin-bottom: 14px">
+                <h2>Lectures</h2>
+                <button id="refresh" class="btn-quiet" type="button">Refresh</button>
+            </div>
+            <table class="lec-table">
+                <thead><tr><th>Lecture</th><th>Quality</th><th>On the website</th><th></th></tr></thead>
+                <tbody id="lec-rows"></tbody>
+            </table>
+            <p id="lec-msg" class="message" hidden></p>
+        </section>
+
+        <section class="panel" id="runs-panel" hidden>
+            <h2 style="margin-bottom: 10px">Recent renders</h2>
+            <ul id="runs" class="runs"></ul>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div><span>Renders run on GitHub Actions</span><a href="./">All lectures</a></div>
+    </footer>
+</body>
+</html>
