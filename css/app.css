@@ -75,6 +75,8 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 .tab-btn.text-gray-400 { color: var(--muted); }
 .tab-btn.text-gray-400:hover { color: var(--ink-2); }
 .tab-btn .active-bar.bg-indigo-400 { background: var(--accent); }
+.nav-link { color: var(--muted); text-decoration: none; }
+.nav-link:hover { color: var(--ink-2); }
 
 .mode-switch {
   display: inline-flex;

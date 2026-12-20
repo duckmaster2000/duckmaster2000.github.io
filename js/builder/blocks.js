@@ -1,0 +1,431 @@
+/*
+  Building blocks for the model builder.
+
+  Shapes follow PyTorch and leave out the batch dimension:
+    (F)        a vector of features
+    (C, L)     channels × length
+    (C, H, W)  an image: channels × height × width
+
+  TensorFlow.js stores images channels-last, so a (C, H, W) tensor is kept as
+  [H, W, C] inside the browser. Blocks that care about memory order
+  (Flatten, Reshape, Concat, Softmax, LayerNorm) convert, so every block gives
+  the same numbers PyTorch would.
+
+  Each block:
+    type, label, cat, help        name, palette group and one-line help
+    params                        editable attributes (shown in the inspector)
+    multiIn                       accepts more than one incoming connection
+    infer(inShapes, p)            output shape, or throws an Error with a message
+    count(inShapes, p, out)       number of trainable parameters
+    summary(p, inShapes)          short text on the block
+    tf(x, p, inShapes, out)       TensorFlow.js layers (x: symbolic tensor or array)
+    torch(p, inShapes)            PyTorch module, e.g. "nn.ReLU()"
+*/
+
+export const CATEGORIES = [
+  { id: 'io', label: 'Input', color: '#e2a65a' },
+  { id: 'linear', label: 'Linear', color: '#7fa7e8' },
+  { id: 'conv', label: 'Convolution', color: '#5fb8a6' },
+  { id: 'pool', label: 'Pooling & resizing', color: '#93c47d' },
+  { id: 'act', label: 'Activations', color: '#d98fc4' },
+  { id: 'norm', label: 'Normalization', color: '#a99be6' },
+  { id: 'reg', label: 'Regularization', color: '#9aaab8' },
+  { id: 'shape', label: 'Reshaping', color: '#cdb47c' },
+  { id: 'merge', label: 'Merge (skip connections)', color: '#68c2d6' },
+];
+
+const prod = (a) => a.reduce((x, y) => x * y, 1);
+export const fmtShape = (s) => (s ? '(' + s.join(', ') + (s.length === 1 ? ',' : '') + ')' : '?');
+const fmtShapeTuple = (s) => '(' + s.join(', ') + (s.length === 1 ? ',' : '') + ')';
+
+function fail(msg) { throw new Error(msg); }
+
+function one(inShapes) { return inShapes[0]; }
+
+function needRank(s, ranks, what) {
+  if (!ranks.includes(s.length)) {
+    if (ranks.length === 1 && ranks[0] === 3) fail(`${what} needs an image shaped (C, H, W), but gets ${fmtShape(s)}.`);
+    fail(`${what} can't take ${fmtShape(s)}.`);
+  }
+}
+
+// PyTorch's formula for conv and pool output size.
+function outSize(n, k, s, p, d) {
+  return Math.floor((n + 2 * p - d * (k - 1) - 1) / s) + 1;
+}
+
+export function parseShape(text, allowMinusOne) {
+  const parts = String(text).split(/[\s,×x()]+/).filter(Boolean);
+  if (!parts.length) fail('Enter a shape, such as 1, 28, 28.');
+  const nums = parts.map((t) => {
+    const n = Number(t);
+    if (!Number.isInteger(n) || (n < 1 && !(allowMinusOne && n === -1))) fail(`“${t}” isn't a valid size.`);
+    return n;
+  });
+  if (nums.length > 3) fail('Shapes can have at most 3 dimensions (C, H, W) besides the batch.');
+  if (nums.filter((n) => n === -1).length > 1) fail('Only one size can be -1.');
+  return nums;
+}
+
+/* ---------------------------------------------------- layout conversions (TF.js) */
+
+// [H,W,C] -> [C,H,W] and back. Permute dims are 1-based and leave out the batch.
+const toCHW = (x) => tf.layers.permute({ dims: [3, 1, 2] }).apply(x);
+const toHWC = (x) => tf.layers.permute({ dims: [2, 3, 1] }).apply(x);
+
+// Axis inside TF.js for PyTorch's dim=1 (the channel / feature dimension).
+function channelAxis(rank) {
+  if (rank === 3) return -1;  // stored [N,H,W,C]
+  if (rank === 2) return 1;   // stored [N,C,L]
+  return -1;                  // stored [N,F]
+}
+
+function padded(x, p) {
+  return p > 0 ? tf.layers.zeroPadding2d({ padding: [[p, p], [p, p]] }).apply(x) : x;
+}
+
+/* ------------------------------------------------------------------- helpers */
+
+const int = (key, label, def, min, max, hint) => ({ key, label, type: 'int', default: def, min, max, hint });
+const num = (key, label, def, min, max, step, hint) => ({ key, label, type: 'float', default: def, min, max, step, hint });
+const bool = (key, label, def, hint) => ({ key, label, type: 'bool', default: def, hint });
+const pick = (key, label, def, options, hint) => ({ key, label, type: 'select', default: def, options, hint });
+
+function activation(type, label, help, tfName, torchExpr, extra) {
+  return Object.assign({
+    type, label, cat: 'act', help,
+    params: [],
+    infer: (s) => one(s).slice(),
+    tf: (x) => tf.layers.activation({ activation: tfName }).apply(x),
+    torch: () => torchExpr,
+  }, extra || {});
+}
+
+/* -------------------------------------------------------------------- blocks */
+
+export const BLOCKS = [
+  {
+    type: 'Input', label: 'Input', cat: 'io',
+    help: 'Where the data enters. One sample, without the batch dimension.',
+    params: [
+      bool('match', 'Match the dataset', true, 'Use the shape of the dataset chosen in the Data tab.'),
+      { key: 'shape', label: 'Shape', type: 'shape', default: '1, 28, 28', hint: '(C, H, W) for images, or (F) for features.' },
+    ],
+    noInput: true,
+    infer: (_s, p) => parseShape(p.shape, false),
+    summary: () => '',
+  },
+
+  /* Linear */
+  {
+    type: 'Linear', label: 'Linear', cat: 'linear',
+    help: 'Fully connected layer: y = xWᵀ + b, applied to the last dimension.',
+    params: [int('out_features', 'Out features', 128, 1, 65536), bool('bias', 'Bias', true)],
+    infer(s, p) {
+      const x = one(s);
+      if (x.length === 3) fail(`Linear works on features, but gets the image ${fmtShape(x)}. Add a Flatten before it.`);
+      return x.slice(0, -1).concat([p.out_features]);
+    },
+    count: (s, p) => one(s).at(-1) * p.out_features + (p.bias ? p.out_features : 0),
+    summary: (p, s) => (s ? `${s[0].at(-1)} → ${p.out_features}` : `→ ${p.out_features}`),
+    tf: (x, p) => tf.layers.dense({ units: p.out_features, useBias: p.bias }).apply(x),
+    torch: (p, s) => `nn.Linear(${one(s).at(-1)}, ${p.out_features}${p.bias ? '' : ', bias=False'})`,
+  },
+
+  /* Convolution */
+  {
+    type: 'Conv2d', label: 'Conv2d', cat: 'conv',
+    help: 'Slides learned k×k filters over the image. Out size = ⌊(H + 2p − d(k−1) − 1)/s⌋ + 1.',
+    params: [
+      int('out_channels', 'Out channels', 32, 1, 4096),
+      int('kernel_size', 'Kernel size', 3, 1, 31),
+      int('stride', 'Stride', 1, 1, 16),
+      int('padding', 'Padding', 1, 0, 32, 'Zeros added on every side. With stride 1, padding = (k − 1)/2 keeps H and W.'),
+      int('dilation', 'Dilation', 1, 1, 16),
+      bool('bias', 'Bias', true),
+    ],
+    infer(s, p) {
+      const x = one(s);
+      needRank(x, [3], 'Conv2d');
+      if (p.stride > 1 && p.dilation > 1) fail('Use stride 1 or dilation 1 here: the browser can\u2019t run both above 1.');
+      const h = outSize(x[1], p.kernel_size, p.stride, p.padding, p.dilation);
+      const w = outSize(x[2], p.kernel_size, p.stride, p.padding, p.dilation);
+      if (h < 1 || w < 1) fail(`The input is ${x[1]}×${x[2]}, too small for a ${p.kernel_size}×${p.kernel_size} kernel here.`);
+      return [p.out_channels, h, w];
+    },
+    count: (s, p) => one(s)[0] * p.out_channels * p.kernel_size ** 2 + (p.bias ? p.out_channels : 0),
+    summary: (p, s) => `${s ? s[0][0] + ' → ' : ''}${p.out_channels} · ${p.kernel_size}×${p.kernel_size}` +
+      (p.stride !== 1 ? ` s${p.stride}` : '') + (p.padding ? ` p${p.padding}` : '') + (p.dilation !== 1 ? ` d${p.dilation}` : ''),
+    tf: (x, p) => tf.layers.conv2d({
+      filters: p.out_channels, kernelSize: p.kernel_size, strides: p.stride, padding: 'valid',
+      dilationRate: p.dilation, useBias: p.bias,
+    }).apply(padded(x, p.padding)),
+    torch(p, s) {
+      let a = `nn.Conv2d(${one(s)[0]}, ${p.out_channels}, kernel_size=${p.kernel_size}`;
+      if (p.stride !== 1) a += `, stride=${p.stride}`;
+      if (p.padding) a += `, padding=${p.padding}`;
+      if (p.dilation !== 1) a += `, dilation=${p.dilation}`;
+      if (!p.bias) a += ', bias=False';
+      return a + ')';
+    },
+  },
+
+  /* Pooling & resizing */
+  {
+    type: 'MaxPool2d', label: 'MaxPool2d', cat: 'pool',
+    help: 'Keeps the largest value in each k×k window.',
+    params: [int('kernel_size', 'Kernel size', 2, 1, 16), int('stride', 'Stride', 0, 0, 16, '0 means the same as the kernel size.'), int('padding', 'Padding', 0, 0, 8)],
+    infer: (s, p) => poolShape(one(s), p, 'MaxPool2d'),
+    summary: poolSummary,
+    tf: (x, p) => tf.layers.maxPooling2d({ poolSize: p.kernel_size, strides: p.stride || p.kernel_size, padding: 'valid' }).apply(padded(x, p.padding)),
+    torch: (p) => poolTorch('MaxPool2d', p),
+  },
+  {
+    type: 'AvgPool2d', label: 'AvgPool2d', cat: 'pool',
+    help: 'Averages each k×k window.',
+    params: [int('kernel_size', 'Kernel size', 2, 1, 16), int('stride', 'Stride', 0, 0, 16, '0 means the same as the kernel size.'), int('padding', 'Padding', 0, 0, 8)],
+    infer: (s, p) => poolShape(one(s), p, 'AvgPool2d'),
+    summary: poolSummary,
+    tf: (x, p) => tf.layers.averagePooling2d({ poolSize: p.kernel_size, strides: p.stride || p.kernel_size, padding: 'valid' }).apply(padded(x, p.padding)),
+    torch: (p) => poolTorch('AvgPool2d', p),
+  },
+  {
+    type: 'AdaptiveAvgPool2d', label: 'AdaptiveAvgPool2d', cat: 'pool',
+    help: 'Averages each channel over the whole image, giving (C, 1, 1). Often followed by Flatten.',
+    params: [],
+    infer(s) { const x = one(s); needRank(x, [3], 'AdaptiveAvgPool2d'); return [x[0], 1, 1]; },
+    summary: () => 'output 1×1',
+    tf: (x, _p, _s, out) => tf.layers.reshape({ targetShape: [1, 1, out[0]] }).apply(tf.layers.globalAveragePooling2d({}).apply(x)),
+    torch: () => 'nn.AdaptiveAvgPool2d(1)',
+  },
+  {
+    type: 'AdaptiveMaxPool2d', label: 'AdaptiveMaxPool2d', cat: 'pool',
+    help: 'Takes the largest value of each channel over the whole image, giving (C, 1, 1).',
+    params: [],
+    infer(s) { const x = one(s); needRank(x, [3], 'AdaptiveMaxPool2d'); return [x[0], 1, 1]; },
+    summary: () => 'output 1×1',
+    tf: (x, _p, _s, out) => tf.layers.reshape({ targetShape: [1, 1, out[0]] }).apply(tf.layers.globalMaxPooling2d({}).apply(x)),
+    torch: () => 'nn.AdaptiveMaxPool2d(1)',
+  },
+  {
+    type: 'Upsample', label: 'Upsample', cat: 'pool',
+    help: 'Makes the image larger by repeating (nearest) or blending (bilinear) pixels.',
+    params: [int('scale_factor', 'Scale factor', 2, 1, 8), pick('mode', 'Mode', 'nearest', ['nearest', 'bilinear'])],
+    infer(s, p) { const x = one(s); needRank(x, [3], 'Upsample'); return [x[0], x[1] * p.scale_factor, x[2] * p.scale_factor]; },
+    summary: (p) => `×${p.scale_factor} ${p.mode}`,
+    tf: (x, p) => tf.layers.upSampling2d({ size: [p.scale_factor, p.scale_factor], interpolation: p.mode }).apply(x),
+    torch: (p) => `nn.Upsample(scale_factor=${p.scale_factor}, mode='${p.mode}')`,
+  },
+
+  /* Activations */
+  activation('ReLU', 'ReLU', 'max(0, x). The default choice.', 'relu', 'nn.ReLU()'),
+  {
+    type: 'LeakyReLU', label: 'LeakyReLU', cat: 'act',
+    help: 'Like ReLU, but negative inputs keep a small slope.',
+    params: [num('negative_slope', 'Negative slope', 0.01, 0, 1, 0.01)],
+    infer: (s) => one(s).slice(),
+    summary: (p) => `slope ${p.negative_slope}`,
+    tf: (x, p) => tf.layers.leakyReLU({ alpha: p.negative_slope }).apply(x),
+    torch: (p) => (p.negative_slope === 0.01 ? 'nn.LeakyReLU()' : `nn.LeakyReLU(${p.negative_slope})`),
+  },
+  {
+    type: 'ELU', label: 'ELU', cat: 'act',
+    help: 'x for x > 0, α(eˣ − 1) otherwise.',
+    params: [num('alpha', 'Alpha', 1, 0, 10, 0.1)],
+    infer: (s) => one(s).slice(),
+    summary: (p) => (p.alpha === 1 ? '' : `α ${p.alpha}`),
+    tf: (x, p) => tf.layers.elu({ alpha: p.alpha }).apply(x),
+    torch: (p) => (p.alpha === 1 ? 'nn.ELU()' : `nn.ELU(alpha=${p.alpha})`),
+  },
+  activation('GELU', 'GELU', 'x · Φ(x). Common in transformers.', 'gelu', 'nn.GELU()'),
+  activation('SiLU', 'SiLU (Swish)', 'x · sigmoid(x).', 'swish', 'nn.SiLU()'),
+  activation('Sigmoid', 'Sigmoid', '1 / (1 + e⁻ˣ). Squashes to (0, 1).', 'sigmoid', 'nn.Sigmoid()'),
+  activation('Tanh', 'Tanh', 'Squashes to (−1, 1).', 'tanh', 'nn.Tanh()'),
+  activation('Softplus', 'Softplus', 'log(1 + eˣ), a smooth ReLU.', 'softplus', 'nn.Softplus()'),
+  {
+    type: 'Softmax', label: 'Softmax', cat: 'act',
+    help: 'Turns scores into probabilities over dim 1. Leave it out before CrossEntropyLoss, which applies it for you.',
+    params: [],
+    infer: (s) => one(s).slice(),
+    summary: () => 'dim=1',
+    tf: (x, _p, s) => tf.layers.softmax({ axis: channelAxis(one(s).length) }).apply(x),
+    torch: () => 'nn.Softmax(dim=1)',
+  },
+
+  /* Normalization */
+  {
+    type: 'BatchNorm', label: 'BatchNorm', cat: 'norm',
+    help: 'Normalizes each channel over the batch. BatchNorm2d for images, BatchNorm1d for features.',
+    params: [num('momentum', 'Momentum', 0.1, 0, 1, 0.01, 'PyTorch convention: weight of the newest batch in the running mean.'), num('eps', 'Epsilon', 1e-5, 0, 0.1, 0.00001)],
+    infer: (s) => one(s).slice(),
+    count: (s) => 2 * one(s)[0],
+    summary: (_p, s) => (s ? (one(s).length === 3 ? '2d' : '1d') + ` · ${one(s)[0]}` : ''),
+    tf: (x, p, s) => tf.layers.batchNormalization({ axis: channelAxis(one(s).length), momentum: 1 - p.momentum, epsilon: p.eps }).apply(x),
+    torch(p, s) {
+      const x = one(s);
+      let extra = '';
+      if (p.eps !== 1e-5) extra += `, eps=${p.eps}`;
+      if (p.momentum !== 0.1) extra += `, momentum=${p.momentum}`;
+      return `nn.BatchNorm${x.length === 3 ? '2d' : '1d'}(${x[0]}${extra})`;
+    },
+  },
+  {
+    type: 'LayerNorm', label: 'LayerNorm', cat: 'norm',
+    help: 'Normalizes each sample on its own, over the last dimension or the whole shape.',
+    params: [pick('over', 'Normalize over', 'last', [['last', 'Last dimension'], ['all', 'Whole shape']]), num('eps', 'Epsilon', 1e-5, 0, 0.1, 0.00001)],
+    infer: (s) => one(s).slice(),
+    count: (s, p) => 2 * (p.over === 'all' ? prod(one(s)) : one(s).at(-1)),
+    summary: (p) => (p.over === 'all' ? 'whole shape' : 'last dim'),
+    tf(x, p, s) {
+      const r = one(s).length;
+      let axis;
+      if (p.over === 'all') axis = r === 1 ? -1 : r === 2 ? [1, 2] : [1, 2, 3];
+      else axis = r === 3 ? 2 : -1; // PyTorch's last dim of (C,H,W) is W, stored at axis 2
+      return tf.layers.layerNormalization({ axis, epsilon: p.eps }).apply(x);
+    },
+    torch(p, s) {
+      const x = one(s);
+      const shape = p.over === 'all' ? (x.length === 1 ? String(x[0]) : fmtShapeTuple(x)) : String(x.at(-1));
+      return `nn.LayerNorm(${shape}${p.eps !== 1e-5 ? `, eps=${p.eps}` : ''})`;
+    },
+  },
+
+  /* Regularization */
+  {
+    type: 'Dropout', label: 'Dropout', cat: 'reg',
+    help: 'While training, zeroes each value with probability p and scales the rest by 1/(1−p). Does nothing at test time.',
+    params: [num('p', 'p (drop probability)', 0.5, 0, 0.95, 0.05)],
+    infer: (s) => one(s).slice(),
+    summary: (p) => `p = ${p.p}`,
+    tf: (x, p) => tf.layers.dropout({ rate: p.p }).apply(x),
+    torch: (p) => (p.p === 0.5 ? 'nn.Dropout()' : `nn.Dropout(${p.p})`),
+  },
+
+  /* Reshaping */
+  {
+    type: 'Flatten', label: 'Flatten', cat: 'shape',
+    help: 'Turns (C, H, W) into one long vector of C·H·W features.',
+    params: [],
+    infer: (s) => [prod(one(s))],
+    summary: () => '',
+    tf(x, _p, s) {
+      const r = one(s).length;
+      if (r === 1) return x;
+      return tf.layers.flatten().apply(r === 3 ? toCHW(x) : x);
+    },
+    torch: () => 'nn.Flatten()',
+  },
+  {
+    type: 'Reshape', label: 'Reshape', cat: 'shape',
+    help: 'Changes the shape without changing the values. Use -1 for one size to work it out.',
+    params: [{ key: 'shape', label: 'New shape', type: 'shape', default: '1, 28, 28', allowMinusOne: true, hint: 'Without the batch, e.g. 16, 7, 7 or -1.' }],
+    infer(s, p) {
+      const x = one(s);
+      const want = parseShape(p.shape, true);
+      const total = prod(x);
+      const known = prod(want.filter((n) => n !== -1));
+      if (want.includes(-1)) {
+        if (total % known) fail(`Can't reshape ${total} values into ${fmtShape(want)}.`);
+        return want.map((n) => (n === -1 ? total / known : n));
+      }
+      if (known !== total) fail(`${fmtShape(x)} has ${total} values, but ${fmtShape(want)} needs ${known}.`);
+      return want;
+    },
+    summary: (p) => p.shape,
+    tf(x, _p, s, out) {
+      let y = one(s).length === 3 ? toCHW(x) : x;
+      y = tf.layers.reshape({ targetShape: out }).apply(y);
+      return out.length === 3 ? toHWC(y) : y;
+    },
+    torch: (_p, _s, out) => `Reshape${fmtShapeTuple(out)}`,
+  },
+
+  /* Merge */
+  {
+    type: 'Add', label: 'Add', cat: 'merge', multiIn: true,
+    help: 'Adds its inputs element by element, as in a residual (skip) connection. Shapes must match.',
+    params: [],
+    infer(s) {
+      if (s.length < 2) fail('Connect two or more blocks into Add.');
+      const a = fmtShape(s[0]);
+      for (const x of s) if (fmtShape(x) !== a) fail(`Add needs matching shapes, but gets ${s.map(fmtShape).join(' and ')}.`);
+      return s[0].slice();
+    },
+    summary: (_p, s) => (s ? `${s.length} inputs` : ''),
+    tf: (xs) => tf.layers.add().apply(xs),
+  },
+  {
+    type: 'Concat', label: 'Concat', cat: 'merge', multiIn: true,
+    help: 'Joins its inputs along the channel / feature dimension (dim 1).',
+    params: [],
+    infer(s) {
+      if (s.length < 2) fail('Connect two or more blocks into Concat.');
+      const r = s[0].length;
+      for (const x of s) {
+        if (x.length !== r || x.slice(1).join() !== s[0].slice(1).join()) {
+          fail(`Concat joins along dim 1, so the other sizes must match: ${s.map(fmtShape).join(', ')}.`);
+        }
+      }
+      const out = s[0].slice();
+      out[0] = s.reduce((t, x) => t + x[0], 0);
+      return out;
+    },
+    summary: (_p, s) => (s ? `${s.length} inputs` : ''),
+    tf: (xs, _p, s) => tf.layers.concatenate({ axis: channelAxis(s[0].length) }).apply(xs),
+  },
+];
+
+function poolShape(x, p, what) {
+  needRank(x, [3], what);
+  const s = p.stride || p.kernel_size;
+  if (p.padding * 2 > p.kernel_size) fail('Padding can be at most half the kernel size.');
+  const h = outSize(x[1], p.kernel_size, s, p.padding, 1);
+  const w = outSize(x[2], p.kernel_size, s, p.padding, 1);
+  if (h < 1 || w < 1) fail(`The input is ${x[1]}×${x[2]}, too small for a ${p.kernel_size}×${p.kernel_size} window.`);
+  return [x[0], h, w];
+}
+function poolSummary(p) {
+  return `${p.kernel_size}×${p.kernel_size}` + (p.stride && p.stride !== p.kernel_size ? ` s${p.stride}` : '') + (p.padding ? ` p${p.padding}` : '');
+}
+function poolTorch(name, p) {
+  let a = `nn.${name}(${p.kernel_size}`;
+  if (p.stride && p.stride !== p.kernel_size) a += `, stride=${p.stride}`;
+  if (p.padding) a += `, padding=${p.padding}`;
+  return a + ')';
+}
+
+export const BLOCK = Object.fromEntries(BLOCKS.map((b) => [b.type, b]));
+export const CATEGORY = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+
+export function defaultParams(type) {
+  const out = {};
+  for (const p of BLOCK[type].params) out[p.key] = p.default;
+  return out;
+}
+
+// Coerce stored params to their declared types, filling in anything missing.
+export function cleanParams(type, raw) {
+  const def = BLOCK[type];
+  const out = {};
+  for (const p of def.params) {
+    let v = raw && raw[p.key] !== undefined ? raw[p.key] : p.default;
+    if (p.type === 'int') {
+      v = Math.round(Number(v));
+      if (!Number.isFinite(v)) v = p.default;
+      v = Math.min(p.max, Math.max(p.min, v));
+    } else if (p.type === 'float') {
+      v = Number(v);
+      if (!Number.isFinite(v)) v = p.default;
+      v = Math.min(p.max, Math.max(p.min, v));
+    } else if (p.type === 'bool') {
+      v = Boolean(v);
+    } else if (p.type === 'select') {
+      const keys = p.options.map((o) => (Array.isArray(o) ? o[0] : o));
+      if (!keys.includes(v)) v = p.default;
+    } else {
+      v = String(v).slice(0, 60);
+    }
+    out[p.key] = v;
+  }
+  return out;
+}
