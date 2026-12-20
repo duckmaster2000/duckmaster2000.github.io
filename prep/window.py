@@ -466,6 +466,7 @@ class Window(QMainWindow):
         for cat, items in groups.items():
             title = QLabel(cat)
             title.setObjectName("groupTitle")
+            title.setIndent(0)  # its bottom border would otherwise indent the text past the rows below
             v.addWidget(title)
             for i, m in enumerate(items):
                 v.addWidget(self._material_row(m, dev, i == 0, i == len(items) - 1))

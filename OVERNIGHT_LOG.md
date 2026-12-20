@@ -52,3 +52,16 @@ Work on branch `overnight-improvements`. Nothing is pushed, and main is untouche
   - Idea, not built: have the second launch bring the open window to the front instead of showing a message. That needs a QLocalServer channel between the copies.
 - 2026-12-19, round 12 (responsiveness): a recording's preview frame was decoded on the UI thread when the item was selected, so a large or slow-disk video froze the window for that time. It now decodes in a background thread and arrives on the main thread. It's dropped if the item was closed meanwhile, and cached by path and modification time, so revisiting is instant. Added 2 tests. Event-loop fuzz with recordings in the workspace (800 actions × 2 seeds): no errors.
 - 2026-12-19, round 13 (data safety): when saving failed (disk full, read-only folder), a warning box appeared on every change, and quitting lost the unsaved changes silently. Now the warning appears once, later failures show a small note, and the next successful save says "Saved again". Changes made in between are written then. On quit, the app tries once more and asks before quitting if saving still fails. Added a test.
+- 2026-12-19, round 14 (final review): re-checked the main screens after all the changes, with no regressions. Fixed one alignment detail: the category headings on Study materials started 4 px right of the rows under them, because QLabel indents text when it has a border. They now line up (checked in pixels).
+
+## Ideas for bigger changes (not built)
+
+- **Play YouTube, web pages and recordings inside the app.** Needs PySide6-Addons (QtWebEngine and QtMultimedia, about 1 GB), which is over tonight's install limit. Previews open in the browser or video player instead.
+- **Bring the open window forward on a second launch**, instead of the "already open" message. Needs a QLocalServer channel between the copies.
+- **Drag and drop** to reorder items and folders in the lesson list, and to drop .mp4 files or rendered Manim folders straight onto it.
+- **Undo** for deletes and moves: a short "Undo" in the toast, backed by a snapshot of the workspace.
+- **Search or filter** for the lesson list and study materials, once there are many items.
+- **Speaker notes on a second screen** in full screen: notes and the next item on the laptop, the slide on the projector.
+- **Images in slides by drag and drop**, copied into the data folder so the workspace doesn't depend on where the file was.
+- **Decide about `manim/` in git.** It is about 50 MB of clips; Git LFS or a release download would keep the repo small while making the template's slideshow work on a fresh copy.
+- **Package as an app** (PyInstaller or Briefcase), so students don't need Python or a venv.
