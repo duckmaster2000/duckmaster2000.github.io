@@ -241,6 +241,9 @@ h1, h2, h3, p { margin: 0; }
 }
 .btn { padding: 8px 16px; font-size: 0.875rem; }
 .btn-small:hover, .btn:hover { background: #fff; }
+.btn.danger { background: var(--danger); color: #1a0f0c; }
+.btn.danger:hover { background: #f0a090; }
+.btn.danger:disabled { background: var(--danger); }
 .btn:disabled, .btn-small:disabled { opacity: 0.4; cursor: default; background: var(--ink); }
 .btn-quiet {
   display: inline-flex;
@@ -308,6 +311,8 @@ h1, h2, h3, p { margin: 0; }
 .wire-hit:hover + .wire { stroke: #8a867c; }
 .wire.temp { stroke: var(--accent); stroke-dasharray: 5 4; }
 .wire.drop-hint { stroke: var(--accent); stroke-width: 3; }
+.wire.snap { stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: 4 3; }
+.node.snap-target { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .wire-arrow { fill: #5b5850; }
 
 .node {

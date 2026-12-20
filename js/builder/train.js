@@ -76,14 +76,18 @@ export class Trainer {
   }
 
   /*
-    cfg = { graph, an, ds, optimizer, lr, batchSize, epochs, limit, testLimit, normalize }
-    on = { batch({epoch, step, steps, loss, acc, seen, rate}), epoch({epoch, testAcc, testLoss, confusion}), done(reason) }
+    cfg = { graph, an, ds, optimizer, lr, batchSize, epochs, limit, testLimit, normalize,
+            patience }  patience: stop after this many epochs without a lower test loss (0 = off)
+    on = { batch({epoch, step, steps, loss, acc, seen, rate}), epoch({epoch, testAcc, testLoss, confusion}),
+           done(reason, best) }  reason: finished | stopped | plateau | diverged
+                                 best: { epoch, testAcc, testLoss } when early stopping kept the best weights
   */
   async run(cfg, on) {
-    await ensureBackend();
-    this.dispose();
+    // Set before the first await, so the page can show Stop straight away.
     this.running = true;
     this.stopRequested = false;
+    await ensureBackend();
+    this.dispose();
     const { ds } = cfg;
     const K = ds.classes.length;
     let model;
@@ -106,6 +110,13 @@ export class Trainer {
     let reason = 'finished';
     const t0 = performance.now();
     let seen = 0;
+    let best = null;          // { epoch, testAcc, testLoss }
+    let bestWeights = null;   // copies of the weights at the best epoch
+    let sinceBest = 0;
+    const keepBest = () => {
+      if (bestWeights) tf.dispose(bestWeights);
+      bestWeights = model.getWeights().map((w) => w.clone());
+    };
     try {
       for (let epoch = 1; epoch <= cfg.epochs; epoch++) {
         const order = shuffled(ds.train.n, cfg.limit);
@@ -125,18 +136,38 @@ export class Trainer {
         }
         if (reason !== 'finished') break;
         if (on.testing) on.testing(epoch);
-        on.epoch(Object.assign({ epoch }, await this.evaluate(ds, cfg.normalize, cfg.testLimit)));
+        const result = await this.evaluate(ds, cfg.normalize, cfg.testLimit, true);
+        if (!result) { reason = 'stopped'; break; }
+        on.epoch(Object.assign({ epoch }, result));
+        if (cfg.patience) {
+          if (!best || result.testLoss < best.testLoss - 1e-4) {
+            best = { epoch, testAcc: result.testAcc, testLoss: result.testLoss };
+            sinceBest = 0;
+            keepBest();
+          } else if (++sinceBest >= cfg.patience) {
+            reason = 'plateau';
+            break;
+          }
+        }
+      }
+      // Early stopping keeps the weights from the epoch with the lowest test loss.
+      if (bestWeights) {
+        model.setWeights(bestWeights);
+        tf.dispose(bestWeights);
+        bestWeights = null;
       }
     } catch (e) {
+      if (bestWeights) tf.dispose(bestWeights);
       this.running = false;
       throw e;
     }
     this.running = false;
-    on.done(reason);
+    on.done(reason, best);
   }
 
   // Accuracy, loss and confusion matrix on the test set.
-  async evaluate(ds, normalize, limit) {
+  // Returns null if Stop is pressed partway (when cancellable).
+  async evaluate(ds, normalize, limit, cancellable) {
     const K = ds.classes.length;
     const n = Math.min(ds.test.n, limit || ds.test.n);
     const confusion = Array.from({ length: K }, () => new Array(K).fill(0));
@@ -144,6 +175,7 @@ export class Trainer {
     let lossSum = 0;
     const B = 500;
     for (let s = 0; s < n; s += B) {
+      if (cancellable && this.stopRequested) return null;
       const idx = new Uint32Array(Math.min(B, n - s)).map((_, i) => s + i);
       const [pred, lossVals] = tf.tidy(() => {
         const xs = tf.tensor(batchX(ds, 'test', idx, normalize), xShape(ds, idx.length));

@@ -28,7 +28,7 @@ const state = {
   datasetId: 'mnist',
   cifarSize: 10000,
   normalize: true,
-  train: { optimizer: 'adam', lr: 0.001, batchSize: 64, epochs: 3, limit: 0 },
+  train: { optimizer: 'adam', lr: 0.001, batchSize: 64, epochs: 3, limit: 0, earlyStop: false, patience: 3 },
 };
 let an = null;                // latest analysis
 const past = [];
@@ -136,6 +136,8 @@ function restore() {
       if ([16, 32, 64, 128, 256, 512].includes(t.batchSize)) state.train.batchSize = t.batchSize;
       if (t.epochs >= 1 && t.epochs <= 200) state.train.epochs = Math.round(t.epochs);
       if ([0, 1000, 2000, 5000, 10000, 20000].includes(t.limit)) state.train.limit = t.limit;
+      state.train.earlyStop = t.earlyStop === true;
+      if (t.patience >= 1 && t.patience <= 20) state.train.patience = Math.round(t.patience);
     }
     return true;
   } catch (e) {
@@ -472,20 +474,26 @@ function dropBlock(type, wx, wy, edgeId) {
   }
   checkpoint();
   const node = newNode(type, wx, wy - NODE_H / 2);
+  const snap = edgeId ? null : findSnap(node);
   state.graph.nodes.push(node);
-  const edge = edgeId && state.graph.edges.find((e) => e.id === edgeId);
-  if (edge && !BLOCK[type].noInput) {
-    const a = nodeById(edge.from);
-    node.x = a.x;
-    node.y = a.y + ROW;
-    state.graph.edges = state.graph.edges.filter((e) => e !== edge);
-    makeRoomBelow(edge.to, node);
-    connect(edge.from, node.id, true);
-    connect(node.id, edge.to, true);
-  }
+  if (edgeId && !BLOCK[type].noInput) insertIntoEdge(node, edgeId);
+  else if (snap) applySnap(snap, node);
   state.sel = { kind: 'node', id: node.id };
   changed(true);
   flash(node.id);
+}
+
+// Puts a block into the middle of a connection, below the block the wire comes from.
+function insertIntoEdge(node, edgeId) {
+  const edge = state.graph.edges.find((e) => e.id === edgeId);
+  if (!edge) return;
+  const a = nodeById(edge.from);
+  node.x = a.x;
+  node.y = a.y + ROW;
+  state.graph.edges = state.graph.edges.filter((e) => e !== edge);
+  makeRoomBelow(edge.to, node);
+  connect(edge.from, node.id, true);
+  connect(node.id, edge.to, true);
 }
 
 // Deleting a block joins the block above it to the blocks below it.
@@ -556,8 +564,11 @@ function startPaletteDrag(e, type) {
     ghost.style.top = ev.clientY + 'px';
     const over = overWorkspace(ev);
     ws().classList.toggle('drop-target', over);
-    const h = over && !def.noInput ? edgeNear(toWorld(ev.clientX, ev.clientY)) : null;
+    const w = toWorld(ev.clientX, ev.clientY);
+    const h = over && !def.noInput ? edgeNear(w) : null;
     if (h !== hintEdge) { hintEdge = h; renderWires(h); }
+    const v = { id: null, type, x: Math.round(w.x / GRID) * GRID, y: Math.round((w.y - NODE_H / 2) / GRID) * GRID };
+    showSnap(over && !h ? findSnap(v) : null, v);
   };
   const up = (ev) => {
     window.removeEventListener('pointermove', move);
@@ -565,6 +576,7 @@ function startPaletteDrag(e, type) {
     window.removeEventListener('pointercancel', up);
     if (!ghost) return;
     ghost.remove();
+    showSnap(null);
     suppressClick = true;
     setTimeout(() => { suppressClick = false; }, 0);
     ws().classList.remove('drop-target');
@@ -599,6 +611,61 @@ function edgeNear(p) {
   return best;
 }
 
+/*
+  Snapping: when a dragged block's top dot comes close to a free bottom dot of
+  another block (or its bottom dot to a free top dot), they connect on release.
+  v = { id (null for a block not added yet), type, x, y }.
+*/
+const SNAP_PX = 44;
+
+function findSnap(v) {
+  const def = BLOCK[v.type];
+  const reach = SNAP_PX / state.view.z;
+  const hasIn = v.id && incoming(state.graph, v.id).length > 0;
+  const hasOut = v.id && outgoing(state.graph, v.id).length > 0;
+  let best = null;
+  for (const o of state.graph.nodes) {
+    if (o.id === v.id) continue;
+    const od = BLOCK[o.type];
+    // o's bottom dot -> v's top dot: v goes under o.
+    if (!def.noInput && (!hasIn || def.multiIn) && !outgoing(state.graph, o.id).length) {
+      const d = Math.hypot(v.x - o.x, v.y - (o.y + NODE_H));
+      if (d < reach && (!best || d < best.d) && !(v.id && createsCycle(state.graph, o.id, v.id))) {
+        best = { d, from: o.id, to: v.id, other: o, below: true };
+      }
+    }
+    // v's bottom dot -> o's top dot: v goes above o.
+    if (!od.noInput && (!incoming(state.graph, o.id).length || od.multiIn) && !hasOut) {
+      const d = Math.hypot(v.x - o.x, v.y + NODE_H - o.y);
+      if (d < reach && (!best || d < best.d) && !(v.id && createsCycle(state.graph, v.id, o.id))) {
+        best = { d, from: v.id, to: o.id, other: o, below: false };
+      }
+    }
+  }
+  return best;
+}
+
+// Shows where a snap would connect: a dashed wire and a highlighted block.
+function showSnap(snap, v) {
+  for (const n of document.querySelectorAll('.node.snap-target')) n.classList.remove('snap-target');
+  const old = $('#wires .wire.snap');
+  if (old) old.remove();
+  if (!snap) return;
+  const o = snap.other;
+  const d = snap.below ? wirePath(o.x, o.y + NODE_H, v.x, v.y) : wirePath(v.x, v.y + NODE_H, o.x, o.y);
+  $('#wires').append(svg('path', { class: 'wire snap', d }));
+  const t = $(`.node[data-id="${o.id}"]`);
+  if (t) t.classList.add('snap-target');
+}
+
+// Connects a snapped block and lines it up under (or above) the other one.
+function applySnap(snap, node) {
+  const o = snap.other;
+  node.x = o.x;
+  node.y = snap.below ? o.y + ROW : o.y - ROW;
+  if (snap.below) connect(o.id, node.id, true); else connect(node.id, o.id, true);
+}
+
 function onWorkspaceDown(e) {
   if (e.button !== 0 && e.pointerType === 'mouse') return;
   ws().focus({ preventScroll: true });
@@ -618,6 +685,9 @@ function startNodeDrag(e, id) {
   const oy = node.y;
   let moved = false;
   let before = null;
+  let snap = null;
+  let hintEdge = null;
+  const loose = !state.graph.edges.some((x) => x.from === id || x.to === id);
   if (!(state.sel && state.sel.kind === 'node' && state.sel.id === id)) select({ kind: 'node', id });
   const elNode = $(`.node[data-id="${id}"]`);
   const move = (ev) => {
@@ -627,9 +697,13 @@ function startNodeDrag(e, id) {
     node.x = Math.round((ox + p.x - start.x) / GRID) * GRID;
     node.y = Math.round((oy + p.y - start.y) / GRID) * GRID;
     if (elNode) { elNode.style.left = node.x - NODE_W / 2 + 'px'; elNode.style.top = node.y + 'px'; }
-    renderWires();
+    snap = findSnap(node);
+    // A block with no connections can also be dropped onto a wire.
+    hintEdge = !snap && loose && !BLOCK[node.type].noInput ? edgeNear({ x: node.x, y: node.y + NODE_H / 2 }) : null;
+    renderWires(hintEdge);
+    showSnap(snap, node);
   };
-  const up = () => {
+  const up = (ev) => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', up);
@@ -637,7 +711,12 @@ function startNodeDrag(e, id) {
       past.push(before);
       future.length = 0;
       elNode && elNode.classList.remove('dragging');
-      changed(false);
+      showSnap(null);
+      if (ev.type === 'pointerup') {
+        if (snap) applySnap(snap, node);
+        else if (hintEdge) insertIntoEdge(node, hintEdge);
+      }
+      changed(true);
     }
   };
   window.addEventListener('pointermove', move);
@@ -1186,11 +1265,26 @@ function renderTrain() {
         opt('Epochs', el('input', { type: 'number', min: 1, max: 200, value: t.epochs, disabled: running, onchange: set('epochs', (v) => (+v >= 1 ? Math.min(200, Math.round(+v)) : null)) }))),
       opt('Training samples per epoch', el('select', { disabled: running, onchange: set('limit', Number) },
         [[0, 'All of them'], [20000, '20,000'], [10000, '10,000'], [5000, '5,000'], [2000, '2,000'], [1000, '1,000']].map(([v, l]) => el('option', { value: v, selected: v === t.limit, text: l }))),
-      'Fewer samples train faster, which helps while you experiment. Testing then uses about as many test samples.')),
+      'Fewer samples train faster, which helps while you experiment. Testing then uses about as many test samples.'),
+      el('label', { class: 'check' },
+        el('input', { type: 'checkbox', checked: t.earlyStop, disabled: running, onchange: (e) => { t.earlyStop = e.target.checked; save(); renderTrain(); } }),
+        el('span', {}, 'Stop early when it stops improving',
+          el('small', { class: 'field-hint', text: 'Ends training once the test loss hasn’t gone down for a few epochs in a row, and keeps the weights from the best epoch.' }))),
+      t.earlyStop ? opt('Epochs to wait without improvement', el('input', {
+        type: 'number', min: 1, max: 20, value: t.patience, disabled: running,
+        onchange: set('patience', (v) => (+v >= 1 ? Math.min(20, Math.round(+v)) : null)),
+      }), 'Called “patience”. With more epochs to wait, a slow patch is less likely to end training too soon.') : null),
     el('div', { class: 'p-row' },
       running
-        ? el('button', { type: 'button', class: 'btn', text: 'Stop', onclick: () => { trainer.stop(); } })
-        : el('button', { type: 'button', class: 'btn', id: 'train-btn', text: trainView ? 'Train again' : 'Train', onclick: startTraining })),
+        ? el('button', { type: 'button', class: 'btn danger', id: 'stop-btn', text: 'Stop training', onclick: (e) => {
+          trainer.stop();
+          e.target.disabled = true;
+          e.target.textContent = 'Stopping…';
+        } })
+        : el('button', { type: 'button', class: 'btn', id: 'train-btn', text: trainView ? 'Train again' : 'Train', onclick: startTraining }),
+      !running && trainView && trainView.done === 'stopped' && trainer.trainModel
+        ? el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Test the model as it is', onclick: testNow })
+        : null),
     el('p', { class: 'status-line', id: 'train-status' }),
     el('div', { id: 'train-results' }),
   );
@@ -1224,19 +1318,19 @@ async function startTraining() {
   const checks = checkModel(state.graph, an, ds);
   if (checks.some((c) => c.level === 'error')) { renderTrain(); return; }
   const backend = await ensureBackend();
-  trainView = { ds, backend, batches: [], epochs: [], latest: null, done: null, epochsTotal: state.train.epochs, last: null };
+  trainView = { ds, backend, batches: [], epochs: [], latest: null, done: null, best: null, epochsTotal: state.train.epochs };
   const graph = JSON.parse(JSON.stringify(state.graph));
   const analysis = analyze(graph, ds.shape);
-  renderTrain();
   // Smoothed with a bias-corrected moving average, so early values aren't pulled toward zero.
   let ema = 0;
   let emaAcc = 0;
   let nb = 0;
   let lastDraw = 0;
   try {
-    await trainer.run({
+    const run = trainer.run({
       graph, an: analysis, ds, optimizer: state.train.optimizer, lr: state.train.lr, batchSize: state.train.batchSize,
       epochs: state.train.epochs, limit: state.train.limit, testLimit: testCount(ds), normalize: state.normalize,
+      patience: state.train.earlyStop ? state.train.patience : 0,
     }, {
       batch: (b) => {
         nb++;
@@ -1257,14 +1351,30 @@ async function startTraining() {
         trainView.epochs.push(ev);
         renderTrainResults();
       },
-      done: (reason) => {
+      done: (reason, best) => {
         trainView.done = reason;
+        trainView.best = best;
       },
     });
+    renderTrain(); // the run has started, so this shows Stop
+    await run;
   } catch (err) {
     trainView.done = 'error';
     trainView.error = err.message;
   }
+  renderTrain();
+}
+
+// After Stop: test the weights as they are, partway through an epoch.
+async function testNow(e) {
+  const v = trainView;
+  e.target.disabled = true;
+  const st = $('#train-status');
+  st.textContent = `Checking accuracy on ${fmtInt(testCount(v.ds))} test samples…`;
+  const x = v.batches.length ? v.batches.at(-1)[0] : 0;
+  const result = await trainer.evaluate(v.ds, state.normalize, testCount(v.ds));
+  v.epochs.push(Object.assign({ epoch: x, partial: true }, result));
+  v.done = 'tested';
   renderTrain();
 }
 
@@ -1296,18 +1406,24 @@ function renderTrainResults() {
   const v = trainView;
   if (!v) { box.replaceChildren(); return; }
   const lastEpoch = v.epochs.at(-1);
+  // Once early stopping has put back the best weights, show that epoch's results.
+  const kept = v.best && !trainer.running && v.done !== 'tested' ? v.epochs.find((e) => e.epoch === v.best.epoch) : null;
+  const shownTest = kept || lastEpoch;
   const status = $('#train-status');
   if (!trainer.running && status) {
     if (v.done === 'error') status.textContent = 'Training stopped with an error: ' + v.error;
     else if (v.done === 'diverged') status.textContent = 'The loss became infinite (NaN), so training stopped. Try a smaller learning rate.';
-    else if (v.done === 'stopped') status.textContent = `Stopped after ${v.epochs.length} full epoch${v.epochs.length === 1 ? '' : 's'}.`;
-    else if (v.done === 'finished') status.textContent = `Finished ${v.epochs.length} epoch${v.epochs.length === 1 ? '' : 's'} on ${v.ds.name}.`;
+    else if (v.done === 'stopped') status.textContent = `Stopped after ${v.epochs.length} full epoch${v.epochs.length === 1 ? '' : 's'}.` + (v.best ? ` Kept the weights from epoch ${v.best.epoch}, the best one.` : ' The weights are kept as they were when you stopped.');
+    else if (v.done === 'tested') status.textContent = `Stopped partway, then tested the weights as they were (${pct(lastEpoch.testAcc)}).`;
+    else if (v.done === 'plateau') status.textContent = `Stopped early at epoch ${v.epochs.length}: the test loss hadn’t improved for ${state.train.patience} epoch${state.train.patience === 1 ? '' : 's'}. Kept the weights from epoch ${v.best.epoch}, the best one.`;
+    else if (v.done === 'finished') status.textContent = `Finished ${v.epochs.length} epoch${v.epochs.length === 1 ? '' : 's'} on ${v.ds.name}.` +
+      (v.best && v.best.epoch !== v.epochs.length ? ` Kept the weights from epoch ${v.best.epoch}, which had the lowest test loss.` : '');
   }
   const kids = [
     el('div', { class: 'stats p-section' },
       el('div', { class: 'stat' }, el('b', { id: 'stat-loss', text: v.latest ? v.latest.loss.toFixed(3) : '–' }), el('span', { text: 'Train loss' })),
       el('div', { class: 'stat' }, el('b', { id: 'stat-acc', text: v.latest ? pct(v.latest.acc) : '–' }), el('span', { text: 'Train accuracy' })),
-      el('div', { class: 'stat' }, el('b', { text: lastEpoch ? pct(lastEpoch.testAcc) : '–' }), el('span', { text: 'Test accuracy' }))),
+      el('div', { class: 'stat' }, el('b', { text: shownTest ? pct(shownTest.testAcc) : '–' }), el('span', { text: v.best && !trainer.running && v.done !== 'tested' ? `Test accuracy (epoch ${v.best.epoch})` : 'Test accuracy' }))),
     el('div', { class: 'p-section' }, el('h3', { text: 'Loss by epoch' }), el('canvas', { class: 'chart', id: 'chart-loss' }),
       el('div', { class: 'chart-legend' }, el('span', {}, el('i', { style: { background: '#e2a65a' } }), 'train (smoothed)'), el('span', {}, el('i', { style: { background: '#7fa7e8' } }), 'test, each epoch'))),
     el('div', { class: 'p-section' }, el('h3', { text: 'Accuracy by epoch' }), el('canvas', { class: 'chart', id: 'chart-acc' })),
@@ -1323,7 +1439,7 @@ function renderTrainResults() {
     }
     box.replaceChildren(...kids);
     if (v.ds.kind === 'image') fillPredictions(preds); else preds.closest('.p-section').remove();
-    if (v.ds.classes.length <= 20) drawConfusion($('#confusion'), lastEpoch.confusion, v.ds.classes);
+    if (v.ds.classes.length <= 20) drawConfusion($('#confusion'), shownTest.confusion, v.ds.classes);
   } else {
     box.replaceChildren(...kids);
   }
@@ -1370,16 +1486,17 @@ function drawCharts() {
     const pts = v.batches.map(([x, l]) => [x, l]);
     const test = v.epochs.map((e) => [e.epoch, e.testLoss]);
     const yMax = Math.max(0.1, ...pts.map((p) => p[1]), ...test.map((p) => p[1]));
-    lineChart(lossCanvas, [{ pts, color: '#e2a65a' }, { pts: test, color: '#7fa7e8', dots: true }], xMax, 0, yMax * 1.05, (y) => y.toFixed(y < 1 ? 2 : 1));
+    lineChart(lossCanvas, [{ pts, color: '#e2a65a' }, { pts: test, color: '#7fa7e8', dots: true }], xMax, 0, yMax * 1.05, (y) => y.toFixed(y < 1 ? 2 : 1), v.best && v.best.epoch);
   }
   if (accCanvas) {
     const pts = v.batches.map(([x, , a]) => [x, a]);
     const test = v.epochs.map((e) => [e.epoch, e.testAcc]);
-    lineChart(accCanvas, [{ pts, color: '#e2a65a' }, { pts: test, color: '#7fa7e8', dots: true }], xMax, 0, 1, (y) => Math.round(y * 100) + '%');
+    lineChart(accCanvas, [{ pts, color: '#e2a65a' }, { pts: test, color: '#7fa7e8', dots: true }], xMax, 0, 1, (y) => Math.round(y * 100) + '%', v.best && v.best.epoch);
   }
 }
 
-function lineChart(canvas, series, xMax, yMin, yMax, fmt) {
+// mark: an epoch to flag with a dashed line (the best one, under early stopping).
+function lineChart(canvas, series, xMax, yMin, yMax, fmt, mark) {
   const { ctx, w, h } = setupCanvas(canvas);
   const L = 38, R = 8, T = 8, B = 20;
   const X = (x) => L + (x / xMax) * (w - L - R);
@@ -1398,6 +1515,16 @@ function lineChart(canvas, series, xMax, yMin, yMax, fmt) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   const stepX = Math.max(1, Math.ceil(xMax / 8));
   for (let x = 0; x <= xMax; x += stepX) ctx.fillText(String(x), X(x), h - B + 5);
+  if (mark) {
+    ctx.save();
+    ctx.strokeStyle = '#8fc78a';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(Math.round(X(mark)) + 0.5, T); ctx.lineTo(Math.round(X(mark)) + 0.5, h - B); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#8fc78a';
+    ctx.textAlign = X(mark) > w - 40 ? 'right' : 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('best', X(mark) + (X(mark) > w - 40 ? -4 : 4), T + 2);
+  }
   for (const s of series) {
     ctx.strokeStyle = s.color;
     ctx.fillStyle = s.color;
