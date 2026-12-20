@@ -119,6 +119,47 @@ class NoStrayWindows(WindowTest):
         self.assertIs(app().activeWindow() or self.w, self.w)
 
 
+class ImageDownloads(WindowTest):
+    def test_late_image_for_a_closed_item_is_dropped(self):
+        from PySide6.QtCore import QObject
+
+        from prep import media
+        got = []
+        replies = []
+
+        class FakeReply(QObject):
+            from PySide6.QtCore import Signal
+            finished = Signal()
+
+            def error(self):
+                return media.QNetworkReply.NetworkError.NoError
+
+            def readAll(self):
+                from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+                data = QByteArray()
+                buf = QBuffer(data)
+                buf.open(QIODevice.OpenModeFlag.WriteOnly)
+                media.QImage(4, 4, media.QImage.Format.Format_RGB888).save(buf, "PNG")
+                return data
+
+        class FakeNet:
+            def get(self, request):
+                replies.append(FakeReply())
+                return replies[-1]
+
+        with mock.patch.object(media, "_net", FakeNet()), mock.patch.dict(media._images, clear=True):
+            owner = QObject()
+            media.fetch_image("https://example.org/a.png", got.append, owner)
+            import shiboken6
+            shiboken6.delete(owner)  # the item was closed before the image arrived
+            replies[0].finished.emit()
+            self.assertEqual(got, [])
+            owner2 = QObject()
+            media.fetch_image("https://example.org/a.png", got.append, owner2)  # now from memory
+            self.assertEqual(len(got), 1)
+            self.assertEqual(len(replies), 1, "a cached image is not downloaded again")
+
+
 class Shortcuts(WindowTest):
     def setUp(self):
         super().setUp()

@@ -11,6 +11,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 import av
+import shiboken6
 from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QAbstractTextDocumentLayout, QColor, QDesktopServices, QFont, QImage, QPainter, QPalette,
                            QPen, QTextDocument)
@@ -52,19 +53,36 @@ def fit_rect(img_w: int, img_h: int, box: QRectF) -> QRectF:
 _net: QNetworkAccessManager | None = None
 
 
-def fetch_image(url: str, done) -> None:
-    """Download an image in the background; calls done(QImage) on success."""
+_images: OrderedDict[str, QImage] = OrderedDict()  # downloaded images, most recent last
+
+
+def fetch_image(url: str, done, owner: QObject) -> None:
+    """Download an image in the background and call done(QImage) on success, unless `owner`
+    has been deleted by then (the user moved on). Recent images come from memory at once."""
     global _net
+    cached = _images.get(url)
+    if cached is not None:
+        _images.move_to_end(url)
+        done(cached)
+        return
     if _net is None:
         _net = QNetworkAccessManager()
     reply = _net.get(QNetworkRequest(QUrl(url)))
 
     def finished():
-        if reply.error() == QNetworkReply.NetworkError.NoError:
+        try:
+            if reply.error() != QNetworkReply.NetworkError.NoError:
+                return
             img = QImage()
-            if img.loadFromData(bytes(reply.readAll())):
+            if not img.loadFromData(bytes(reply.readAll())):
+                return
+            _images[url] = img
+            while len(_images) > 64:
+                _images.popitem(last=False)
+            if shiboken6.isValid(owner):
                 done(img)
-        reply.deleteLater()
+        finally:
+            reply.deleteLater()
 
     reply.finished.connect(finished)
 
@@ -151,7 +169,7 @@ class SlideView(QWidget):
                 img = QImage(str(p))
                 self.image = img if not img.isNull() else None
             elif store.safe_url(src):
-                fetch_image(store.safe_url(src), self._got_image)
+                fetch_image(store.safe_url(src), self._got_image, self)
 
     def _got_image(self, img: QImage):
         self.image = img
@@ -223,7 +241,7 @@ class PreviewCard(QWidget):
         self.image: QImage | None = None
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         if image_url:
-            fetch_image(image_url, self._got)
+            fetch_image(image_url, self._got, self)
         elif local_video:
             self.image = first_frame(local_video)
 
