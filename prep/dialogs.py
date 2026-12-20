@@ -164,8 +164,8 @@ class ItemDialog(Sheet):
         self.slide_body.setMinimumHeight(130)
         v.addWidget(_label("Slide text"))
         v.addWidget(self.slide_body)
-        v.addWidget(_label("Leave a blank line between paragraphs. Start a line with “- ” for a bullet or “1. ” for a "
-                           "numbered list. **bold** and `code` work too.", "hint"))
+        v.addWidget(_label("Leave a blank line between paragraphs. Start a line with “## ” for a subheading, “- ” for a "
+                           "bullet or “1. ” for a numbered list. **bold** and `code` work too.", "hint"))
         v.addWidget(_label("Image (optional): a file on this computer or a web address"))
         self.slide_image = QLineEdit(self.item.get("image", "") if t == "slide" else "")
         v.addLayout(self._with_browse(self.slide_image, "Choose image", "Images (*.png *.jpg *.jpeg *.gif *.webp)"))

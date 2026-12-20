@@ -125,7 +125,7 @@ def _inline(text: str) -> str:
 
 
 def slide_html(body: str) -> str:
-    """Blank line = paragraph break, "- " bullets, "1. " numbered, **bold**, `code`."""
+    """Blank line = paragraph break, "## " subheading, "- " bullets, "1. " numbered, **bold**, `code`."""
     blocks, kind, buf = [], None, []
 
     def flush():
@@ -142,6 +142,11 @@ def slide_html(body: str) -> str:
         line = raw.strip()
         if not line:
             flush()
+            continue
+        h = re.match(r"^#{1,3}\s+(.*)$", line)  # the slide title is the only top heading; any # level is a subheading
+        if h:
+            flush()
+            blocks.append(f"<h2>{_inline(h.group(1))}</h2>")
             continue
         b = re.match(r"^[-*•]\s+(.*)$", line)
         n = re.match(r"^\d+[.)]\s+(.*)$", line)
@@ -184,6 +189,7 @@ class SlideView(QWidget):
         doc.setDefaultStyleSheet(
             f"body {{ color: {C['paper_ink']}; }}"
             f"h1 {{ font-family: '{serif_family()}'; font-size: {title_px:.1f}px; font-weight: 600; margin: 0 0 {title_px * 0.6:.1f}px 0; }}"
+            f"h2 {{ font-family: '{serif_family()}'; font-size: {body_px * 1.18:.1f}px; font-weight: 600; margin: {body_px * 0.6:.1f}px 0 {body_px * 0.4:.1f}px 0; }}"
             f"p {{ margin: 0 0 {body_px * 0.7:.1f}px 0; }}"
             f"ul, ol {{ margin: 0 0 {body_px * 0.7:.1f}px 0; -qt-list-indent: 1; }}"
             f"li {{ margin-bottom: {body_px * 0.3:.1f}px; }}"
