@@ -28,6 +28,16 @@ def _unhide_qt_plugins() -> None:
             pass
 
 
+def single_instance_lock(path):
+    """Hold a lock file so a second copy of the app can't overwrite this one's changes.
+    Returns the lock (keep it alive) or None if another running copy holds it. A lock left by a
+    copy that crashed is noticed (its process is gone) and taken over."""
+    from PySide6.QtCore import QLockFile
+    lock = QLockFile(str(path))
+    lock.setStaleLockTime(0)  # never expire by age: only a dead owner frees it
+    return lock if lock.tryLock(200) else None
+
+
 def main(argv=None) -> int:
     _unhide_qt_plugins()
     app = QApplication(sys.argv if argv is None else argv)
@@ -39,6 +49,14 @@ def main(argv=None) -> int:
     QImageReader.supportedImageFormats()
     QSslSocket.supportsSsl()
     apply_style(app)
+
+    from . import store
+    lock = single_instance_lock(store.data_dir() / "app.lock")
+    if lock is None:
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.information(None, "USAAIO Prep", "USAAIO Prep is already open.\n\n"
+                                "Switch to that window; two copies would overwrite each other's changes.")
+        return 0
 
     from .window import Window  # after QApplication exists (data folder, fonts)
 
