@@ -9,10 +9,13 @@ import { BLOCKS, BLOCK, CATEGORIES, CATEGORY, defaultParams, cleanParams, fmtSha
 import { analyze, tidy, uid, incoming, outgoing, createsCycle } from './graph.js';
 import { toPyTorch } from './codegen.js';
 import { TEMPLATES } from './templates.js';
+import { readCode, compareModels } from './pycheck.js';
 import { BUILT_IN, loadBuiltIn, imagesFromFiles, parseCsv, tableFromCsv, drawSample } from './data.js';
 import { Trainer, OPTIMIZERS, LOSSES, lossOptions, checkModel, ensureBackend } from './train.js';
 
 const STORE = 'prep.builder.v1';
+const CODE_STORE = 'prep.builder.code.v1';
+const HISTORY_STORE = 'prep.builder.history.v1';
 const NODE_W = 216;
 const NODE_H = 58;
 const ROW = 96;
@@ -403,7 +406,7 @@ function reveal(node) {
 
 function select(sel) {
   state.sel = sel;
-  if (sel && state.tab !== 'block') showTab('block');
+  if (sel && state.tab !== 'block' && state.tab !== 'code') showTab('block');
   renderNodes();
   renderWires();
   renderInspector();
@@ -886,11 +889,14 @@ function onKey(e) {
 
 function showTab(tab) {
   state.tab = tab;
-  for (const t of ['block', 'data', 'train']) {
+  for (const t of ['block', 'code', 'data', 'train']) {
     $('#ptab-' + t).setAttribute('aria-selected', String(t === tab));
     $('#pane-' + t).hidden = t !== tab;
   }
+  // The code editor needs room, so the panel gets wider on that tab.
+  $('#app').classList.toggle('wide-panel', tab === 'code');
   if (tab === 'block') renderInspector();
+  if (tab === 'code') renderCodePane();
   if (tab === 'data') { renderData(); ensureDataset().catch(() => {}); renderData(); }
   if (tab === 'train') renderTrain();
 }
@@ -1332,9 +1338,11 @@ function renderTrain() {
         : null),
     el('p', { class: 'status-line', id: 'train-status' }),
     el('div', { id: 'train-results' }),
+    el('div', { id: 'train-history' }),
   );
   renderTrainChecks();
   renderTrainResults();
+  renderHistory();
 }
 
 function trainChecks(ds) {
@@ -1373,7 +1381,7 @@ async function startTraining() {
   const checks = trainChecks(ds);
   if (checks.some((c) => c.level === 'error')) { renderTrain(); return; }
   const backend = await ensureBackend();
-  trainView = { ds, backend, batches: [], epochs: [], latest: null, done: null, best: null, epochsTotal: state.train.epochs };
+  trainView = { ds, backend, batches: [], epochs: [], latest: null, done: null, best: null, epochsTotal: state.train.epochs, started: Date.now() };
   const graph = JSON.parse(JSON.stringify(state.graph));
   const analysis = analyze(graph, ds.shape);
   // Smoothed with a bias-corrected moving average, so early values aren't pulled toward zero.
@@ -1418,6 +1426,7 @@ async function startTraining() {
     trainView.done = 'error';
     trainView.error = err.message;
   }
+  recordRun(trainView, graph, analysis);
   renderTrain();
 }
 
@@ -1431,6 +1440,7 @@ async function testNow(e) {
   const result = await trainer.evaluate(v.ds, state.normalize, testCount(v.ds));
   v.epochs.push(Object.assign({ epoch: x, partial: true }, result));
   v.done = 'tested';
+  if (v.runId) updateRun(v);
   renderTrain();
 }
 
@@ -1617,6 +1627,385 @@ function drawConfusion(canvas, m, classes) {
   }
 }
 
+/* ---------------------------------------------------------- run history */
+
+/*
+  Every training run is saved (in this browser) with its model, settings and
+  results, so runs can be compared and an earlier model loaded again.
+*/
+let history = [];
+const compareSel = new Set();
+const RUN_COLORS = ['#e2a65a', '#7fa7e8', '#93c47d', '#d98fc4'];
+
+function loadHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_STORE) || '[]');
+    history = Array.isArray(raw) ? raw.filter((r) => r && r.id && r.graph && r.settings && r.result) : [];
+  } catch (e) { history = []; }
+}
+function saveHistory() {
+  try { localStorage.setItem(HISTORY_STORE, JSON.stringify(history)); } catch (e) { /* full: keep it for this visit */ }
+}
+
+// A short description of a model: its main layers, and extras it uses.
+function archText(graph) {
+  const count = (t) => graph.nodes.filter((n) => n.type === t).length;
+  const parts = [];
+  for (const t of ['Conv2d', 'ConvTranspose2d', 'Linear']) { const c = count(t); if (c) parts.push(`${c} ${t}`); }
+  const extras = ['BatchNorm', 'GroupNorm', 'LayerNorm', 'Dropout'].filter((t) => count(t));
+  if (count('Add') || count('Concat')) extras.push('skip connections');
+  return parts.join(', ') + (extras.length ? ' + ' + extras.join(', ') : '');
+}
+
+function settingsText(s) {
+  const L = LOSSES[s.loss] || LOSSES.ce;
+  const p = L.param && s[L.param.key] !== L.param.def ? ` (${L.param.label.toLowerCase()} ${s[L.param.key]})` : '';
+  return `${OPTIMIZERS[s.optimizer].label} ${s.lr} · batch ${s.batchSize} · ${L.label.toLowerCase()}${p}`;
+}
+
+function recordRun(v, graph, analysis) {
+  if (!v.epochs.length && !v.batches.length) return;
+  const n = (history.reduce((m, r) => Math.max(m, r.n), 0) || 0) + 1;
+  // Keep about 80 points of the training curve.
+  const step = Math.max(1, Math.ceil(v.batches.length / 80));
+  const run = {
+    id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    n, name: `Run ${n}`, time: Date.now(), seconds: Math.round((Date.now() - v.started) / 1000),
+    graph: JSON.parse(JSON.stringify(graph)), params: analysis.total, arch: archText(graph),
+    dataset: { id: v.ds.id, name: v.ds.name, train: v.ds.train.n },
+    settings: Object.assign({ normalize: state.normalize }, JSON.parse(JSON.stringify(state.train))),
+    curves: {
+      train: v.batches.filter((_, i) => i % step === 0 || i === v.batches.length - 1).map((b) => b.map((x) => +x.toFixed(4))),
+      test: v.epochs.map((e) => [+e.epoch.toFixed(3), +e.testAcc.toFixed(4), +e.testLoss.toFixed(4)]),
+    },
+    result: runResult(v),
+  };
+  history.unshift(run);
+  if (history.length > 40) history.length = 40;
+  v.runId = run.id;
+  saveHistory();
+}
+
+function runResult(v) {
+  const kept = v.best ? v.epochs.find((e) => e.epoch === v.best.epoch) : null;
+  const last = v.epochs.at(-1);
+  const shown = v.done === 'tested' ? last : kept || last;
+  return {
+    reason: v.done, epochs: v.epochs.filter((e) => !e.partial).length,
+    testAcc: shown ? +shown.testAcc.toFixed(4) : null, testLoss: shown ? +shown.testLoss.toFixed(4) : null,
+    bestEpoch: v.best ? v.best.epoch : null,
+    trainLoss: v.latest ? +v.latest.loss.toFixed(4) : null, trainAcc: v.latest ? +v.latest.acc.toFixed(4) : null,
+  };
+}
+
+function updateRun(v) {
+  const r = history.find((x) => x.id === v.runId);
+  if (!r) return;
+  r.result = runResult(v);
+  r.curves.test = v.epochs.map((e) => [+e.epoch.toFixed(3), +e.testAcc.toFixed(4), +e.testLoss.toFixed(4)]);
+  saveHistory();
+}
+
+function timeAgo(t) {
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return new Date(t).toLocaleDateString();
+}
+
+function loadRun(r) {
+  if (trainer.running) { toast('Stop training before loading another model.'); return; }
+  checkpoint();
+  state.graph = sanitizeGraph(r.graph);
+  const s = r.settings;
+  for (const k of Object.keys(state.train)) if (k in s) state.train[k] = s[k];
+  state.normalize = s.normalize !== false;
+  if (BUILT_IN.some((d) => d.id === r.dataset.id)) {
+    state.datasetId = r.dataset.id;
+    if (r.dataset.id === 'cifar10' && [10000, 20000, 30000, 40000, 50000].includes(r.dataset.train)) state.cifarSize = r.dataset.train;
+  } else if (!uploads.some((d) => d.id === r.dataset.id)) {
+    toast(`${r.name} used your own data (${r.dataset.name}), which isn’t loaded now. Loaded the model and settings.`);
+  }
+  state.sel = null;
+  changed(true);
+  fitView();
+  renderTrain();
+  toast(`Loaded the model and settings from ${r.name}. Undo brings back your model.`);
+}
+
+function renderHistory() {
+  const box = $('#train-history');
+  if (!box) return;
+  for (const id of [...compareSel]) if (!history.some((r) => r.id === id)) compareSel.delete(id);
+  if (!history.length) { box.replaceChildren(); return; }
+  const best = history.reduce((b, r) => (r.result.testAcc !== null && (!b || r.result.testAcc > b.result.testAcc) ? r : b), null);
+  const chosen = history.filter((r) => compareSel.has(r.id));
+  const colorOf = (r) => RUN_COLORS[chosen.indexOf(r)];
+  const cards = history.map((r) => {
+    const picked = compareSel.has(r.id);
+    const res = r.result;
+    const ended = { stopped: 'stopped', tested: 'stopped', plateau: 'stopped early', diverged: 'loss blew up', error: 'error' }[res.reason];
+    return el('div', { class: 'run' + (picked ? ' picked' : ''), style: picked ? { '--run': colorOf(r) } : null },
+      el('label', { class: 'run-pick', title: 'Compare this run' },
+        el('input', {
+          type: 'checkbox', checked: picked, 'aria-label': `Compare ${r.name}`,
+          onchange: (e) => {
+            if (e.target.checked) {
+              if (compareSel.size >= RUN_COLORS.length) { e.target.checked = false; toast(`Compare up to ${RUN_COLORS.length} runs at a time.`); return; }
+              compareSel.add(r.id);
+            } else compareSel.delete(r.id);
+            renderHistory();
+          },
+        })),
+      el('div', { class: 'run-body' },
+        el('div', { class: 'run-top' },
+          el('b', { text: r.name }),
+          el('span', { class: 'run-acc', text: res.testAcc !== null ? pct(res.testAcc) : '–' }),
+          r === best && history.length > 1 ? el('span', { class: 'run-best', text: 'best' }) : null,
+          el('span', { class: 'run-time', text: timeAgo(r.time) })),
+        el('div', { class: 'run-line', text: `${r.arch || 'model'} · ${compact(r.params)} params` }),
+        el('div', { class: 'run-line', text: `${r.dataset.name} · ${settingsText(r.settings)} · ${res.epochs} epoch${res.epochs === 1 ? '' : 's'}${ended ? ' (' + ended + ')' : ''}` })),
+      el('div', { class: 'run-actions' },
+        el('button', { type: 'button', class: 'btn-quiet', text: 'Load', title: 'Put this model and its settings back', onclick: () => loadRun(r) }),
+        el('button', {
+          type: 'button', class: 'btn-quiet', 'aria-label': `Delete ${r.name}`, title: 'Delete', text: '×',
+          onclick: () => { history = history.filter((x) => x !== r); compareSel.delete(r.id); saveHistory(); renderHistory(); },
+        })));
+  });
+  fill(box,
+    el('div', { class: 'p-section' },
+      el('div', { class: 'p-row', style: { justifyContent: 'space-between' } },
+        el('span', { class: 'p-h', style: { margin: 0 }, text: `History (${history.length})` }),
+        el('button', { type: 'button', class: 'btn-quiet', text: 'Clear', onclick: () => {
+          if (!confirm('Delete all saved runs? This can\u2019t be undone.')) return;
+          history = []; compareSel.clear(); saveHistory(); renderHistory();
+        } })),
+      el('p', { class: 'field-hint', style: { margin: '0 0 8px' }, text: 'Tick two or more runs to compare them. Saved in this browser.' }),
+      chosen.length >= 2 ? renderComparison(chosen, colorOf) : null,
+      el('div', { class: 'runs' }, cards)));
+  if (chosen.length >= 2) drawComparison(chosen, colorOf);
+}
+
+function renderComparison(runs, colorOf) {
+  // Only the things that differ between the chosen runs.
+  const fields = [
+    ['Model', (r) => r.arch],
+    ['Parameters', (r) => fmtInt(r.params)],
+    ['Dataset', (r) => `${r.dataset.name} (${fmtInt(r.dataset.train)})`],
+    ['Optimizer', (r) => OPTIMIZERS[r.settings.optimizer].label],
+    ['Learning rate', (r) => String(r.settings.lr)],
+    ['Batch size', (r) => String(r.settings.batchSize)],
+    ['Epochs run', (r) => String(r.result.epochs)],
+    ['Samples / epoch', (r) => (r.settings.limit ? fmtInt(r.settings.limit) : 'all')],
+    ['Loss', (r) => {
+      const L = LOSSES[r.settings.loss] || LOSSES.ce;
+      return L.label + (L.param ? ` (${r.settings[L.param.key]})` : '');
+    }],
+    ['Normalize', (r) => (r.settings.normalize === false ? 'off' : 'on')],
+    ['Early stopping', (r) => (r.settings.earlyStop ? `wait ${r.settings.patience}` : 'off')],
+    ['Layers', (r) => {
+      const g = r.graph;
+      return String(g.nodes.length);
+    }],
+  ];
+  const sameModel = runs.every((r) => JSON.stringify(stripPositions(r.graph)) === JSON.stringify(stripPositions(runs[0].graph)));
+  const rows = fields.filter(([label, f]) => new Set(runs.map(f)).size > 1);
+  const head = el('tr', {}, el('th', {}), runs.map((r) => el('th', { style: { color: colorOf(r) }, text: r.name })));
+  const resultRow = el('tr', { class: 'res' }, el('td', { text: 'Test accuracy' }), runs.map((r) => el('td', { text: r.result.testAcc !== null ? pct(r.result.testAcc) : '–' })));
+  const lossRow = el('tr', {}, el('td', { text: 'Test loss' }), runs.map((r) => el('td', { text: r.result.testLoss !== null ? r.result.testLoss.toFixed(3) : '–' })));
+  return el('div', { class: 'compare' },
+    el('h3', { class: 'p-h', text: 'Test accuracy by epoch' }),
+    el('canvas', { class: 'chart', id: 'cmp-acc' }),
+    el('h3', { class: 'p-h', style: { marginTop: '10px' }, text: 'Training loss by epoch' }),
+    el('canvas', { class: 'chart', id: 'cmp-loss' }),
+    el('div', { class: 'chart-legend' }, runs.map((r) => el('span', {}, el('i', { style: { background: colorOf(r) } }), r.name))),
+    el('h3', { class: 'p-h', style: { marginTop: '12px' }, text: 'What\u2019s different' }),
+    el('div', { class: 'table-scroll' }, el('table', { class: 'summary cmp-table' },
+      el('thead', {}, head),
+      el('tbody', {}, resultRow, lossRow,
+        rows.length ? rows.map(([label, f]) => el('tr', {}, el('td', { text: label }), runs.map((r) => el('td', { text: f(r) })))) : null))),
+    !rows.length ? el('p', { class: 'field-hint', text: 'Same model and settings: the difference comes from the random starting weights and shuffling.' }) : null,
+    rows.length && sameModel ? el('p', { class: 'field-hint', text: 'Same model, so the difference comes from the settings above.' }) : null,
+    rows.length && !rows.some(([l]) => !['Model', 'Parameters', 'Layers'].includes(l)) && !sameModel ? el('p', { class: 'field-hint', text: 'Same settings, so the difference comes from the models.' }) : null);
+}
+
+function stripPositions(g) {
+  return { nodes: g.nodes.map((n) => [n.type, n.params]), edges: g.edges.length };
+}
+
+function drawComparison(runs, colorOf) {
+  const xMax = Math.max(1, ...runs.map((r) => Math.ceil(Math.max(r.settings.epochs, ...r.curves.test.map((t) => t[0]), ...r.curves.train.map((t) => t[0])))));
+  const acc = $('#cmp-acc');
+  const loss = $('#cmp-loss');
+  if (acc) lineChart(acc, runs.map((r) => ({ pts: r.curves.test.map((t) => [t[0], t[1]]), color: colorOf(r), dots: true })), xMax, 0, 1, (y) => Math.round(y * 100) + '%');
+  if (loss) {
+    const yMax = Math.max(0.1, ...runs.flatMap((r) => r.curves.train.map((t) => t[1])));
+    lineChart(loss, runs.map((r) => ({ pts: r.curves.train.map((t) => [t[0], t[1]]), color: colorOf(r) })), xMax, 0, yMax * 1.05, (y) => y.toFixed(y < 1 ? 2 : 1));
+  }
+}
+
+/* ------------------------------------------------------------- code practice */
+
+const STARTER_CODE = `import torch
+import torch.nn as nn
+
+model = nn.Sequential(
+    
+)
+`;
+let practiceCode = STARTER_CODE;
+let lastCheck = null;   // { result, compare } from the last Check
+
+function loadPracticeCode() {
+  try { const c = localStorage.getItem(CODE_STORE); if (typeof c === 'string') practiceCode = c; } catch (e) { /* use the starter */ }
+}
+let codeSaveTimer = 0;
+function savePracticeCode() {
+  clearTimeout(codeSaveTimer);
+  codeSaveTimer = setTimeout(() => { try { localStorage.setItem(CODE_STORE, practiceCode); } catch (e) { /* ignore */ } }, 300);
+}
+
+function renderCodePane() {
+  const pane = $('#pane-code');
+  const area = el('textarea', {
+    id: 'code-input', class: 'code-input', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', wrap: 'off',
+    'aria-label': 'Your PyTorch code', 'aria-describedby': 'code-help',
+  });
+  area.value = practiceCode;
+  const gutter = el('pre', { class: 'code-gutter', 'aria-hidden': 'true' });
+  const syncGutter = () => {
+    const lines = area.value.split('\n').length;
+    const bad = new Set(lastCheck ? lastCheck.lines : []);
+    gutter.replaceChildren(...Array.from({ length: lines }, (_, i) => el('span', { class: bad.has(i + 1) ? 'bad' : null, text: String(i + 1) + '\n' })));
+    gutter.scrollTop = area.scrollTop;
+  };
+  let tabEscaped = false;
+  area.addEventListener('input', () => { practiceCode = area.value; savePracticeCode(); syncGutter(); });
+  area.addEventListener('scroll', () => { gutter.scrollTop = area.scrollTop; });
+  area.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { tabEscaped = true; return; }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); checkPractice(); return; }
+    if (e.key === 'Tab' && !tabEscaped && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const { selectionStart: a, selectionEnd: b, value } = area;
+      if (e.shiftKey) {
+        // Remove up to 4 spaces before the cursor's line.
+        const ls = value.lastIndexOf('\n', a - 1) + 1;
+        const n = value.slice(ls, ls + 4).match(/^ */)[0].length;
+        if (n) { area.setRangeText('', ls, ls + n, 'preserve'); area.selectionStart = area.selectionEnd = Math.max(ls, a - n); }
+      } else area.setRangeText('    ', a, b, 'end');
+      area.dispatchEvent(new Event('input'));
+      return;
+    }
+    tabEscaped = false;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      // Keep the indentation, and indent one more level after a colon.
+      const { selectionStart: a, value } = area;
+      const ls = value.lastIndexOf('\n', a - 1) + 1;
+      const line = value.slice(ls, a);
+      let ind = line.match(/^ */)[0];
+      if (/(:|[([{])\s*$/.test(line)) ind += '    ';
+      e.preventDefault();
+      area.setRangeText('\n' + ind, a, area.selectionEnd, 'end');
+      area.dispatchEvent(new Event('input'));
+    }
+  });
+  const tip = state.showShapes
+    ? el('p', { class: 'callout' }, 'For a real test, switch Shape checking off first, so the blocks don\u2019t give the sizes away. ',
+      el('button', { type: 'button', class: 'link-btn', text: 'Switch it off', onclick: () => $('#shapes-btn').click() }))
+    : null;
+  fill(pane,
+    el('h2', { class: 'p-title', text: 'Write the code' }),
+    el('p', { class: 'p-help', id: 'code-help', text: 'Write the PyTorch code for the model in the workspace, then check it. Sizes such as in_features are checked against what really arrives at each layer. Ctrl+Enter checks; Esc then Tab leaves the editor.' }),
+    tip,
+    el('div', { class: 'editor p-section' }, gutter, area),
+    el('div', { class: 'p-row', style: { marginTop: '10px' } },
+      el('button', { type: 'button', class: 'btn', text: 'Check', onclick: checkPractice }),
+      el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Show the answer', onclick: showCode }),
+      el('button', { type: 'button', class: 'btn-quiet', text: 'Start over', onclick: () => {
+        if (practiceCode !== STARTER_CODE && !confirm('Replace your code with the empty starter?')) return;
+        practiceCode = STARTER_CODE; lastCheck = null; savePracticeCode(); renderCodePane();
+      } })),
+    el('div', { id: 'code-results', class: 'p-section', 'aria-live': 'polite' }),
+  );
+  syncGutter();
+  renderCheckResults();
+}
+
+function jumpToLine(n) {
+  const area = $('#code-input');
+  if (!area) return;
+  const lines = area.value.split('\n');
+  let start = 0;
+  for (let i = 0; i < n - 1 && i < lines.length; i++) start += lines[i].length + 1;
+  const end = start + (lines[n - 1] || '').length;
+  area.focus();
+  area.setSelectionRange(start, end);
+  // Scroll so the line shows: roughly line height × line number.
+  const lh = parseFloat(getComputedStyle(area).lineHeight) || 20;
+  area.scrollTop = Math.max(0, (n - 4) * lh);
+}
+
+function checkPractice() {
+  const shape = (an && an.inputId && an.shapes[an.inputId]) || datasetShape();
+  const result = readCode(practiceCode, shape);
+  let compare = null;
+  const wsReady = an.outputId && !an.order.some((id) => an.status[id] !== 'ok');
+  if (!result.problems.length && result.an && wsReady) compare = compareModels(result, state.graph, an);
+  const lines = result.problems.map((p) => p.line).concat(compare && !compare.same && compare.line ? [compare.line] : []);
+  lastCheck = { result, compare, wsReady, lines };
+  renderCodePane();
+  const ok = !result.problems.length && compare && compare.same;
+  if (ok) toast('Correct: your code builds the same model.');
+}
+
+function renderCheckResults() {
+  const box = $('#code-results');
+  if (!box || !lastCheck) return;
+  const { result, compare, wsReady } = lastCheck;
+  const item = (kind, text, line) => el('div', { class: 'check-item ' + kind },
+    el('span', { class: 'check-icon', 'aria-hidden': 'true', text: kind === 'ok' ? '✓' : kind === 'err' ? '✗' : '•' }),
+    el('div', {},
+      line ? el('button', { type: 'button', class: 'line-link', text: `Line ${line}`, onclick: () => jumpToLine(line) }) : null,
+      el('span', { text })));
+  const items = [];
+  if (result.problems.length) {
+    items.push(el('p', { class: 'check-head err', text: result.problems.length === 1 ? 'One problem to fix' : `${result.problems.length} problems to fix` }));
+    for (const p of result.problems) items.push(item('err', p.text, p.line));
+  } else {
+    const out = result.an.shapes[result.an.outputId];
+    items.push(el('p', { class: 'check-head ' + (compare && compare.same ? 'ok' : compare ? 'err' : ''), text: compare && compare.same ? 'Correct' : compare ? 'Runs, but it\u2019s a different model' : 'Your code runs' }));
+    items.push(item('ok', `It runs: ${fmtShape(result.an.shapes[result.an.inputId])} in, ${fmtShape(out)} out, ${fmtInt(result.total)} parameters.`));
+    if (!wsReady) items.push(item('note', 'Finish the model in the workspace (no red blocks) to check your code against it.'));
+    else if (compare.same) items.push(item('ok', 'It matches the model in the workspace, layer for layer.'));
+    else items.push(item('err', compare.text, compare.line));
+    if (!compare || !compare.same) {
+      items.push(el('div', { class: 'p-row', style: { marginTop: '10px' } },
+        el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Put my model in the workspace', onclick: () => useCodeModel(result) })));
+    }
+  }
+  fill(box, items);
+}
+
+// Replaces the workspace model with the one the code builds (undo brings the old one back).
+function useCodeModel(result) {
+  checkpoint();
+  const g = {
+    nodes: result.graph.nodes.map((n) => ({ id: n.id, type: n.type, x: 0, y: 0, params: n.type === 'Input' ? Object.assign({}, n.params, { match: true }) : n.params })),
+    edges: result.graph.edges.map((e) => ({ id: e.id, from: e.from, to: e.to })),
+  };
+  state.graph = sanitizeGraph(g);
+  state.sel = null;
+  an = analyze(state.graph, datasetShape());
+  tidy(state.graph, an);
+  changed(true);
+  fitView();
+  lastCheck = null;
+  renderCodePane();
+  toast('Your code is now the workspace model. Undo brings back the old one.');
+}
+
 /* -------------------------------------------------------------- code view */
 
 function highlight(code) {
@@ -1690,6 +2079,8 @@ function download(name, text, type) {
 
 function init() {
   const hadSaved = restore();
+  loadHistory();
+  loadPracticeCode();
   if (!hadSaved) {
     state.graph = TEMPLATES.find((t) => t.id === 'lenet').make();
     an = analyze(state.graph, datasetShape());
@@ -1757,7 +2148,7 @@ function init() {
     }
   });
 
-  for (const t of ['block', 'data', 'train']) $('#ptab-' + t).addEventListener('click', () => showTab(t));
+  for (const t of ['block', 'code', 'data', 'train']) $('#ptab-' + t).addEventListener('click', () => showTab(t));
 
   const w = ws();
   w.addEventListener('pointerdown', onWorkspaceDown);

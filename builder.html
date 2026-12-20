@@ -85,10 +85,12 @@
     <aside class="panel" aria-label="Details">
         <div class="panel-tabs" role="tablist">
             <button type="button" role="tab" id="ptab-block" aria-controls="pane-block" aria-selected="true">Block</button>
+            <button type="button" role="tab" id="ptab-code" aria-controls="pane-code" aria-selected="false">Code</button>
             <button type="button" role="tab" id="ptab-data" aria-controls="pane-data" aria-selected="false">Data</button>
             <button type="button" role="tab" id="ptab-train" aria-controls="pane-train" aria-selected="false">Train</button>
         </div>
         <div class="pane" id="pane-block" role="tabpanel" aria-labelledby="ptab-block"></div>
+        <div class="pane" id="pane-code" role="tabpanel" aria-labelledby="ptab-code" hidden></div>
         <div class="pane" id="pane-data" role="tabpanel" aria-labelledby="ptab-data" hidden></div>
         <div class="pane" id="pane-train" role="tabpanel" aria-labelledby="ptab-train" hidden></div>
     </aside>
