@@ -61,6 +61,31 @@ Work on branch `overnight-improvements`. Nothing is pushed, and main is untouche
   - Checked against the real render.py, in a scratch copy of Manim Teaching: the demo lecture (2 scenes) and Linear Regression at 480p both rendered and packaged. Stopping a 720p render partway ended it within a second, with no manim processes left.
   - 15 tests in `tests/test_render.py` use a stand-in render.py. Total: 76 tests.
   - Not done: Windows Stop uses `taskkill /T /F` and has not been run on Windows.
+- 2026-12-20 (requested): added the features of Manim Teaching's own app.
+  - **Player:**
+    - Back plays the slide backwards, decoded GOP by GOP (checked pixel-exact against a full decode).
+    - A key during an animation never waits: Next skips to its end and plays the next slide, and either key turns a playing slide around.
+    - New keys: P/K pause, B/. black screen (for any item), G or a typed number opens the section list, and Home/End.
+    - Enter, Down, Up and Backspace step too.
+    - A quality menu.
+    - The lecture's slides, length and size.
+  - **Presenting:**
+    - Talk time and the time of day (R restarts the clock).
+    - A presenter view (V) with what the audience sees, the end of the next slide or the next item, the section, notes, the clocks, a section-marked progress bar and the controls.
+    - Full screen goes to the audience screen.
+  - **Library:**
+    - Search the lessons (/ or Ctrl+F).
+    - Drag folders and items in Developer mode.
+  - **Render window:**
+    - Present live (`app/live.py`, with detail, screen, full screen and start scene).
+    - Check (`tools/smoke.py`).
+    - Delete the render or the whole lecture, through Manim Teaching's own `app/library.py`, with a list of what goes first.
+    - The lecture's author, description and render facts, and Open folder.
+  - **Checks:**
+    - Ran against the real scripts in a scratch copy: the check (2/2 scenes build), and live mode running until stopped.
+    - The delete footprint was read-only against your real folder.
+    - Total: 96 tests.
+  - **Not copied:** the launcher's own folder tree (`library_layout.json`); the lesson folders do that job here. The web player is a website, not part of the app.
 
 ## Ideas for bigger changes (not built)
 

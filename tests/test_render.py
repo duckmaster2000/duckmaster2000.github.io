@@ -96,6 +96,47 @@ print(f"done in 0s -> {out}  (0.1 MB of clips)")
 '''
 
 
+LIVE = r'''
+import json, sys
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+(ROOT / "live_args.json").write_text(json.dumps(sys.argv[1:]))
+print("live window closed")
+'''
+SMOKE = r'''
+import sys
+slug = sys.argv[1]
+print(f"{slug}: 1/2 scenes build")
+print("  OK       One      0.4s")
+print("  FAIL     Two      0.2s  NameError: name 'x' is not defined")
+'''
+LIBRARY = r'''
+import shutil
+from pathlib import Path
+
+def _size(p):
+    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.exists() else 0
+
+def lecture_footprint(slug, root):
+    paths = [root / "lectures" / slug, root / "rendered" / slug, root / "build" / slug]
+    return [(p, _size(p)) for p in paths if p.exists()]
+
+def delete_lecture(slug, root):
+    items = lecture_footprint(slug, root)
+    for p, _n in items:
+        shutil.rmtree(p)
+    return sum(n for _p, n in items), [p for p, _n in items]
+
+def delete_render(slug, root, raw=False):
+    freed = 0
+    for t in [root / "rendered" / slug] + ([root / "build" / slug] if raw else []):
+        if t.exists():
+            freed += _size(t)
+            shutil.rmtree(t)
+    return freed
+'''
+
+
 def make_teaching(root: Path) -> Path:
     (root / "lectures" / "demo").mkdir(parents=True)
     (root / "lectures" / "demo" / "meta.json").write_text(json.dumps(
@@ -105,6 +146,13 @@ def make_teaching(root: Path) -> Path:
     (root / "lectures" / "broken").mkdir()
     (root / "lectures" / "broken" / "meta.json").write_text("{not json")
     (root / "render.py").write_text(FAKE)
+    (root / "app").mkdir()
+    (root / "app" / "__init__.py").write_text("")
+    (root / "app" / "live.py").write_text(LIVE)
+    (root / "app" / "library.py").write_text(LIBRARY)
+    (root / "tools").mkdir()
+    (root / "tools" / "smoke.py").write_text(SMOKE)
+    (root / "lectures" / "demo" / "lecture.py").write_text("# demo\n")
     venv = root / ".venv" / ("Scripts" if os.name == "nt" else "bin")
     venv.mkdir(parents=True)
     (venv / ("python.exe" if os.name == "nt" else "python")).symlink_to(sys.executable)
@@ -167,7 +215,10 @@ class Parsing(unittest.TestCase):
         self.assertEqual(R.render_args("lr", "h"), ["lr", "-q", "h"])
         self.assertEqual(R.render_args("lr", "l", "3,4", "A,B", 2, True),
                          ["lr", "-q", "l", "--beats", "3,4", "--scenes", "A,B", "--workers", "2", "--no-package"])
-        self.assertEqual(R.shown_command(["--new", "talk", "My talk"]), 'python render.py --new talk "My talk"')
+        self.assertEqual(R.shown_command(["render.py", "--new", "talk", "My talk"]),
+                         'python render.py --new talk "My talk"')
+        self.assertEqual(R.human_size(950), "950 bytes")
+        self.assertEqual(R.human_size(54_000_000), "54.0 MB")
 
     def test_lectures_and_variants(self):
         with tempfile.TemporaryDirectory() as d:
@@ -426,6 +477,91 @@ class RenderWindow(unittest.TestCase):
         self.assertIn("still running", self.answers.asked[-1])
         self.assertTrue(self.w.close())  # Yes: stops it, then quits
         self.assertFalse(self.d.running())
+
+    def test_present_live(self):
+        self.lecture("demo")
+        self.task("live")
+        self.assertTrue(self.d.live_start.isVisible())  # two scenes: where to start
+        self.d.live_detail.setCurrentIndex(self.d.live_detail.findData("720"))
+        self.d.live_full.setChecked(False)
+        self.d.live_start.setCurrentIndex(1)
+        self.assertEqual(self.d.run_btn.text(), "Present live")
+        self.run_and_wait()
+        got = json.loads((self.root / "live_args.json").read_text())
+        self.assertEqual(got, ["demo", "--height", "720", "--screen", "0", "--windowed", "--start-scene", "1"])
+        self.assertTrue(self.d.state.text().startswith("Live presentation ended"))
+        self.lecture("solo")
+        self.assertFalse(self.d.live_start.isVisible())  # one scene: nothing to choose
+
+    def test_check(self):
+        self.lecture("demo")
+        self.task("check")
+        self.assertEqual(self.d.command.text(), "python tools/smoke.py demo")
+        self.run_and_wait()
+        self.assertEqual(self.d.state.text(), "Only 1 of 2 scenes build: the log says which and why")
+        self.assertIn("NameError", self.d.log.toPlainText())
+
+    def test_delete_render_then_lecture(self):
+        self.lecture("demo")
+        self.run_and_wait()  # render it first
+        self.assertTrue((self.root / "rendered" / "demo").is_dir())
+        self.task("delete")
+        self.assertEqual(self.d.run_btn.text(), "Delete…")
+        self.assertEqual(self.d.run_btn.objectName(), "danger")
+        asked = []
+
+        def answer(reply):
+            def fake(box):
+                asked.append(box.informativeText())
+                return reply
+            return fake
+        with mock.patch.object(render_dialog.QMessageBox, "exec", answer(QMessageBox.StandardButton.Cancel)):
+            self.d.run()
+        self.assertIn("rendered/demo", asked[-1])
+        self.assertFalse(self.d.running())
+        self.assertTrue((self.root / "rendered" / "demo").is_dir(), "Cancel deletes nothing")
+        with mock.patch.object(render_dialog.QMessageBox, "exec", answer(QMessageBox.StandardButton.Yes)):
+            self.run_and_wait()
+        self.assertFalse((self.root / "rendered" / "demo").exists())
+        self.assertTrue((self.root / "lectures" / "demo").is_dir(), "the source stays")
+        self.assertTrue(self.d.state.text().startswith("Deleted"))
+        self.assertIn("not rendered yet", self.d.lecture_note.text())
+        self.d.run()  # nothing left to delete
+        self.assertIn("nothing rendered", self.d.error.text())
+        self.d.del_lecture.setChecked(True)
+        with mock.patch.object(render_dialog.QMessageBox, "exec", answer(QMessageBox.StandardButton.Yes)):
+            self.run_and_wait()
+        self.assertIn("lectures/demo", asked[-1])
+        self.assertFalse((self.root / "lectures" / "demo").exists())
+        self.assertEqual(self.d.lecture.findData("demo"), -1)
+
+    def test_delete_warns_about_lessons_items(self):
+        self.lecture("demo")
+        self.run_and_wait()
+        self.dialogs.queue.append(lambda dlg: None)
+        self.d._add_to_lessons()
+        self.task("delete")
+        asked = []
+
+        def fake(box):
+            asked.append(box.informativeText())
+            return QMessageBox.StandardButton.Cancel
+        with mock.patch.object(render_dialog.QMessageBox, "exec", fake):
+            self.d.run()
+        self.assertIn("“Demo lecture” will stop playing", asked[-1])
+
+    def test_lecture_details(self):
+        (self.root / "lectures" / "demo" / "meta.json").write_text(json.dumps(
+            {"title": "Demo lecture", "scenes": ["One", "Two"], "author": "Ada", "description": "About demos."}))
+        self.d.reload_lectures("demo")
+        self.assertEqual(self.d.lecture_about.text(), "By Ada. About demos.")
+        self.run_and_wait()
+        self.assertIn("Rendered: 2 slides", self.d.lecture_about.text())
+        self.assertIn("in 480p", self.d.lecture_about.text())
+        opened = []
+        with mock.patch.object(render_dialog.QDesktopServices, "openUrl", lambda u: opened.append(u.toLocalFile())):
+            self.d.open_lecture_btn.click()
+        self.assertEqual(opened, [str(self.root / "lectures" / "demo")])
 
     def test_missing_folder_or_venv(self):
         self.d.set_folder(str(self.root / "lectures"))

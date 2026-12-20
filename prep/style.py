@@ -125,9 +125,14 @@ QComboBox::drop-down {{ border: none; width: 22px; }}
 QComboBox::down-arrow {{ image: url({CHEVRON}); width: 10px; height: 10px; }}
 QComboBox QAbstractItemView {{ background: {C['raised']}; color: {C['ink']}; border: 1px solid {C['line_strong']};
     selection-background-color: {C['line_strong']}; }}
-QRadioButton#typePill {{ background: transparent; border: 1px solid {C['line_strong']}; border-radius: 13px;
+QRadioButton {{ background: transparent; color: {C['ink2']}; spacing: 8px; }}
+QRadioButton::indicator {{ width: 12px; height: 12px; border: 1px solid {C['muted']}; border-radius: 7px;
+    background: {C['sunken']}; }}
+QRadioButton::indicator:checked {{ background: {C['accent']}; border: 3px solid {C['sunken']}; }}
+QRadioButton#typePill {{ background: transparent; border: 1px solid {C['line_strong']}; border-radius: 13px; spacing: 0;
     padding: 4px 12px; color: {C['ink2']}; }}
-QRadioButton#typePill::indicator {{ width: 0; height: 0; }}
+QRadioButton#typePill::indicator, QRadioButton#typePill::indicator:checked {{ width: 0; height: 0; border: none;
+    background: transparent; margin: 0; }}
 QRadioButton#typePill:checked {{ background: {C['ink']}; color: {C['bg']}; border-color: {C['ink']}; }}
 QMessageBox {{ background: {C['raised']}; }}
 QMenu {{ background: {C['raised']}; color: {C['ink']}; border: 1px solid {C['line_strong']}; padding: 4px; }}

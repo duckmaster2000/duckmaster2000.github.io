@@ -65,6 +65,14 @@ class Lecture:
     scenes: list[str] = field(default_factory=list)
 
 
+def read_meta(folder: Path, slug: str) -> dict:
+    try:
+        meta = json.loads((Path(folder) / "lectures" / slug / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return meta if isinstance(meta, dict) else {}
+
+
 def read_lectures(folder: Path) -> list[Lecture]:
     """Lectures straight from lectures/*/meta.json, the same files render.py --list reads."""
     out = []
@@ -180,7 +188,9 @@ class RenderProcess(QObject):
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
 
-    def start(self, python: Path, folder: Path, args: list[str], extra_env: dict | None = None):
+    def start(self, python: Path, folder: Path, argv: list[str], extra_env: dict | None = None):
+        """Run `python -u ARGV...` in Manim Teaching's folder: argv starts with the script (render.py,
+        app/live.py, tools/smoke.py) or with -c."""
         if self.running():
             raise RuntimeError("a render is already running")
         env = dict(os.environ)
@@ -195,7 +205,7 @@ class RenderProcess(QObject):
         else:
             kw["start_new_session"] = True  # its own process group: Stop reaches manim and ffmpeg too
         self.stopping = False
-        self.proc = subprocess.Popen([str(python), "-u", str(Path(folder) / "render.py"), *args], cwd=str(folder),
+        self.proc = subprocess.Popen([str(python), "-u", *argv], cwd=str(folder),
                                      env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, **kw)
         self._reader = threading.Thread(target=self._read, args=(self.proc,), name="render-output", daemon=True)
@@ -278,11 +288,74 @@ def render_args(slug: str, quality: str, beats: str = "", scenes: str = "", work
     return args
 
 
-def shown_command(args: list[str]) -> str:
+def shown_command(argv: list[str]) -> str:
     """The command as you would type it in Manim Teaching's folder."""
     def q(a):
         return a if re.fullmatch(r"[\w,./:=@+-]+", a) else '"' + a.replace('"', '\\"') + '"'
-    return "python render.py " + " ".join(q(a) for a in args)
+    return "python " + " ".join(q(a) for a in argv)
+
+
+# Deleting goes through Manim Teaching's own app/library.py, so it removes exactly what its own
+# launcher would (and rebuilds rendered/index.json the same way). Run with -c in its folder.
+DELETE_CODE = """\
+import sys
+from pathlib import Path
+from app.library import delete_lecture, delete_render
+slug, what = sys.argv[1], sys.argv[2]
+root = Path.cwd()
+if what == "lecture":
+    freed, removed = delete_lecture(slug, root)
+    for p in removed:
+        print("deleted", p.relative_to(root).as_posix())
+else:
+    freed = delete_render(slug, root, raw=(what == "render+build"))
+    print("deleted rendered/" + slug + (" and build/" + slug if what == "render+build" else ""))
+print("freed %.1f MB" % (freed / 1e6))
+"""
+FOOTPRINT_CODE = """\
+import json, sys
+from pathlib import Path
+from app.library import lecture_footprint
+root = Path.cwd()
+print(json.dumps([[p.relative_to(root).as_posix(), n] for p, n in lecture_footprint(sys.argv[1], root)]))
+"""
+
+
+def folder_size(path: Path) -> int:
+    if not path.exists():
+        return 0
+    if path.is_file():
+        return path.stat().st_size
+    total = 0
+    for f in path.rglob("*"):
+        try:
+            if f.is_file():
+                total += f.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def human_size(n: float) -> str:
+    for unit in ("bytes", "KB", "MB", "GB"):
+        if n < 1000 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "bytes" else f"{n:.1f} {unit}"
+        n /= 1000
+    return f"{n:.1f} GB"
+
+
+def footprint(python: Path, folder: Path, slug: str, what: str) -> list[tuple[str, int]]:
+    """What a delete would remove, with sizes. For a whole lecture, Manim Teaching works it out
+    (it also removes support packages only that lecture uses)."""
+    if what == "lecture":
+        out = subprocess.run([str(python), "-c", FOOTPRINT_CODE, slug], cwd=str(folder), capture_output=True,
+                             text=True, timeout=60, stdin=subprocess.DEVNULL)
+        if out.returncode != 0:
+            raise RuntimeError((out.stderr or out.stdout).strip().splitlines()[-1] if (out.stderr or out.stdout).strip()
+                               else f"exit code {out.returncode}")
+        return [(str(p), int(n)) for p, n in json.loads(out.stdout.strip().splitlines()[-1])]
+    rels = [f"rendered/{slug}"] + ([f"build/{slug}"] if what == "render+build" else [])
+    return [(r, folder_size(Path(folder) / r)) for r in rels if (Path(folder) / r).exists()]
 
 
 if __name__ == "__main__":  # quick check: python -m prep.render

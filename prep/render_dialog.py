@@ -6,23 +6,30 @@ It stays open on its own and can be closed while a render runs; the render carri
 
 from __future__ import annotations
 
+import html
 import os
 import re
+import subprocess
 from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, QSettings, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QFontDatabase
+from PySide6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout,
-                               QLabel, QLineEdit, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton,
-                               QVBoxLayout, QWidget)
+                               QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
+                               QRadioButton, QScrollArea, QVBoxLayout, QWidget)
 
 from . import render as R
 from . import store
 
-TASKS = (("render", "Render"), ("package", "Package again"), ("new", "New lecture"), ("import", "Import"),
-         ("export", "Export"), ("index", "Rebuild index"))
-NEEDS_LECTURE = {"render", "package", "export"}
+TASKS = (("render", "Render"), ("package", "Package again"), ("live", "Present live"), ("check", "Check"),
+         ("new", "New lecture"), ("import", "Import"), ("export", "Export"), ("index", "Rebuild index"),
+         ("delete", "Delete"))
+NEEDS_LECTURE = {"render", "package", "export", "live", "check", "delete"}
+RUN_TEXT = {"render": "Render", "package": "Package", "live": "Present live", "check": "Check", "new": "Create",
+            "import": "Import", "export": "Export", "index": "Rebuild", "delete": "Delete…"}
+LIVE_DETAIL = (("auto", "Auto: the sharpest that stays smooth"), ("1080", "1080p"), ("720", "720p"),
+               ("540", "540p, for slow computers"))
 
 
 def _label(text: str, obj: str = "fieldLabel") -> QLabel:
@@ -48,7 +55,7 @@ def _short(p: Path) -> str:
         return str(p)
 
 
-def _failure(errors: list[str], rc: int) -> str:
+def _failure(errors: list[str], rc: int, last_line: str = "") -> str:
     """One line for the state label from render.py's error lines."""
     for e in errors:
         m = re.search(r"FAILED (\S+)\s+\((.+)\)", e)
@@ -58,6 +65,8 @@ def _failure(errors: list[str], rc: int) -> str:
         m = re.search(r"error: (.+)", e)
         if m and len(m.group(1)) < 120:
             return f"Failed: {m.group(1)}"
+    if last_line and len(last_line) < 120 and not last_line.startswith(("Traceback", "$ ")):
+        return f"Failed: {last_line}"
     return f"Failed (exit code {rc})"
 
 
@@ -102,11 +111,16 @@ class RenderDialog(QDialog):
 
         # ---- left: what to run
         left = QWidget()
-        left.setFixedWidth(380)
         form = QVBoxLayout(left)
-        form.setContentsMargins(0, 0, 0, 0)
+        form.setContentsMargins(0, 0, 12, 0)
         form.setSpacing(6)
-        cols.addWidget(left)
+        scroll = QScrollArea()  # the longest tasks need more room than a small screen has
+        scroll.setWidget(left)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setFixedWidth(396)
+        cols.addWidget(scroll)
 
         form.addWidget(_label("Manim Teaching folder"))
         self.folder_edit = QLineEdit()
@@ -143,13 +157,21 @@ class RenderDialog(QDialog):
         lv = QVBoxLayout(self.lecture_box)
         lv.setContentsMargins(0, 8, 0, 0)
         lv.setSpacing(6)
-        lv.addWidget(_label("Lecture"))
+        head = QHBoxLayout()
+        head.addWidget(_label("Lecture"))
+        head.addStretch(1)
+        self.open_lecture_btn = _btn("Open folder", "link", self._open_lecture_folder)
+        self.open_lecture_btn.setToolTip("Its folder in lectures/, with lecture.py")
+        head.addWidget(self.open_lecture_btn)
+        lv.addLayout(head)
         self.lecture = QComboBox()
         self.lecture.setMaxVisibleItems(16)
         self.lecture.currentIndexChanged.connect(self._lecture_changed)
         lv.addWidget(self.lecture)
         self.lecture_note = _label("", "hint")
         lv.addWidget(self.lecture_note)
+        self.lecture_about = _label("", "hint")
+        lv.addWidget(self.lecture_about)
         form.addWidget(self.lecture_box)
 
         self.panes: dict[str, QWidget] = {}
@@ -267,6 +289,54 @@ class RenderDialog(QDialog):
         v.addWidget(_label("Rewrites rendered/index.json, the list of rendered lectures that Manim Teaching's "
                            "website reads.", "hint"))
 
+        # present live
+        v = pane("live")
+        v.addWidget(_label("Runs the lecture's Python and draws every frame while you present: nothing has to be "
+                           "rendered first. In its window: → next, ← back, P pause, B black, F full screen, "
+                           "Esc to end.", "hint"))
+        v.addSpacing(4)
+        v.addWidget(_label("Detail"))
+        self.live_detail = QComboBox()
+        for val, text in LIVE_DETAIL:
+            self.live_detail.addItem(text, val)
+        v.addWidget(self.live_detail)
+        v.addSpacing(4)
+        v.addWidget(_label("Screen"))
+        self.live_screen = QComboBox()
+        v.addWidget(self.live_screen)
+        self.live_full = QCheckBox("Full screen")
+        self.live_full.setChecked(True)
+        v.addWidget(self.live_full)
+        self.live_start_label = _label("Start at")
+        v.addSpacing(4)
+        v.addWidget(self.live_start_label)
+        self.live_start = QComboBox()
+        v.addWidget(self.live_start)
+
+        # check
+        v = pane("check")
+        v.addWidget(_label("Builds every scene with the animations skipped (nothing is drawn or written) to find "
+                           "the ones that would crash when rendered. Takes seconds, not minutes.", "hint"))
+
+        # delete
+        v = pane("delete")
+        v.addWidget(_label("Delete"))
+        self.delete_what = QButtonGroup(self)
+        self.del_render = QRadioButton("The rendered video (rendered/)")
+        self.del_build = QCheckBox("and Manim's raw output (build/)")
+        self.del_lecture = QRadioButton("The whole lecture, its source too")
+        self.del_render.setChecked(True)
+        for b in (self.del_render, self.del_lecture):
+            self.delete_what.addButton(b)
+        v.addWidget(self.del_render)
+        sub = QHBoxLayout()
+        sub.setContentsMargins(24, 0, 0, 0)
+        sub.addWidget(self.del_build)
+        v.addLayout(sub)
+        v.addWidget(self.del_lecture)
+        v.addWidget(_label("You'll see exactly what goes, and its size, before anything is deleted. "
+                           "Export the lecture first if you may want it back.", "hint"))
+
         form.addSpacing(10)
         self.command = QLabel()
         self.command.setObjectName("command")
@@ -356,8 +426,14 @@ class RenderDialog(QDialog):
         for edit in (self.beats, self.scenes, self.new_slug, self.new_title, self.import_file, self.import_name,
                      self.export_edit):
             edit.textChanged.connect(self._sync)
-        for box in (self.no_package, self.overwrite):
+        for box in (self.no_package, self.overwrite, self.del_build, self.del_render, self.del_lecture):
             box.toggled.connect(self._sync)
+        d = self.settings.value("render/live_detail", "auto")
+        self.live_detail.setCurrentIndex(max(0, self.live_detail.findData(d)))
+        self.fill_screens()
+        for combo in (self.live_detail, self.live_screen, self.live_start):
+            combo.currentIndexChanged.connect(self._sync)
+        self.live_full.toggled.connect(self._sync)
         self.workers.currentIndexChanged.connect(self._sync)
         self.set_folder(str(R.guess_teaching(str(self.settings.value("render/folder", "") or "")) or ""))
         self.resize(1000, 780)
@@ -421,6 +497,8 @@ class RenderDialog(QDialog):
             self.lecture_note.setText("No lectures found." if self.folder else "")
             self.scenes_note.setText("")
             self.scenes.setPlaceholderText("")
+            self.lecture_about.setText("")
+            self.live_start.clear()
         else:
             mf = R.rendered_folder(self.folder, lec.slug) / "manifest.json"
             try:
@@ -429,6 +507,13 @@ class RenderDialog(QDialog):
             except OSError:
                 when = "not rendered yet"
             self.lecture_note.setText(f"lectures/{lec.slug} · {when}")
+            self.lecture_about.setText(self._about(lec))
+            self.live_start.blockSignals(True)
+            self.live_start.clear()
+            self.live_start.addItem("The beginning", 0)
+            for i, name in enumerate(lec.scenes[1:], 1):
+                self.live_start.addItem(f"Scene {i + 1}: {name}", i)
+            self.live_start.blockSignals(False)
             n = len(lec.scenes)
             names = ", ".join(lec.scenes[:3]) + (f" and {n - 3} more" if n > 3 else "")
             self.scenes_note.setText(f"Class names, comma separated. It has {n} scene{'' if n == 1 else 's'}: {names}."
@@ -446,13 +531,24 @@ class RenderDialog(QDialog):
             w.setVisible(key == t)
         self.lecture_box.setVisible(t in NEEDS_LECTURE)
         self.workers_box.setVisible(t in ("render", "package"))
+        multi = self.live_start.count() > 1
+        self.live_start.setVisible(multi)
+        self.live_start_label.setVisible(multi)
+        self.del_build.setEnabled(self.del_render.isChecked())
+        self.open_lecture_btn.setEnabled(self.current_lecture() is not None)
+        self.run_btn.setText(RUN_TEXT.get(t, "Run"))
+        want = "danger" if t == "delete" else ""
+        if self.run_btn.objectName() != want:
+            self.run_btn.setObjectName(want)
+            self.run_btn.style().unpolish(self.run_btn)
+            self.run_btn.style().polish(self.run_btn)
         name, detail = R.QUALITIES[self.quality_key()]
         self.quality_note.setText(f"{name}, {detail}.")
         partial = bool(self.beats.text().strip() or self.scenes.text().strip())
         self.partial_note.setVisible(partial)
         self.no_package.setEnabled(not partial)
         args, problem, _ = self.build()
-        self.command.setText(R.shown_command(args) if args is not None else "")
+        self.command.setText(self._command_text(args) if args is not None else "")
         self.command.setVisible(args is not None)
         self.error.setText(problem or "")
         self.error.setVisible(bool(problem) and self.error.property("shown") is True)
@@ -476,10 +572,11 @@ class RenderDialog(QDialog):
                 return None, "Beats are numbers separated by commas, like 3,4.", self.beats
             if scenes and not re.fullmatch(r"[A-Za-z_]\w*(,[A-Za-z_]\w*)*", scenes):
                 return None, "Scenes are class names separated by commas.", self.scenes
-            return R.render_args(lec.slug, self.quality_key(), beats, scenes, self.workers.currentData() or 0,
-                                 self.no_package.isChecked() and not (beats or scenes)), "", None
+            return ["render.py", *R.render_args(lec.slug, self.quality_key(), beats, scenes,
+                                                self.workers.currentData() or 0,
+                                                self.no_package.isChecked() and not (beats or scenes))], "", None
         if t == "package":
-            args = [lec.slug, "--package-only"]
+            args = ["render.py", lec.slug, "--package-only"]
             if self.workers.currentData():
                 args += ["--workers", str(self.workers.currentData())]
             if not lec.rendered and not (self.folder / "build" / lec.slug).is_dir():
@@ -492,12 +589,12 @@ class RenderDialog(QDialog):
             if (self.folder / "lectures" / slug).exists():
                 return None, f"lectures/{slug} already exists.", self.new_slug
             title = " ".join(self.new_title.text().split()).lstrip("-").strip()
-            return ["--new", slug, *([title] if title else [])], "", None
+            return ["render.py", "--new", slug, *([title] if title else [])], "", None
         if t == "import":
             f = os.path.expanduser(self.import_file.text().strip())
             if not f:
                 return None, "Choose the lecture's .py file.", self.import_file
-            args = ["--import", f]
+            args = ["render.py", "--import", f]
             if self.import_name.text().strip():
                 args += ["--name", self.import_name.text().strip()]
             if self.overwrite.isChecked():
@@ -509,8 +606,118 @@ class RenderDialog(QDialog):
             f = os.path.expanduser(self.export_edit.text().strip())
             if not f:
                 return None, "Choose where to save the file.", self.export_edit
-            return [lec.slug, "--export", f], "", None
-        return ["--index"], "", None
+            return ["render.py", lec.slug, "--export", f], "", None
+        if t == "live":
+            argv = ["app/live.py", lec.slug, "--height", self.live_detail.currentData() or "auto"]
+            if self.live_screen.currentData() is not None and self.live_screen.currentData() >= 0:
+                argv += ["--screen", str(self.live_screen.currentData())]
+            if not self.live_full.isChecked():
+                argv.append("--windowed")
+            if self.live_start.isVisible() and self.live_start.currentData():
+                argv += ["--start-scene", str(self.live_start.currentData())]
+            if not (self.folder / "app" / "live.py").is_file():
+                return argv, "This copy of Manim Teaching has no live mode (app/live.py).", None
+            return argv, "", None
+        if t == "check":
+            argv = ["tools/smoke.py", lec.slug]
+            if not (self.folder / "tools" / "smoke.py").is_file():
+                return argv, "This copy of Manim Teaching has no tools/smoke.py.", None
+            return argv, "", None
+        if t == "delete":
+            what = "lecture" if self.del_lecture.isChecked() else ("render+build" if self.del_build.isChecked()
+                                                                   else "render")
+            argv = ["-c", R.DELETE_CODE, lec.slug, what]
+            if not (self.folder / "app" / "library.py").is_file():
+                return argv, "This copy of Manim Teaching has no app/library.py to delete with.", None
+            dirs = ["rendered"] + (["build"] if what == "render+build" else [])
+            if what != "lecture" and not any((self.folder / d / lec.slug).exists() for d in dirs):
+                return argv, "There's nothing rendered to delete.", None
+            return argv, "", None
+        return ["render.py", "--index"], "", None
+
+    def _command_text(self, argv: list[str]) -> str:
+        if argv and argv[0] == "-c":
+            what = {"lecture": "delete_lecture", "render": "delete_render"}.get(argv[3], "delete_render(raw=True)")
+            return f"Deletes with Manim Teaching's own app/library.py: {what}(\"{argv[2]}\")"
+        return R.shown_command(argv)
+
+    def _about(self, lec: R.Lecture) -> str:
+        """Who made it, what it is, and the render's slides, length and size."""
+        meta = R.read_meta(self.folder, lec.slug)
+        parts = []
+        if meta.get("author"):
+            parts.append(f"By {meta['author']}.")
+        if meta.get("description"):
+            parts.append(str(meta["description"]))
+        if lec.rendered:
+            try:
+                from .media import lecture_facts
+                m, _ = store.load_manifest(str(R.rendered_folder(self.folder, lec.slug)))
+                q = ", ".join(sorted(m["variants"], key=lambda k: -(m["variants"][k].get("height") or 0)))
+                parts.append(f"Rendered: {lecture_facts(m)}, in {q}.")
+            except ValueError:
+                pass
+        return " ".join(parts)
+
+    def fill_screens(self):
+        keep = self.live_screen.currentData()
+        self.live_screen.blockSignals(True)
+        self.live_screen.clear()
+        from .presenter import screen_label
+        screens = QGuiApplication.screens()
+        for i, scr in enumerate(screens):
+            self.live_screen.addItem(screen_label(scr, i), i)
+        aud = self.win.audience_screen() if hasattr(self.win, "audience_screen") else None
+        want = keep if keep is not None else (screens.index(aud) if aud in screens else 0)
+        self.live_screen.setCurrentIndex(max(0, self.live_screen.findData(want)))
+        self.live_screen.blockSignals(False)
+
+    def showEvent(self, e):
+        self.fill_screens()  # a projector may have been plugged in since
+        super().showEvent(e)
+
+    def _open_lecture_folder(self):
+        lec = self.current_lecture()
+        if lec and self.folder:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.folder / "lectures" / lec.slug)))
+
+    def _confirm_delete(self, argv: list[str]) -> bool:
+        slug, what = argv[2], argv[3]
+        try:
+            items = R.footprint(self.python, self.folder, slug, what)
+        except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
+            self.state.setText(f"Couldn't work out what to delete: {e}")
+            return False
+        if not items:
+            self.state.setText("Nothing to delete.")
+            return False
+        lec = self.current_lecture()
+        lines = "".join(f"<li><code>{html.escape(p)}</code>&nbsp;&nbsp;{R.human_size(n)}</li>" for p, n in items)
+        total = R.human_size(sum(n for _p, n in items))
+        uses = self._items_playing(slug)
+        warn = (f"<p>The lessons item{'s' if len(uses) > 1 else ''} "
+                + ", ".join(f"“{html.escape(t)}”" for t in uses) + " will stop playing.</p>") if uses else ""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Delete")
+        box.setText(f"Delete {'the lecture' if what == 'lecture' else 'the render of'} “{html.escape(lec.title if lec else slug)}”?")
+        box.setInformativeText(f"These are removed for good ({total}):<ul>{lines}</ul>{warn}This can't be undone.")
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel)
+        box.button(QMessageBox.StandardButton.Yes).setText("Delete")
+        box.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def _items_playing(self, slug: str) -> list[str]:
+        target = R.rendered_folder(self.folder, slug).resolve()
+        out = []
+        for it, _f in self.win.entries():
+            if it.get("type") == "manim":
+                try:
+                    if store.resolve_folder(it.get("url", "")).resolve() == target:
+                        out.append(it["title"])
+                except (OSError, ValueError):
+                    pass
+        return out
 
     # ------------------------------------------------------------ choosing files
     def _choose_folder(self):
@@ -557,14 +764,18 @@ class RenderDialog(QDialog):
         if t == "render" and lec and len(lec.scenes) == 1 and not ("--beats" in args or "--scenes" in args):
             n = self.settings.value(f"render/animations/{lec.slug}", 0)
             self.expected = int(n) if str(n).isdigit() else 0
-        self.run_slug = lec.slug if lec and t in NEEDS_LECTURE else (args[1] if t == "new" else "")
+        if t == "delete" and not self._confirm_delete(args):
+            return
+        if t == "live":
+            self.settings.setValue("render/live_detail", self.live_detail.currentData())
+        self.run_slug = lec.slug if lec and t in NEEDS_LECTURE else (args[2] if t == "new" else "")
         self.run_partial = t == "render" and ("--beats" in args or "--scenes" in args)
         self.run_no_package = "--no-package" in args
-        self.export_file = args[2] if t == "export" else ""
+        self.export_file = args[3] if t == "export" else ""
         env = {"LECTURE_AUTHOR": self.new_author.text().strip()} if t == "new" and self.new_author.text().strip() else {}
         if self.log.document().blockCount() > 1 or self.log.toPlainText():
             self.log.appendPlainText("")
-        self.log.appendPlainText(f"$ {R.shown_command(args)}")
+        self.log.appendPlainText(f"$ {self._command_text(args)}")
         self.progress = R.Progress()
         self.state.setToolTip("")
         self.add_btn.hide()
@@ -615,7 +826,8 @@ class RenderDialog(QDialog):
         elif self.task_run == "render":
             text = "Rendering"
         else:
-            text = "Working…"
+            text = {"live": "Presenting live. Press Esc in its window to end.", "check": "Checking the scenes…",
+                    "delete": "Deleting…"}.get(self.task_run, "Working…")
         if self.state.text() != "Stopping…":
             self.state.setText(text)
         if not p.total and self.expected and p.animation:
@@ -629,7 +841,8 @@ class RenderDialog(QDialog):
             self.activity.setText(self._elide(p.activity))
         pct = f" {round(100 * p.done / p.total)}%" if p.total else "…"
         self.busy_text.emit(("Packaging" if p.phase == "package" else "Rendering") + pct
-                            if self.task_run in ("render", "package") else "Working…")
+                            if self.task_run in ("render", "package") else
+                            "Presenting live…" if self.task_run == "live" else "Working…")
 
     def _show_bar(self):
         p = self.progress
@@ -658,13 +871,28 @@ class RenderDialog(QDialog):
             self.state.setText("Stopped")
             self.log.appendPlainText("(stopped)")
         elif rc != 0:
-            self.state.setText(_failure(self.progress.errors, rc))
+            lines = [ln for ln in self.log.toPlainText().splitlines() if ln.strip()]
+            self.state.setText(_failure(self.progress.errors, rc, lines[-1].strip() if lines else ""))
             self.state.setToolTip("\n".join(self.progress.errors[:6]))
+        elif t == "check":
+            m = next((re.search(r": (\d+)/(\d+) scenes build", ln) for ln in self.log.toPlainText().splitlines()
+                      if re.search(r": (\d+)/(\d+) scenes build", ln)), None)
+            if m and m.group(1) != m.group(2):
+                self.state.setText(f"Only {m.group(1)} of {m.group(2)} scenes build: the log says which and why")
+            else:
+                self.state.setText(f"All {m.group(2)} scenes build" if m else f"Checked in {took}")
+        elif t == "delete":
+            freed = re.findall(r"freed ([\d.]+ MB)", self.log.toPlainText())
+            self.state.setText("Deleted" + (f", {freed[-1]} freed" if freed else ""))
+            found = self.win.find_item(self.win.selected)
+            if found and found[2].get("type") == "manim":
+                self.win.render_viewer()  # it may have been playing what was just deleted
         else:
-            self.state.setText({"render": "Partial render done" if self.run_partial else
-                                ("Rendered, not packaged" if self.run_no_package else "Rendered and packaged"),
-                                "package": "Packaged", "new": "Lecture created", "import": "Imported",
-                                "export": "Exported", "index": "Index rebuilt"}.get(t, "Done") + f" in {took}")
+            done = {"render": "Partial render done" if self.run_partial else
+                    ("Rendered, not packaged" if self.run_no_package else "Rendered and packaged"),
+                    "package": "Packaged", "new": "Lecture created", "import": "Imported",
+                    "export": "Exported", "index": "Index rebuilt", "live": "Live presentation ended"}.get(t, "Done")
+            self.state.setText(f"{done} after {took}" if t == "live" else f"{done} in {took}")
         self.elapsed.setText(took)
         select = ""
         if rc == 0 and t == "import":
@@ -695,6 +923,10 @@ class RenderDialog(QDialog):
             return self.folder / "build" / self.run_slug
         if t in ("render", "package"):
             return R.rendered_folder(self.folder, self.run_slug)
+        if t in ("live", "delete"):
+            return None
+        if t == "check":
+            return self.folder / "lectures" / self.run_slug
         return self.folder / "rendered"
 
     def _packaged(self) -> bool:
