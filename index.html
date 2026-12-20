@@ -162,9 +162,15 @@
                     <button type="button" id="add-item-btn" class="btn">Add slide or video</button>
                 </div>
             </div>
-            <div class="lessons">
-                <nav id="lesson-outline" class="lesson-outline" aria-label="Lesson folders"></nav>
-                <article id="viewer" class="viewer"></article>
+            <!-- Every folder as a card; clicking one opens it -->
+            <div id="folder-grid" class="folder-grid"></div>
+            <!-- One folder open: its items and the one being shown -->
+            <div id="folder-view" hidden>
+                <div id="folder-bar" class="folder-bar"></div>
+                <div class="lessons">
+                    <nav id="lesson-outline" class="lesson-outline" aria-label="Items in this folder"></nav>
+                    <article id="viewer" class="viewer"></article>
+                </div>
             </div>
         </section>
         <!-- TAB 1 CONTENT END -->
@@ -440,7 +446,7 @@
 
                 // Sync URL hash without triggering page jump
                 if (updateHash && window.location.hash !== `#${tabId}`) {
-                    history.replaceState(null, null, `#${tabId}`);
+                    history.replaceState(history.state, '', `#${tabId}`);
                 }
             }
 

@@ -295,14 +295,14 @@
   }
 
   function loadUI() {
-    var fallback = { mode: 'presenter', selected: null, collapsed: {} };
+    var fallback = { mode: 'presenter', selected: null, last: {} };
     try {
       var saved = JSON.parse(localStorage.getItem(UI_KEY) || 'null');
       if (!saved || typeof saved !== 'object') return fallback;
       return {
         mode: saved.mode === 'developer' ? 'developer' : 'presenter',
         selected: typeof saved.selected === 'string' ? saved.selected : null,
-        collapsed: saved.collapsed && typeof saved.collapsed === 'object' ? saved.collapsed : {}
+        last: saved.last && typeof saved.last === 'object' ? saved.last : {}
       };
     } catch (e) {
       return fallback;
@@ -333,17 +333,33 @@
     return null;
   }
 
-  function allItems() {
-    var out = [];
-    ws.folders.forEach(function (f) { f.items.forEach(function (it) { out.push({ item: it, folder: f }); }); });
-    return out;
+  // The Lessons tab shows either every folder as a card, or one folder open. Which folder is open lives in
+  // the browser history (so Back returns to the cards, and a reload keeps the folder), not in storage.
+  var openId = null;
+
+  function openFolder() {
+    return openId ? findFolder(openId) : null;
   }
 
-  // Make sure something sensible is selected (the first item when nothing is).
+  // Inside the open folder, make sure one of its items is selected: the one seen last, else the first.
   function ensureSelection() {
-    if (ui.selected && findItem(ui.selected)) return;
-    var entries = allItems();
-    ui.selected = entries.length ? entries[0].item.id : null;
+    var f = openFolder();
+    if (!f) { openId = null; return; }
+    var has = function (id) { return f.items.some(function (it) { return it.id === id; }); };
+    if (ui.selected && has(ui.selected)) return;
+    var last = ui.last[f.id];
+    ui.selected = last && has(last) ? last : (f.items.length ? f.items[0].id : null);
+  }
+
+  function itemCount(folder) {
+    var n = folder.items.length;
+    if (!n) return 'Empty';
+    var kinds = { slide: 0, video: 0, link: 0, manim: 0 };
+    folder.items.forEach(function (it) { kinds[it.type === 'youtube' ? 'video' : it.type]++; });
+    var names = { slide: ['slide', 'slides'], video: ['video', 'videos'], link: ['web page', 'web pages'], manim: ['Manim lecture', 'Manim lectures'] };
+    return Object.keys(kinds).filter(function (k) { return kinds[k]; }).map(function (k) {
+      return kinds[k] + ' ' + names[k][kinds[k] === 1 ? 0 : 1];
+    }).join(' · ');
   }
 
   /* -------------------------------------------------------------- rendering */
@@ -379,76 +395,149 @@
   }
 
   function renderOutline() {
-    var box = $('#lesson-outline');
-    box.replaceChildren();
     ensureSelection();
-    var dev = isDev();
-    var items = allItems();
-    var first = items.length ? items[0].item.id : null;
-    var last = items.length ? items[items.length - 1].item.id : null;
+    var f = openFolder();
+    $('#folder-grid').hidden = !!f;
+    $('#folder-view').hidden = !f;
+    if (f) renderFolderView(f);
+    else renderFolderGrid();
+  }
 
-    if (!ws.folders.length) {
-      box.append(el('p', { class: 'quiet-note' },
-        dev ? 'No folders yet. Start with “New folder”.' : 'Nothing here yet.'));
+  function renderFolderGrid() {
+    var box = $('#folder-grid');
+    box.replaceChildren();
+    var dev = isDev();
+
+    if (!ws.folders.length && !dev) {
+      box.append(el('p', { class: 'quiet-note grid-note' }, 'Nothing here yet.'));
       return;
     }
 
     ws.folders.forEach(function (folder, fi) {
-      var collapsed = !!ui.collapsed[folder.id];
-      var group = el('div', { class: 'folder' + (collapsed ? ' is-collapsed' : '') });
-
-      var head = el('div', { class: 'folder-head' },
+      var n = folder.items.length;
+      var count = itemCount(folder);
+      box.append(el('div', { class: 'folder-card' },
         el('button', {
           type: 'button',
-          class: 'folder-toggle',
-          'aria-expanded': String(!collapsed),
-          onclick: function () {
-            if (collapsed) delete ui.collapsed[folder.id]; else ui.collapsed[folder.id] = true;
-            saveUI();
-            renderOutline();
-          }
+          class: 'folder-open',
+          'aria-label': folder.name + ', ' + count,
+          onclick: function () { showFolder(folder.id, true); }
         },
-          el('span', { class: 'chevron', 'aria-hidden': 'true' }),
-          el('span', { class: 'folder-name', text: folder.name }),
-          el('span', { class: 'folder-count', text: String(folder.items.length) })
+          el('span', { class: 'folder-card-name', text: folder.name }),
+          el('span', { class: 'folder-card-count', text: count }),
+          n && el('span', { class: 'folder-card-items', 'aria-hidden': 'true' },
+            folder.items.slice(0, 3).map(function (it) { return el('span', { text: it.title }); }),
+            n > 3 && el('span', { class: 'more', text: 'and ' + (n - 3) + ' more' })
+          )
         ),
         dev && el('span', { class: 'tools' },
           toolButton('+', 'Add to “' + folder.name + '”', function () { openItemDialog(null, folder.id); }),
-          toolButton('Edit', 'Rename or delete folder', function () { openFolderDialog(folder.id); }),
-          toolButton('↑', 'Move folder up', function () { moveFolder(fi, -1); }, fi === 0),
-          toolButton('↓', 'Move folder down', function () { moveFolder(fi, 1); }, fi === ws.folders.length - 1)
+          toolButton('Edit', 'Rename or delete “' + folder.name + '”', function () { openFolderDialog(folder.id); }),
+          toolButton('←', 'Move “' + folder.name + '” earlier', function () { moveFolder(fi, -1); }, fi === 0),
+          toolButton('→', 'Move “' + folder.name + '” later', function () { moveFolder(fi, 1); }, fi === ws.folders.length - 1)
         )
-      );
-      group.append(head);
-
-      if (!collapsed) {
-        var list = el('ol', { class: 'items' });
-        if (!folder.items.length) {
-          list.append(el('li', { class: 'items-empty', text: dev ? 'Empty. Use + to add something.' : 'Empty' }));
-        }
-        folder.items.forEach(function (item) {
-          var selected = item.id === ui.selected;
-          list.append(el('li', { class: 'item' + (selected ? ' is-selected' : '') },
-            el('button', {
-              type: 'button',
-              class: 'item-link',
-              'aria-current': selected ? 'true' : null,
-              onclick: function () { select(item.id, true); }
-            },
-              el('span', { class: 'item-title', text: item.title })
-            ),
-            dev && el('span', { class: 'tools' },
-              toolButton('Edit', 'Edit “' + item.title + '”', function () { openItemDialog(item.id); }),
-              toolButton('↑', 'Move up', function () { moveItem(item.id, -1); }, item.id === first),
-              toolButton('↓', 'Move down', function () { moveItem(item.id, 1); }, item.id === last)
-            )
-          ));
-        });
-        group.append(list);
-      }
-      box.append(group);
+      ));
     });
+
+    if (dev) {
+      box.append(el('button', { type: 'button', class: 'folder-new', onclick: function () { openFolderDialog(null); } },
+        el('span', { 'aria-hidden': 'true', class: 'plus', text: '+' }), 'New folder'));
+    }
   }
+
+  function renderFolderView(folder) {
+    var dev = isDev();
+    var bar = $('#folder-bar');
+    bar.replaceChildren(
+      el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
+      el('div', { class: 'folder-title-row' },
+        el('h2', { class: 'folder-title', text: folder.name, tabindex: '-1' }),
+        el('span', { class: 'folder-title-count', text: itemCount(folder) }),
+        dev && el('span', { class: 'folder-actions' },
+          el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openFolderDialog(folder.id); } }, 'Rename or delete'),
+          el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { openItemDialog(null, folder.id); } }, 'Add to this folder')
+        )
+      )
+    );
+
+    var box = $('#lesson-outline');
+    box.replaceChildren();
+    var items = folder.items;
+    if (!items.length) {
+      box.append(el('p', { class: 'items-empty', text: dev ? 'Empty. Use “Add to this folder”.' : 'This folder is empty.' }));
+      return;
+    }
+    var list = el('ol', { class: 'items' });
+    items.forEach(function (item, i) {
+      var selected = item.id === ui.selected;
+      list.append(el('li', { class: 'item' + (selected ? ' is-selected' : '') },
+        el('button', {
+          type: 'button',
+          class: 'item-link',
+          'aria-current': selected ? 'true' : null,
+          onclick: function () { select(item.id, true); }
+        },
+          el('span', { class: 'item-title', text: item.title })
+        ),
+        dev && el('span', { class: 'tools' },
+          toolButton('Edit', 'Edit “' + item.title + '”', function () { openItemDialog(item.id); }),
+          toolButton('↑', 'Move up', function () { moveItem(item.id, -1); }, i === 0),
+          toolButton('↓', 'Move down', function () { moveItem(item.id, 1); }, i === items.length - 1)
+        )
+      ));
+    });
+    box.append(list);
+  }
+
+  // Open a folder. push: add a history entry, so the browser's Back button returns to the cards.
+  function showFolder(folderId, push) {
+    if (!findFolder(folderId)) return;
+    var wasOpen = !!openId;
+    openId = folderId;
+    ensureSelection();
+    var state = Object.assign({}, history.state, { prepFolder: folderId });
+    try {
+      if (push && !wasOpen) history.pushState(state, '');
+      else history.replaceState(state, '');
+    } catch (e) { /* history unavailable: the folder still opens */ }
+    renderOutline();
+    renderViewer();
+    if (!wasOpen) {
+      window.scrollTo(0, 0);
+      var back = $('#folder-bar .back-link');
+      if (back) back.focus({ preventScroll: true });
+    }
+  }
+
+  // Back to the cards: through the history when the folder was opened from them.
+  function closeFolder() {
+    if (history.state && history.state.prepFolder) {
+      history.back();
+      return;
+    }
+    showGrid();
+  }
+
+  function showGrid() {
+    var was = openId;
+    openId = null;
+    renderOutline();
+    renderViewer();
+    var card = was && document.querySelector('#folder-grid .folder-card:nth-child(' + (ws.folders.findIndex(function (f) { return f.id === was; }) + 1) + ') .folder-open');
+    if (card) card.focus({ preventScroll: true });
+  }
+
+  window.addEventListener('popstate', function (e) {
+    var id = e.state && e.state.prepFolder;
+    if (id && findFolder(id)) {
+      openId = id;
+      ensureSelection();
+      renderOutline();
+      renderViewer();
+    } else if (openId) {
+      showGrid();
+    }
+  });
 
   var viewerToken = 0;
   var objectUrl = null;
@@ -464,22 +553,25 @@
     box.replaceChildren();
 
     ensureSelection();
-    var entries = allItems();
+    var folder = openFolder();
+    if (!folder) return;               // the folder cards are showing
+    var items = folder.items;
     var index = -1;
-    for (var i = 0; i < entries.length; i++) if (entries[i].item.id === ui.selected) index = i;
+    for (var i = 0; i < items.length; i++) if (items[i].id === ui.selected) index = i;
 
     if (index === -1) {
       box.append(el('div', { class: 'viewer-empty' },
-        el('p', { text: 'Nothing to show yet.' }),
+        el('p', { text: 'Nothing in this folder yet.' }),
         el('p', { class: 'quiet-note' }, isDev()
-          ? 'Add a slide, a YouTube video, a recording, a web page or a Manim lecture to get started.'
+          ? 'Add a slide, a YouTube video, a recording, a web page or a Manim lecture with “Add to this folder”.'
           : 'Switch to Developer mode to add slides and videos.')
       ));
       return;
     }
 
-    var entry = entries[index];
-    var item = entry.item;
+    var item = items[index];
+    var prev = neighbour(-1);
+    var next = neighbour(1);
     var openLink = (item.type === 'link' || item.type === 'youtube' || (item.type === 'video' && item.url && !item.fileId))
       ? el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'meta-link' }, 'Open in new tab ↗')
       : item.type === 'manim'
@@ -489,11 +581,9 @@
     box.append(
       el('header', { class: 'viewer-head' },
         el('p', { class: 'viewer-meta' },
-          el('span', { text: entry.folder.name }),
-          el('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
           el('span', { text: TYPES[item.type] }),
           el('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
-          el('span', { text: (index + 1) + ' of ' + entries.length }),
+          el('span', { text: (index + 1) + ' of ' + items.length }),
           openLink
         ),
         item.type !== 'slide' && el('h2', { class: 'viewer-title', text: item.title })
@@ -501,8 +591,14 @@
       el('div', { class: 'stage stage-' + item.type }, media(item, viewerToken)),
       item.notes && el('div', { class: 'viewer-notes' }, paragraphs(item.notes)),
       el('footer', { class: 'viewer-nav' },
-        el('button', { type: 'button', class: 'btn-quiet', disabled: index === 0, onclick: function () { step(-1); } }, '← Previous'),
-        el('button', { type: 'button', class: 'btn-quiet', disabled: index === entries.length - 1, onclick: function () { step(1); } }, 'Next →'),
+        el('button', {
+          type: 'button', class: 'btn-quiet', disabled: !prev, onclick: function () { step(-1); },
+          title: prev && prev.folder !== folder ? 'Last item of “' + prev.folder.name + '”' : null
+        }, prev && prev.folder !== folder ? '← Previous folder' : '← Previous'),
+        el('button', {
+          type: 'button', class: 'btn-quiet', disabled: !next, onclick: function () { step(1); },
+          title: next && next.folder !== folder ? 'First item of “' + next.folder.name + '”' : null
+        }, next && next.folder !== folder ? 'Next folder →' : 'Next →'),
         el('span', { class: 'spacer' }),
         isDev() && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openItemDialog(item.id); } }, 'Edit'),
         el('button', { type: 'button', class: 'btn-quiet', onclick: toggleFullscreen, title: 'Full screen (F)' },
@@ -701,8 +797,12 @@
   /* ---------------------------------------------------------------- actions */
 
   function select(itemId, fromOutline) {
+    var at = findItem(itemId);
+    if (!at) return;
     ui.selected = itemId;
+    ui.last[at.folder.id] = itemId;
     saveUI();
+    if (openId !== at.folder.id) { showFolder(at.folder.id, true); return; }
     renderOutline();
     renderViewer();
     // On narrow screens the viewer sits above the list: bring it into view.
@@ -711,12 +811,32 @@
     }
   }
 
+  // Where Previous (-1) or Next (1) goes: the neighbouring item, or past either end of the folder, the
+  // nearest item of the next folder that has any.
+  function neighbour(dir) {
+    var f = openFolder();
+    if (!f) return null;
+    var i = f.items.findIndex(function (it) { return it.id === ui.selected; });
+    var j = i + dir;
+    if (i !== -1 && j >= 0 && j < f.items.length) return { folder: f, item: f.items[j] };
+    var fi = ws.folders.indexOf(f) + dir;
+    while (fi >= 0 && fi < ws.folders.length && !ws.folders[fi].items.length) fi += dir;
+    if (fi < 0 || fi >= ws.folders.length) return null;
+    var g = ws.folders[fi];
+    return { folder: g, item: dir > 0 ? g.items[0] : g.items[g.items.length - 1] };
+  }
+
   function step(dir) {
-    var entries = allItems();
-    var i = -1;
-    for (var k = 0; k < entries.length; k++) if (entries[k].item.id === ui.selected) i = k;
-    var next = entries[i + dir];
-    if (next) select(next.item.id, false);
+    var n = neighbour(dir);
+    if (!n) return;
+    if (n.folder.id !== openId) {
+      ui.selected = n.item.id;
+      ui.last[n.folder.id] = n.item.id;
+      saveUI();
+      showFolder(n.folder.id, false);
+    } else {
+      select(n.item.id, false);
+    }
   }
 
   function moveFolder(index, dir) {
@@ -729,24 +849,15 @@
     renderViewer();
   }
 
-  // Moving past the top or bottom of a folder carries the item into the neighbouring folder.
+  // Up and down within its folder. (To move an item to another folder, edit it.)
   function moveItem(itemId, dir) {
     var at = findItem(itemId);
     if (!at) return;
     var items = at.folder.items;
     var j = at.ii + dir;
-    if (j >= 0 && j < items.length) {
-      items.splice(at.ii, 1);
-      items.splice(j, 0, at.item);
-    } else {
-      var fi = at.fi + dir;
-      if (fi < 0 || fi >= ws.folders.length) return;
-      items.splice(at.ii, 1);
-      var target = ws.folders[fi];
-      if (dir < 0) target.items.push(at.item); else target.items.unshift(at.item);
-      delete ui.collapsed[target.id];
-      saveUI();
-    }
+    if (j < 0 || j >= items.length) return;
+    items.splice(at.ii, 1);
+    items.splice(j, 0, at.item);
     save();
     renderOutline();
     renderViewer();
@@ -1080,8 +1191,8 @@
         if (now) now.folder.items.splice(now.ii, 1);
         folder.items.push(item);
       }
-      delete ui.collapsed[folder.id];
       ui.selected = item.id;
+      ui.last[folder.id] = item.id;
 
       if (!save()) {
         ws = JSON.parse(backup);   // undo, so a retry doesn't create duplicates
@@ -1092,8 +1203,8 @@
       saveUI();
       setBusy(itemForm, false);
       closeDialog(itemDialog);
-      renderOutline();
-      renderViewer();
+      if (openId !== folder.id) showFolder(folder.id, true);
+      else { renderOutline(); renderViewer(); }
       toast(oldItem ? 'Saved.' : 'Added to “' + folder.name + '”.');
     }, function (err) {
       $('#item-saving').hidden = true;
@@ -1105,14 +1216,12 @@
     var at = editingItemId ? findItem(editingItemId) : null;
     if (!at) return;
     if (!window.confirm('Delete “' + at.item.title + '”? This can’t be undone.')) return;
-    var entries = allItems();
-    var idx = entries.findIndex(function (e) { return e.item.id === at.item.id; });
-    at.folder.items.splice(at.ii, 1);
+    var siblings = at.folder.items;
+    var after = siblings[at.ii + 1] || siblings[at.ii - 1] || null;
+    siblings.splice(at.ii, 1);
     if (at.item.fileId) removeFile(at.item.fileId);
-    if (ui.selected === at.item.id) {
-      var neighbour = entries[idx + 1] || entries[idx - 1];
-      ui.selected = neighbour ? neighbour.item.id : null;
-    }
+    if (ui.selected === at.item.id) ui.selected = after ? after.id : null;
+    if (ui.last[at.folder.id] === at.item.id) delete ui.last[at.folder.id];
     save();
     saveUI();
     closeDialog(itemDialog);
@@ -1160,13 +1269,13 @@
     if (!window.confirm(message)) return;
     folder.items.forEach(function (it) { if (it.fileId) removeFile(it.fileId); });
     ws.folders = ws.folders.filter(function (f) { return f !== folder; });
-    delete ui.collapsed[folder.id];
+    delete ui.last[folder.id];
     if (!findItem(ui.selected)) ui.selected = null;
     save();
     saveUI();
     closeDialog(folderDialog);
-    renderOutline();
-    renderViewer();
+    if (openId === folder.id) closeFolder();
+    else { renderOutline(); renderViewer(); }
     toast('Folder deleted.');
   });
 
@@ -1302,7 +1411,8 @@
       if (!ok) return;
       ws = incoming;
       ui.selected = null;
-      ui.collapsed = {};
+      ui.last = {};
+      openId = null;
       save();
       saveUI();
       collectGarbage();
@@ -1318,7 +1428,8 @@
     if (!window.confirm('Reset to the template? Your folders, items, links and uploaded recordings in this browser will be deleted.')) return;
     ws = fromTemplate();
     ui.selected = null;
-    ui.collapsed = {};
+    ui.last = {};
+    openId = null;
     save();
     saveUI();
     collectGarbage();
@@ -1365,7 +1476,9 @@
     var t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(t.tagName))) return;
     if (!$('#tab-1').classList.contains('active')) return;
-    if (e.key === 'ArrowRight' || e.key === 'PageDown') { step(1); e.preventDefault(); }
+    if (!openFolder()) return;           // the folder cards: nothing to step through
+    if (e.key === 'Escape' && !isFullscreen()) { closeFolder(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown') { step(1); e.preventDefault(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { step(-1); e.preventDefault(); }
     else if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); }
   });
@@ -1389,5 +1502,6 @@
     try { return localStorage.getItem(STORE_KEY) !== null; } catch (e) { return false; }
   }
 
+  if (history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) openId = history.state.prepFolder;
   renderAll();
 })();
