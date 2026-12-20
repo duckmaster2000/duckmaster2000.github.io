@@ -23,6 +23,7 @@ The first run renders every lecture marked for the website, so it takes longest.
 quality and click *Upload and render*. The page follows the render and shows the error if it fails. It
 also lists every lecture with *Render again*, *Edit* (title, author, description, quality, on the
 website or not) and *Delete*. Only people who can push to the repository can use it.
+The top of the page explains what a Manim lecture file is, with a short example, for people new to Manim.
 
 It accepts:
 
@@ -43,6 +44,15 @@ It accepts:
 | `requires` | support packages it imports, e.g. `["_compression_is_intelligence"]` |
 | `website` | `true` to render it and show it on the website |
 | `web_quality` | `"l"` 480p, `"m"` 720p (default), `"h"` 1080p (also makes a 720p copy) |
+
+## Putting a lecture in a lesson folder
+
+Once a lecture is on the Lectures page, it can also go into the **Lessons** tab like a slide or a video:
+switch to *Developer*, click *Add slide or video* (or *+* on a folder), choose the type **Manim** and pick
+the lecture. The lesson shows the lecture's own player (*Next*, *Back*, *Sections*, quality, full
+screen). While the player has the focus, the arrow keys step through the lecture; click outside it to
+move between lesson items again. Lesson folders are saved in each visitor's browser, like everything
+else in the Lessons tab.
 
 ## What the workflow does
 

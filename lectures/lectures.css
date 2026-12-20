@@ -628,6 +628,34 @@ pre.log {
   white-space: pre;
 }
 
+/* what a lecture is, on the teacher page */
+.guide { font-size: 0.9rem; color: var(--ink-2); }
+.guide > p,
+.guide > ul { max-width: 66ch; margin: 0 0 12px; }
+.guide ul { padding-left: 20px; }
+.guide li { margin: 3px 0; }
+.guide code,
+.panel .lead code { font: 0.85em var(--mono); color: var(--ink); }
+.guide details { margin-top: 10px; }
+.guide details > p,
+.guide details > ul,
+.guide details > ol { max-width: 66ch; margin: 8px 0 0; }
+pre.sample {
+  max-width: 66ch;
+  margin: 4px 0 14px;
+  overflow-x: auto;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font: 0.8rem/1.55 var(--mono);
+  color: var(--ink-2);
+  white-space: pre;
+}
+pre.sample .kw { color: var(--accent); }
+pre.sample .st { color: #a9c79a; }
+pre.sample .cm { color: var(--faint); }
+
 /* lecture table */
 .lec-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .lec-table th {
@@ -677,11 +705,11 @@ pre.log {
 .runs li a { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
 
 @media (max-width: 640px) {
-  .header-row { padding: 0 16px; gap: 10px; }
-  .brand { font-size: 1.05rem; }
-  .site-nav { overflow-x: auto; scrollbar-width: none; }
-  .site-nav a { padding: 0 7px; font-size: 0.82rem; }
-  .site-nav a[aria-current="page"]::after { left: 7px; right: 7px; }
+  .header-row { flex-direction: column; align-items: stretch; height: auto; padding: 12px 16px 0; gap: 0; }
+  .site-nav { margin: 0 -8px; height: 44px; overflow-x: auto; scrollbar-width: none; }
+  .site-nav::-webkit-scrollbar { display: none; }
+  .site-nav a { padding: 0 8px; font-size: 0.82rem; }
+  .site-nav a[aria-current="page"]::after { left: 8px; right: 8px; }
   .player-head { flex-wrap: wrap; row-gap: 4px; }
   .player-head h1 { order: 3; flex-basis: 100%; white-space: normal; }
   .player-head .by { margin-left: auto; }
@@ -694,4 +722,18 @@ pre.log {
   .cols { grid-template-columns: 1fr; }
   .keys-hint { display: none; }
   .lec-table th:nth-child(2), .lec-table td:nth-child(2) { display: none; }
+  pre.sample { font-size: 0.72rem; padding: 10px 12px; }
 }
+
+/* ------------------------------------------------- inside a lesson (&embed=1) */
+
+.embed { min-height: 0; background: var(--stage-bg, #0e1320); }
+.embed .site-header,
+.embed .site-footer,
+.embed .player-head,
+.embed .keys-hint { display: none; }
+.embed main { padding: 0; max-width: none; }
+.embed #viewer:not([hidden]) { height: 100vh; }
+.embed .player { height: 100%; border: 0; border-radius: 0; display: flex; flex-direction: column; }
+.embed .stage { flex: 1; min-height: 0; max-height: none; width: 100%; aspect-ratio: auto; }
+.embed .notice { padding: 24px; text-align: center; background: var(--bg); min-height: 100vh; }
