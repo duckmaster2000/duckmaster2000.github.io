@@ -211,6 +211,28 @@ class RecordingPreview(WindowTest):
         self.assertIsNone(card.image)
 
 
+class SaveFailures(WindowTest):
+    def test_warns_once_recovers_and_guards_quit(self):
+        warnings = []
+        boom = OSError(28, "No space left on device")
+        with mock.patch.object(winmod.QMessageBox, "warning", lambda *a, **k: warnings.append(a[2])), \
+                mock.patch.object(store, "save", side_effect=boom):
+            self.w.set_mode("developer")
+            self.w.move_item(self.ids()[0], 1)
+            self.w.move_item(self.ids()[0], 1)
+            self.assertEqual(len(warnings), 1, "one warning, not one per change")
+            self.assertIn("No space left", warnings[0])
+            self.assertEqual(self.w.toast_label.text(), "Still couldn't save.")
+            self.answers.queue.append(CANCEL)
+            self.w.close()
+            self.assertTrue(self.w.isVisible(), "Cancel keeps the window open")
+            self.assertIn("will be lost", self.answers.asked[-1])
+        self.w.move_item(self.ids()[0], 1)  # saving works again
+        self.assertFalse(self.w.save_failed)
+        self.assertEqual(self.w.toast_label.text(), "Saved again.")
+        self.assertEqual(store.load(), self.w.ws, "the changes made while failing were written")
+
+
 class Shortcuts(WindowTest):
     def setUp(self):
         super().setUp()

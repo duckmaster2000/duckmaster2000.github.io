@@ -45,6 +45,7 @@ class Window(QMainWindow):
         self.selected = self._setting_str("selected")
         self.player: ManimPlayer | None = None
         self.presenting = False
+        self.save_failed = False
 
         root = QWidget()
         self.setCentralWidget(root)
@@ -249,11 +250,24 @@ class Window(QMainWindow):
             return [v] if v else []
         return [x for x in v if isinstance(x, str)] if isinstance(v, (list, tuple)) else []
 
-    def save(self):
+    def save(self) -> bool:
+        """Write the workspace. If that fails, say so once (not on every change); the changes stay
+        in memory and every later change tries again."""
         try:
             store.save(self.ws)
         except OSError as e:
-            QMessageBox.warning(self, "Couldn't save", f"Your changes couldn't be saved:\n{e}")
+            if not self.save_failed:
+                self.save_failed = True
+                QMessageBox.warning(self, "Couldn't save",
+                                    f"Your changes couldn't be saved:\n{e}\n\nThey are kept while the app is open, and "
+                                    "saving is tried again with every change.")
+            else:
+                self.toast("Still couldn't save.")
+            return False
+        if self.save_failed:
+            self.save_failed = False
+            self.toast("Saved again.")
+        return True
 
     def entries(self) -> list[tuple[dict, dict]]:
         return [(it, f) for f in self.ws["folders"] for it in f["items"]]
@@ -802,6 +816,13 @@ class Window(QMainWindow):
         self.settings.setValue("splitter", self.splitter.saveState())
 
     def closeEvent(self, e):
+        if self.save_failed and not self.save() and QMessageBox.question(
+                self, "Couldn't save",
+                "Your latest changes still couldn't be saved and will be lost. Quit anyway?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel) != QMessageBox.StandardButton.Yes:
+            e.ignore()
+            return
         self._save_layout()
         if self.player is not None:
             self.player.stop(wait=1.0)
