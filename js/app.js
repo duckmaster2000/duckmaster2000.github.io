@@ -11,7 +11,12 @@
 
   var STORE_KEY = 'prep.workspace.v1';
   var UI_KEY = 'prep.ui.v1';
-  var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page' };
+  var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim' };
+  // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
+  var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
+  function lecturePage(slug, embed) {
+    return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
+  }
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -237,6 +242,9 @@
           item.url = safeUrl(raw.url);
           if (!item.url) return;
           item.embed = raw.embed === true;
+        } else if (raw.type === 'manim') {
+          if (typeof raw.lecture !== 'string' || !LECTURE_SLUG.test(raw.lecture)) return;
+          item.lecture = raw.lecture;
         }
         folder.items.push(item);
       });
@@ -464,7 +472,7 @@
       box.append(el('div', { class: 'viewer-empty' },
         el('p', { text: 'Nothing to show yet.' }),
         el('p', { class: 'quiet-note' }, isDev()
-          ? 'Add a slide, a YouTube video, a recording or a web page to get started.'
+          ? 'Add a slide, a YouTube video, a recording, a web page or a Manim lecture to get started.'
           : 'Switch to Developer mode to add slides and videos.')
       ));
       return;
@@ -474,7 +482,9 @@
     var item = entry.item;
     var openLink = (item.type === 'link' || item.type === 'youtube' || (item.type === 'video' && item.url && !item.fileId))
       ? el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'meta-link' }, 'Open in new tab ↗')
-      : null;
+      : item.type === 'manim'
+        ? el('a', { href: lecturePage(item.lecture), class: 'meta-link' }, 'Open on the Lectures page')
+        : null;
 
     box.append(
       el('header', { class: 'viewer-head' },
@@ -572,6 +582,16 @@
         return video;
       }
       return el('div', { class: 'stage-message' }, 'This recording has no video yet.');
+    }
+
+    if (item.type === 'manim') {
+      // The Lectures page's own player, without the page around it. It keeps the arrow keys while it has focus.
+      return el('iframe', {
+        src: lecturePage(item.lecture, true),
+        title: item.title,
+        allow: 'fullscreen',
+        allowfullscreen: true
+      });
     }
 
     // web page
@@ -844,6 +864,7 @@
     field(itemForm, 'videoUrl').value = item && item.type === 'video' ? item.url : '';
     field(itemForm, 'link').value = item && item.type === 'link' ? item.url : '';
     field(itemForm, 'embed').checked = item && item.type === 'link' ? item.embed : false;
+    fillLectureSelect(item && item.type === 'manim' ? item.lecture : '');
 
     var current = $('#current-file');
     if (item && item.type === 'video' && item.fileId) {
@@ -856,6 +877,83 @@
     syncItemType();
     openDialog(itemDialog);
   }
+
+  /* The lectures on the Lectures page, for the Manim type. */
+  var lectureList = null;           // null: not loaded yet
+  var lectureRequest = null;
+  var lectureAutoTitle = '';
+
+  function loadLectures(fresh) {
+    if (fresh) lectureRequest = null;
+    if (!lectureRequest) {
+      lectureRequest = fetch('lectures/rendered/index.json', { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then(function (list) {
+          lectureList = (Array.isArray(list) ? list : []).filter(function (l) {
+            return l && typeof l.slug === 'string' && LECTURE_SLUG.test(l.slug);
+          });
+          return lectureList;
+        }, function (err) {
+          lectureRequest = null;    // try again next time the dialog opens
+          throw err;
+        });
+    }
+    return lectureRequest;
+  }
+
+  var lectureFill = 0;
+
+  function fillLectureSelect(chosen) {
+    var select = field(itemForm, 'lecture');
+    var hint = $('#lecture-hint');
+    var token = ++lectureFill;
+    lectureAutoTitle = '';
+
+    function fill(list, state) {
+      select.replaceChildren();
+      var known = list.some(function (l) { return l.slug === chosen; });
+      if (!chosen) {
+        var first = state === 'loading' ? 'Loading…' : list.length ? 'Choose a lecture…' : 'No lectures yet';
+        select.append(el('option', { value: '' }, first));
+      }
+      list.forEach(function (l) {
+        select.append(el('option', { value: l.slug, selected: l.slug === chosen }, str(l.title, 140) || l.slug));
+      });
+      if (chosen && !known) {
+        select.append(el('option', { value: chosen, selected: true },
+          state === 'ready' ? chosen + ' (not on the Lectures page)' : chosen));
+      }
+      select.disabled = !chosen && !list.length;
+      hint.textContent = {
+        loading: 'Loading the lectures…',
+        failed: 'The list of lectures couldn’t be loaded. It comes from this website’s Lectures page.',
+        ready: list.length
+          ? 'Lectures that are on the Lectures page. New ones are uploaded on its Teacher page.'
+          : 'No lectures are on the Lectures page yet. Upload one on its Teacher page, then come back.'
+      }[state];
+    }
+
+    // Show the list from last time at once, and fetch it again in case a lecture was added since.
+    if (lectureList) fill(lectureList, 'ready'); else fill([], 'loading');
+    loadLectures(true).then(function (list) {
+      if (token !== lectureFill) return;
+      chosen = select.value || chosen;      // keep what was picked meanwhile
+      fill(list, 'ready');
+    }, function () {
+      if (token === lectureFill && !lectureList) fill([], 'failed');
+    });
+  }
+
+  // Fill in the title from the lecture while the title is empty or still the one filled in before.
+  field(itemForm, 'lecture').addEventListener('change', function () {
+    var title = field(itemForm, 'title');
+    var picked = (lectureList || []).find(function (l) { return l.slug === this.value; }, this);
+    if (!picked) return;
+    if (!title.value.trim() || title.value === lectureAutoTitle) {
+      lectureAutoTitle = str(picked.title, 140) || picked.slug;
+      title.value = lectureAutoTitle;
+    }
+  });
 
   itemForm.addEventListener('change', function (e) {
     if (e.target.name === 'type') syncItemType();
@@ -943,6 +1041,9 @@
       item.url = safeUrl(field(itemForm, 'link').value);
       if (!item.url) { showError(itemForm, 'That doesn’t look like a web address.'); field(itemForm, 'link').focus(); return Promise.resolve(); }
       item.embed = field(itemForm, 'embed').checked;
+    } else if (type === 'manim') {
+      item.lecture = field(itemForm, 'lecture').value;
+      if (!LECTURE_SLUG.test(item.lecture)) { showError(itemForm, 'Choose a lecture.'); field(itemForm, 'lecture').focus(); return Promise.resolve(); }
     }
 
     if (oldItem && oldItem.fileId && oldItem.fileId !== item.fileId) oldFileToRemove = oldItem.fileId;

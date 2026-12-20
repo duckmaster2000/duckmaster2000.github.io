@@ -1,4 +1,4 @@
-// The lecture list, and the player for one lecture (?lecture=<slug>).
+// The lecture list, and the player for one lecture (?lecture=<slug>, plus &embed=1 inside a lesson).
 //
 // A rendered lecture is one short clip per slide (rendered/<slug>/clips/<quality>/NNN.mp4) and a manifest.
 // Only the clip on screen and the next one are loaded.  "pos" is the number of slides played: at rest the
@@ -10,6 +10,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const SLUG_RE = /^[a-z][a-z0-9_]*$/;
 const params = new URLSearchParams(location.search);
 const slug = params.get('lecture');
+const embed = params.get('embed') === '1';   // shown inside a lesson: only the player, no page around it
 
 async function getJSON(url) {
   const r = await fetch(url, { cache: 'no-cache' });
@@ -160,7 +161,7 @@ function update() {
   $('where').innerHTML = `${beat ? `<b>${esc(beat.title)}</b> · ` : ''}slide ${Math.max(pos, 1)} of ${n}`;
   $('prev').disabled = pos === 0;
   $('next').disabled = pos >= n;
-  history.replaceState(null, '', `?lecture=${encodeURIComponent(slug)}${pos ? `&slide=${pos}` : ''}`);
+  history.replaceState(null, '', `?lecture=${encodeURIComponent(slug)}${embed ? '&embed=1' : ''}${pos ? `&slide=${pos}` : ''}`);
 }
 
 // Show the state after `p` slides, without playing anything.
@@ -293,6 +294,16 @@ function wire() {
   });
 }
 
+// Inside a lesson the frame is a 16:9 picture plus the control bar: tell the frame how tall the bar is.
+function fitFrame() {
+  let frame = null;
+  try { frame = window.frameElement; } catch { /* another site's page */ }
+  if (!frame || !window.ResizeObserver) return;
+  new ResizeObserver(() => {
+    frame.style.setProperty('--lecture-bar', `${Math.ceil(document.querySelector('.controls').getBoundingClientRect().height)}px`);
+  }).observe(document.querySelector('.controls'));
+}
+
 async function player() {
   if (!SLUG_RE.test(slug)) {
     notice('There is no such lecture. <a href="./">See all lectures</a>.');
@@ -329,12 +340,20 @@ async function player() {
   $('quality').innerHTML = all.map(q => `<option value="${esc(q)}"${q === variant ? ' selected' : ''}>${esc(q)}</option>`).join('');
   $('quality').hidden = all.length < 2;
   $('viewer').hidden = false;
+  if (embed) fitFrame();
   wire();
   rest(Number(params.get('slide')) || 0);
 }
 
 if (slug) {
   document.body.classList.add('player-page');
+  if (embed) {
+    document.body.classList.add('embed');
+    // Links in a message open in the whole window, not in the lesson's frame.
+    const base = document.createElement('base');
+    base.target = '_top';
+    document.head.appendChild(base);
+  }
   player();
 } else {
   catalogue();

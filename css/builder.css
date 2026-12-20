@@ -645,6 +645,18 @@ h1, h2, h3, p { margin: 0; }
   .bh-nav a { padding: 0 7px; white-space: nowrap; font-size: 0.8rem; }
 }
 
+/* Phones: the tabs get a row of their own under the brand. */
+@media (max-width: 639px) {
+  :root { --header-h: 100px; }
+  .bh { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 0; padding: 0 16px; }
+  .bh-brand { padding-top: 12px; }
+  .brand-sub { display: none; }
+  .bh-nav { margin: 0 -8px; height: 44px; flex: none; overflow-x: auto; scrollbar-width: none; }
+  .bh-nav::-webkit-scrollbar { display: none; }
+  .bh-nav a { padding: 0 8px; white-space: nowrap; font-size: 0.82rem; }
+  .bh-nav a[aria-current="page"]::after { left: 8px; right: 8px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

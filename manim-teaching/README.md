@@ -44,6 +44,15 @@ It accepts:
 | `website` | `true` to render it and show it on the website |
 | `web_quality` | `"l"` 480p, `"m"` 720p (default), `"h"` 1080p (also makes a 720p copy) |
 
+## Putting a lecture in a lesson folder
+
+Once a lecture is on the Lectures page, it can also go into the **Lessons** tab like a slide or a video:
+switch to *Developer*, click *Add slide or video* (or *+* on a folder), choose the type **Manim** and pick
+the lecture. The lesson shows the lecture's own player (*Next*, *Back*, *Sections*, quality, full
+screen). While the player has the focus, the arrow keys step through the lecture; click outside it to
+move between lesson items again. Lesson folders are saved in each visitor's browser, like everything
+else in the Lessons tab.
+
 ## What the workflow does
 
 `.github/workflows/lectures.yml` runs on every push and when started by hand (Actions tab → Lectures →

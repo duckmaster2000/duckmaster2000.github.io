@@ -78,6 +78,28 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 .nav-link { color: var(--muted); text-decoration: none; }
 .nav-link:hover { color: var(--ink-2); }
 
+/* Phones: the tabs get a row of their own under the brand, tighter, and scroll sideways if they must. */
+@media (max-width: 639px) {
+  .site-tabs {
+    margin: 0 -8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .site-tabs::-webkit-scrollbar { display: none; }
+  .site-tabs > .tab-btn,
+  .site-tabs > .nav-link { padding: 0 8px; font-size: 0.82rem; }
+  .site-tabs .active-bar { left: 8px; right: 8px; }
+}
+
+/* Presenter / Developer, at the top of the page under the header. */
+.page-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
 .mode-switch {
   display: inline-flex;
   padding: 2px;
@@ -402,6 +424,19 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 }
 .stage-link > iframe { background: #fff; }
 
+/* A Manim lecture brings its own controls under the picture: the frame is a 16:9 picture plus that bar.
+   The player sets --lecture-bar to the bar's real height; these are close guesses until it does. */
+.stage-manim { aspect-ratio: auto; }
+.stage-manim > iframe {
+  position: relative;
+  display: block;
+  height: calc(100cqw * 9 / 16 + var(--lecture-bar, 57px));
+  background: #0e1320;
+}
+@container (max-width: 640px) {
+  .stage-manim > iframe { --lecture-bar: 85px; }
+}
+
 .stage-message {
   position: absolute;
   inset: 0;
@@ -466,6 +501,10 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 .viewer.is-fullscreen .stage {
   width: min(100%, calc((100vh - 190px) * 16 / 9));
   margin: 0 auto;
+}
+.viewer:fullscreen .stage-manim,
+.viewer.is-fullscreen .stage-manim {
+  width: min(100%, calc((100vh - 190px - var(--lecture-bar, 57px)) * 16 / 9));
 }
 .viewer:fullscreen .viewer-head,
 .viewer:fullscreen .viewer-notes,

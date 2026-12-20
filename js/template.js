@@ -13,6 +13,8 @@
     video    { title, url, notes? }             a direct link to an .mp4 / .webm file
                                                 (uploaded recordings are added in the app)
     link     { title, url, embed?, notes? }     embed: show the page inside the site
+    manim    { title, lecture, notes? }         lecture: the folder name of a lecture
+                                                on the Lectures page, e.g. 'linear_regression'
 */
 window.PREP_TEMPLATE = {
   name: 'USAAIO Prep',
@@ -27,7 +29,7 @@ window.PREP_TEMPLATE = {
             'This page is yours. Whatever you change is saved in your own browser, so everyone starts from the same template and builds their own copy.',
             '',
             '- **Presenter mode** is for watching and teaching. Use ← and → to move between items, and F for full screen.',
-            '- **Developer mode** is for building. Add slides, YouTube videos, recordings and web pages, and sort them into folders.',
+            '- **Developer mode** is for building. Add slides, YouTube videos, recordings, web pages and Manim lectures, and sort them into folders.',
             '- **Study materials** keeps your reading list.',
             '',
             'To take your copy to another computer, open Workspace in Developer mode and export it.'
