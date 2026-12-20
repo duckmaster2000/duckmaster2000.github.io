@@ -1,0 +1,866 @@
+"""Main window: Lessons and Study materials, in Presenter or Developer mode."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+from PySide6.QtCore import QSettings, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
+from PySide6.QtWidgets import (QButtonGroup, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+                               QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSplitter,
+                               QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+
+from . import store
+from .dialogs import NEW_FOLDER, FolderDialog, ItemDialog, MaterialDialog
+from .media import ManimPlayer, Message, PreviewCard, SlideView, Stage
+
+ROLE = Qt.ItemDataRole.UserRole
+
+
+def hline() -> QFrame:
+    f = QFrame()
+    f.setObjectName("navLine")
+    return f
+
+
+def button(text: str, obj: str = "", slot=None, tip: str = "") -> QPushButton:
+    b = QPushButton(text)
+    if obj:
+        b.setObjectName(obj)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    if tip:
+        b.setToolTip(tip)
+    if slot:
+        b.clicked.connect(slot)
+    return b
+
+
+class Window(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.settings = QSettings()
+        self.ws = store.load()
+        self.mode = self.settings.value("mode", "presenter")
+        self.selected = self.settings.value("selected", "") or ""
+        self.player: ManimPlayer | None = None
+        self.presenting = False
+
+        root = QWidget()
+        self.setCentralWidget(root)
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(self._build_header())
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self._build_lessons())
+        self.pages.addWidget(self._build_materials())
+        body = QWidget()
+        bl = QHBoxLayout(body)
+        bl.setContentsMargins(28, 0, 28, 0)
+        bl.addWidget(self.pages)
+        outer.addWidget(body, 1)
+
+        self.toast_label = QLabel(root)
+        self.toast_label.setObjectName("toast")
+        self.toast_label.hide()
+        self.toast_timer = QTimer(self, singleShot=True, interval=2600, timeout=self.toast_label.hide)
+
+        self._shortcuts()
+        self.resize(1240, 820)
+        self.setMinimumSize(820, 560)
+        self.render_all()
+        self.switch_tab(int(self.settings.value("tab", 0)))
+
+    # ------------------------------------------------------------ building
+    def _build_header(self) -> QWidget:
+        self.header = QWidget()
+        self.header.setObjectName("header")
+        self.header.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        h = QHBoxLayout(self.header)
+        h.setContentsMargins(28, 0, 28, 1)  # keep the bottom border visible
+        h.setSpacing(8)
+        self.brand = QLabel()
+        self.brand.setObjectName("brand")
+        sub = QLabel("USA Artificial Intelligence Olympiad")
+        sub.setObjectName("brandSub")
+        h.addWidget(self.brand)
+        h.addSpacing(6)
+        h.addWidget(sub)
+        h.addStretch(1)
+        self.tab_group = QButtonGroup(self)
+        for i, name in enumerate(("Lessons", "Study materials")):
+            b = button(name, "tab")
+            b.setCheckable(True)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self.tab_group.addButton(b, i)
+            h.addWidget(b)
+        self.tab_group.idClicked.connect(self.switch_tab)
+        h.addSpacing(16)
+        switch = QFrame()
+        switch.setObjectName("modeSwitch")
+        sl = QHBoxLayout(switch)
+        sl.setContentsMargins(2, 2, 2, 2)
+        sl.setSpacing(0)
+        self.mode_group = QButtonGroup(self)
+        for key, name in (("presenter", "Presenter"), ("developer", "Developer")):
+            b = button(name, "mode")
+            b.setCheckable(True)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setProperty("key", key)
+            self.mode_group.addButton(b)
+            sl.addWidget(b)
+        self.mode_group.buttonClicked.connect(lambda b: self.set_mode(b.property("key")))
+        h.addWidget(switch, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.workspace_btn = button("Workspace", "quiet", self.open_workspace)
+        h.addWidget(self.workspace_btn)
+        return self.header
+
+    def _dev_bar(self, text: str, *buttons) -> QWidget:
+        bar = QWidget()
+        bar.setObjectName("devBar")
+        bar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(0, 14, 0, 12)
+        lab = QLabel(text)
+        lab.setObjectName("muted")
+        lay.addWidget(lab)
+        lay.addStretch(1)
+        for b in buttons:
+            lay.addWidget(b)
+        return bar
+
+    def _build_lessons(self) -> QWidget:
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        self.edit_sel_btn = button("Edit", "quiet", self.edit_selected)
+        self.up_btn = button("↑", "quiet", lambda: self.move_selected(-1), "Move up")
+        self.down_btn = button("↓", "quiet", lambda: self.move_selected(1), "Move down")
+        self.lessons_dev = self._dev_bar(
+            "Developer mode. Changes save automatically.",
+            self.edit_sel_btn, self.up_btn, self.down_btn,
+            button("New folder", "quiet", self.new_folder),
+            button("Add slide or video", "", lambda: self.edit_item(None)),
+        )
+        v.addWidget(self.lessons_dev)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setHandleWidth(28)
+        self.tree = QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.setIndentation(14)
+        self.tree.setRootIsDecorated(False)
+        self.tree.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.tree.setMinimumWidth(220)
+        self.tree.setWordWrap(True)
+        self.tree.itemClicked.connect(self._tree_clicked)
+        self.tree.itemDoubleClicked.connect(lambda it, _c: self.edit_selected() if self.mode == "developer" else None)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._tree_menu)
+        self.tree.itemExpanded.connect(lambda it: self._remember_collapsed(it, False))
+        self.tree.itemCollapsed.connect(lambda it: self._remember_collapsed(it, True))
+        self.splitter.addWidget(self.tree)
+
+        self.viewer = QWidget()
+        vv = QVBoxLayout(self.viewer)
+        vv.setContentsMargins(0, 22, 0, 22)
+        vv.setSpacing(8)
+        meta_row = QHBoxLayout()
+        self.meta = QLabel()
+        self.meta.setObjectName("meta")
+        self.open_btn = button("Open ↗", "link", self.open_current)
+        meta_row.addWidget(self.meta)
+        meta_row.addStretch(1)
+        meta_row.addWidget(self.open_btn)
+        vv.addLayout(meta_row)
+        self.title = QLabel()
+        self.title.setObjectName("viewerTitle")
+        self.title.setWordWrap(True)
+        vv.addWidget(self.title)
+        self.media_box = QVBoxLayout()
+        self.media_box.setContentsMargins(0, 4, 0, 0)
+        vv.addLayout(self.media_box, 1)
+        self.notes = QLabel()
+        self.notes.setObjectName("notes")
+        self.notes.setWordWrap(True)
+        self.notes.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        vv.addWidget(self.notes)
+        vv.addWidget(hline())
+        nav = QHBoxLayout()
+        self.prev_btn = button("← Previous", "quiet", lambda: self.step(-1))
+        self.next_btn = button("Next →", "quiet", lambda: self.step(1))
+        self.edit_btn = button("Edit", "quiet", self.edit_selected)
+        self.full_btn = button("Full screen", "quiet", self.toggle_present, "Full screen (F)")
+        for b in (self.prev_btn, self.next_btn, self.edit_btn, self.full_btn):
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        nav.addWidget(self.prev_btn)
+        nav.addWidget(self.next_btn)
+        nav.addStretch(1)
+        nav.addWidget(self.edit_btn)
+        nav.addWidget(self.full_btn)
+        vv.addLayout(nav)
+        self.splitter.addWidget(self.viewer)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setSizes([290, 900])
+        v.addWidget(self.splitter, 1)
+        return page
+
+    def _build_materials(self) -> QWidget:
+        page = QWidget()
+        v = QVBoxLayout(page)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        self.materials_dev = self._dev_bar("Developer mode. Changes save automatically.",
+                                           button("Add link", "", lambda: self.edit_material(None)))
+        v.addWidget(self.materials_dev)
+        self.materials_scroll = QScrollArea()
+        self.materials_scroll.setWidgetResizable(True)
+        v.addWidget(self.materials_scroll, 1)
+        return page
+
+    def _shortcuts(self):
+        def sc(keys, fn):
+            for k in keys:
+                s = QShortcut(QKeySequence(k), self)
+                s.setContext(Qt.ShortcutContext.WindowShortcut)
+                s.activated.connect(fn)
+        sc(["Right", "PgDown"], lambda: self._arrow(1))
+        sc(["Left", "PgUp"], lambda: self._arrow(-1))
+        sc(["F", "F11"], lambda: self.toggle_present() if self.pages.currentIndex() == 0 else None)
+        sc(["Escape"], lambda: self.toggle_present() if self.presenting else None)
+        sc(["Ctrl+E"], lambda: self.set_mode("presenter" if self.mode == "developer" else "developer"))
+
+    # ------------------------------------------------------------ state helpers
+    def save(self):
+        try:
+            store.save(self.ws)
+        except OSError as e:
+            QMessageBox.warning(self, "Couldn't save", f"Your changes couldn't be saved:\n{e}")
+
+    def entries(self) -> list[tuple[dict, dict]]:
+        return [(it, f) for f in self.ws["folders"] for it in f["items"]]
+
+    def find_item(self, item_id: str):
+        for f in self.ws["folders"]:
+            for i, it in enumerate(f["items"]):
+                if it["id"] == item_id:
+                    return f, i, it
+        return None
+
+    def find_folder(self, folder_id: str):
+        return next((f for f in self.ws["folders"] if f["id"] == folder_id), None)
+
+    def ensure_selection(self):
+        if not self.selected or not self.find_item(self.selected):
+            e = self.entries()
+            self.selected = e[0][0]["id"] if e else ""
+
+    def toast(self, text: str):
+        lab = self.toast_label
+        lab.setText(text)
+        lab.adjustSize()
+        cw = self.centralWidget()
+        lab.move((cw.width() - lab.width()) // 2, cw.height() - lab.height() - 24)
+        lab.raise_()
+        lab.show()
+        self.toast_timer.start()
+
+    # ------------------------------------------------------------ rendering
+    def render_all(self):
+        self.brand.setText(self.ws["name"])
+        self.setWindowTitle(self.ws["name"])
+        dev = self.mode == "developer"
+        for b in self.mode_group.buttons():
+            b.setChecked(b.property("key") == self.mode)
+        self.workspace_btn.setVisible(dev)
+        self.lessons_dev.setVisible(dev and not self.presenting)
+        self.materials_dev.setVisible(dev)
+        self.render_tree()
+        self.render_viewer()
+        self.render_materials()
+
+    def render_tree(self):
+        self.ensure_selection()
+        collapsed = set(self.settings.value("collapsed", []) or [])
+        self.tree.blockSignals(True)
+        self.tree.clear()
+        bold = QFont(self.tree.font())
+        bold.setBold(True)
+        bold.setPixelSize(12)
+        current = None
+        for f in self.ws["folders"]:
+            top = QTreeWidgetItem([f"{f['name']}   {len(f['items'])}"])
+            top.setData(0, ROLE, ("folder", f["id"]))
+            top.setToolTip(0, f"{f['name']}  ({len(f['items'])})")
+            top.setFont(0, bold)
+            top.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            self.tree.addTopLevelItem(top)
+            for it in f["items"]:
+                child = QTreeWidgetItem([it["title"]])
+                child.setData(0, ROLE, ("item", it["id"]))
+                child.setToolTip(0, f"{it['title']}\n{store.TYPES[it['type']]}")
+                top.addChild(child)
+                if it["id"] == self.selected:
+                    current = child
+            if not f["items"]:
+                empty = QTreeWidgetItem(["Empty"])
+                empty.setFlags(Qt.ItemFlag.NoItemFlags)
+                top.addChild(empty)
+            top.setExpanded(f["id"] not in collapsed)
+        if current is not None:
+            self.tree.setCurrentItem(current)
+        self.tree.blockSignals(False)
+        self._sync_dev_buttons()
+
+    def _remember_collapsed(self, top: QTreeWidgetItem, is_collapsed: bool):
+        data = top.data(0, ROLE)
+        if not data or data[0] != "folder":
+            return
+        collapsed = set(self.settings.value("collapsed", []) or [])
+        (collapsed.add if is_collapsed else collapsed.discard)(data[1])
+        self.settings.setValue("collapsed", list(collapsed))
+
+    def _tree_clicked(self, node: QTreeWidgetItem, _col=0):
+        data = node.data(0, ROLE)
+        if data and data[0] == "item":
+            self.select(data[1])
+        elif data and data[0] == "folder":
+            node.setExpanded(not node.isExpanded())
+        self._sync_dev_buttons()
+
+    def _selected_node(self):
+        node = self.tree.currentItem()
+        return node.data(0, ROLE) if node is not None else None
+
+    def _sync_dev_buttons(self):
+        data = self._selected_node()
+        self.edit_sel_btn.setEnabled(bool(data))
+        if not data:
+            self.up_btn.setEnabled(False)
+            self.down_btn.setEnabled(False)
+            return
+        if data[0] == "folder":
+            ids = [f["id"] for f in self.ws["folders"]]
+            i = ids.index(data[1]) if data[1] in ids else -1
+            self.up_btn.setEnabled(i > 0)
+            self.down_btn.setEnabled(0 <= i < len(ids) - 1)
+        else:
+            ids = [it["id"] for it, _ in self.entries()]
+            i = ids.index(data[1]) if data[1] in ids else -1
+            self.up_btn.setEnabled(i > 0)
+            self.down_btn.setEnabled(0 <= i < len(ids) - 1)
+
+    def clear_media(self):
+        if self.player is not None:
+            self.player.stop()
+            self.player = None
+        while self.media_box.count():
+            w = self.media_box.takeAt(0).widget()
+            if w is not None:
+                w.hide()  # deleteLater only runs once control is back in the event loop
+                w.deleteLater()
+
+    def render_viewer(self):
+        self.clear_media()
+        self.ensure_selection()
+        e = self.entries()
+        idx = next((i for i, (it, _) in enumerate(e) if it["id"] == self.selected), -1)
+        dev = self.mode == "developer"
+        self.edit_btn.setVisible(dev)
+        if idx < 0:
+            self.meta.setText("")
+            self.title.setText("Nothing to show yet.")
+            self.notes.setText("Add a slide, a YouTube video, a recording or a web page to get started." if dev
+                               else "Switch to Developer mode to add slides and videos.")
+            self.open_btn.hide()
+            for b in (self.prev_btn, self.next_btn, self.edit_btn, self.full_btn):
+                b.setEnabled(False)
+            return
+        for b in (self.full_btn, self.edit_btn):
+            b.setEnabled(True)
+        item, folder = e[idx]
+        t = item["type"]
+        self.meta.setText(f"{folder['name']}   /   {store.TYPES[t]}   /   {idx + 1} of {len(e)}")
+        self.title.setText(item["title"])
+        self.title.setVisible(t != "slide")
+        self.notes.setText(item.get("notes", ""))
+        self.notes.setVisible(bool(item.get("notes")))
+        self.prev_btn.setEnabled(idx > 0)
+        self.next_btn.setEnabled(idx < len(e) - 1)
+        self.open_btn.setVisible(t in ("youtube", "link", "video"))
+        self.open_btn.setText({"youtube": "Watch on YouTube ↗", "link": "Open in browser ↗",
+                               "video": "Play in video player ↗"}.get(t, ""))
+        self.media_box.addWidget(self._media_for(item), 1)
+
+    def _media_for(self, item: dict) -> QWidget:
+        t = item["type"]
+        if t == "slide":
+            return Stage(SlideView(item))
+        if t == "manim":
+            try:
+                self.player = ManimPlayer(item)
+                return self.player
+            except ValueError as e:
+                return Stage(Message("This slideshow couldn’t be loaded.", str(e)))
+        if t == "youtube":
+            info = store.youtube_info(item["url"])
+            return Stage(PreviewCard("Watch on YouTube", QUrl(store.youtube_watch_url(item["url"])),
+                                     image_url=f"https://i.ytimg.com/vi/{info['id']}/hqdefault.jpg"))
+        if t == "link":
+            return Stage(PreviewCard(store.host_of(item["url"]), QUrl(item["url"])))
+        # recording
+        if item.get("path"):
+            p = store.resolve_folder(item["path"])
+            if not p.is_file():
+                return Stage(Message("This recording isn’t on this computer.", str(p)))
+            return Stage(PreviewCard("Play in video player", QUrl.fromLocalFile(str(p)), local_video=str(p)))
+        return Stage(PreviewCard(store.host_of(item["url"]), QUrl(item["url"])))
+
+    def render_materials(self):
+        dev = self.mode == "developer"
+        content = QWidget()
+        v = QVBoxLayout(content)
+        v.setContentsMargins(0, 6, 0, 30)
+        v.setSpacing(0)
+        if not self.ws["materials"]:
+            lab = QLabel("No links yet. Use “Add link” to start your reading list." if dev else "No study materials yet.")
+            lab.setObjectName("muted")
+            v.addSpacing(20)
+            v.addWidget(lab)
+        groups: dict[str, list[dict]] = {}
+        for m in self.ws["materials"]:
+            groups.setdefault(m["category"], []).append(m)
+        for cat, items in groups.items():
+            title = QLabel(cat)
+            title.setObjectName("groupTitle")
+            v.addWidget(title)
+            for i, m in enumerate(items):
+                v.addWidget(self._material_row(m, dev, i == 0, i == len(items) - 1))
+        v.addStretch(1)
+        wrap = QWidget()
+        h = QHBoxLayout(wrap)
+        h.setContentsMargins(0, 0, 0, 0)
+        content.setMaximumWidth(760)
+        h.addWidget(content, 1)
+        h.addStretch(0)
+        self.materials_scroll.setWidget(wrap)
+
+    def _material_row(self, m: dict, dev: bool, first: bool, last: bool) -> QWidget:
+        row = QWidget()
+        row.setObjectName("material")
+        row.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 11, 0, 11)
+        col = QVBoxLayout()
+        col.setSpacing(3)
+        title = QLabel(f'<a href="{_attr(m["url"])}" style="color:#ece9e3; text-decoration:none;">{_text(m["title"])}</a>'
+                       f'&nbsp;&nbsp;<span style="color:#66635c; font-size:12px;">{_text(store.host_of(m["url"]))}</span>')
+        title.setObjectName("materialTitle")
+        title.setOpenExternalLinks(True)
+        title.setToolTip(m["url"])
+        col.addWidget(title)
+        if m.get("note"):
+            note = QLabel(m["note"])
+            note.setObjectName("materialNote")
+            note.setWordWrap(True)
+            col.addWidget(note)
+        h.addLayout(col, 1)
+        if dev:
+            for text, tip, fn, off in (("Edit", "Edit link", lambda: self.edit_material(m["id"]), False),
+                                       ("↑", "Move up", lambda: self.move_material(m["id"], -1), first),
+                                       ("↓", "Move down", lambda: self.move_material(m["id"], 1), last)):
+                b = QToolButton()
+                b.setText(text)
+                b.setToolTip(tip)
+                b.setEnabled(not off)
+                b.setCursor(Qt.CursorShape.PointingHandCursor)
+                b.clicked.connect(fn)
+                h.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
+        return row
+
+    # ------------------------------------------------------------ actions
+    def switch_tab(self, i: int):
+        i = i if i in (0, 1) else 0
+        self.tab_group.button(i).setChecked(True)
+        self.pages.setCurrentIndex(i)
+        self.settings.setValue("tab", i)
+
+    def set_mode(self, mode: str):
+        self.mode = "developer" if mode == "developer" else "presenter"
+        self.settings.setValue("mode", self.mode)
+        self.render_all()
+
+    def select(self, item_id: str):
+        if item_id == self.selected and self.player is not None:
+            return
+        self.selected = item_id
+        self.settings.setValue("selected", item_id)
+        self.render_tree()
+        self.render_viewer()
+
+    def step(self, d: int):
+        e = self.entries()
+        idx = next((i for i, (it, _) in enumerate(e) if it["id"] == self.selected), -1)
+        if 0 <= idx + d < len(e):
+            self.select(e[idx + d][0]["id"])
+
+    def _arrow(self, d: int):
+        if self.pages.currentIndex() != 0:
+            return
+        if self.player is not None and (self.player.next() if d > 0 else self.player.back()):
+            return
+        self.step(d)
+
+    def open_current(self):
+        found = self.find_item(self.selected)
+        if not found:
+            return
+        it = found[2]
+        if it["type"] == "youtube":
+            QDesktopServices.openUrl(QUrl(store.youtube_watch_url(it["url"])))
+        elif it["type"] == "video" and it.get("path"):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(store.resolve_folder(it["path"]))))
+        elif it.get("url"):
+            QDesktopServices.openUrl(QUrl(it["url"]))
+
+    def toggle_present(self):
+        """Full screen with only the viewer showing."""
+        self.presenting = not self.presenting
+        self.header.setVisible(not self.presenting)
+        self.tree.setVisible(not self.presenting)
+        self.lessons_dev.setVisible(self.mode == "developer" and not self.presenting)
+        self.full_btn.setText("Exit full screen" if self.presenting else "Full screen")
+        if self.presenting:
+            self.switch_tab(0)
+            self.showFullScreen()
+        else:
+            self.showNormal()
+
+    # -- lessons editing
+    def _tree_menu(self, pos):
+        if self.mode != "developer":
+            return
+        node = self.tree.itemAt(pos)
+        if node is None or not node.data(0, ROLE):
+            return
+        self.tree.setCurrentItem(node)
+        kind, ident = node.data(0, ROLE)
+        menu = QMenu(self)
+        if kind == "folder":
+            menu.addAction("Add to this folder…", lambda: self.edit_item(None, ident))
+            menu.addAction("Rename or delete…", lambda: self.edit_folder(ident))
+        else:
+            menu.addAction("Edit…", lambda: self.edit_item(ident))
+            menu.addAction("Delete", lambda: self.delete_item(ident))
+        menu.addSeparator()
+        menu.addAction("Move up", lambda: self.move_selected(-1))
+        menu.addAction("Move down", lambda: self.move_selected(1))
+        menu.exec(self.tree.viewport().mapToGlobal(pos))
+
+    def edit_selected(self):
+        data = self._selected_node()
+        if not data:
+            found = self.find_item(self.selected)
+            data = ("item", self.selected) if found else None
+        if not data:
+            return
+        if data[0] == "folder":
+            self.edit_folder(data[1])
+        else:
+            self.edit_item(data[1])
+
+    def move_selected(self, d: int):
+        data = self._selected_node()
+        if not data:
+            return
+        if data[0] == "folder":
+            ids = [f["id"] for f in self.ws["folders"]]
+            i = ids.index(data[1])
+            j = i + d
+            if 0 <= j < len(ids):
+                f = self.ws["folders"].pop(i)
+                self.ws["folders"].insert(j, f)
+        else:
+            self.move_item(data[1], d)
+            return
+        self.save()
+        self.render_tree()
+        self._reselect_folder(data[1])
+        self.render_viewer()
+
+    def _reselect_folder(self, folder_id: str):
+        for i in range(self.tree.topLevelItemCount()):
+            node = self.tree.topLevelItem(i)
+            if node.data(0, ROLE) == ("folder", folder_id):
+                self.tree.setCurrentItem(node)
+        self._sync_dev_buttons()
+
+    def move_item(self, item_id: str, d: int):
+        """Past the top/bottom of a folder, the item moves into the neighbouring folder."""
+        found = self.find_item(item_id)
+        if not found:
+            return
+        folder, i, it = found
+        fi = self.ws["folders"].index(folder)
+        j = i + d
+        if 0 <= j < len(folder["items"]):
+            folder["items"].insert(j, folder["items"].pop(i))
+        else:
+            k = fi + d
+            if not 0 <= k < len(self.ws["folders"]):
+                return
+            folder["items"].pop(i)
+            target = self.ws["folders"][k]
+            if d < 0:
+                target["items"].append(it)
+            else:
+                target["items"].insert(0, it)
+        self.save()
+        self.selected = item_id
+        self.render_tree()
+        self.render_viewer()
+
+    def new_folder(self):
+        dlg = FolderDialog(self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.ws["folders"].append({"id": store.new_id(), "name": dlg.value(), "items": []})
+            self.save()
+            self.render_tree()
+            self.toast("Folder added.")
+
+    def edit_folder(self, folder_id: str):
+        folder = self.find_folder(folder_id)
+        if not folder:
+            return
+        dlg = FolderDialog(self, folder["name"], editing=True)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        if dlg.deleted:
+            n = len(folder["items"])
+            msg = (f"Delete “{folder['name']}” and the {'item' if n == 1 else f'{n} items'} in it? This can’t be undone."
+                   if n else f"Delete the folder “{folder['name']}”?")
+            if not self.confirm(msg):
+                return
+            self.ws["folders"].remove(folder)
+            self.toast("Folder deleted.")
+        else:
+            folder["name"] = dlg.value()
+        self.save()
+        self.render_tree()
+        self.render_viewer()
+
+    def edit_item(self, item_id: str | None, folder_id: str | None = None):
+        found = self.find_item(item_id) if item_id else None
+        if folder_id is None:
+            cur = self.find_item(self.selected)
+            folder_id = found[0]["id"] if found else (cur[0]["id"] if cur else None)
+        dlg = ItemDialog(self.ws, self, found[2] if found else None, folder_id)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        if dlg.deleted:
+            self.delete_item(item_id)
+            return
+        item = dlg.result_item
+        if dlg.result_folder == NEW_FOLDER:
+            target = {"id": store.new_id(), "name": dlg.result_new_folder, "items": []}
+            self.ws["folders"].append(target)
+        else:
+            target = self.find_folder(dlg.result_folder) or self.ws["folders"][0]
+        now = self.find_item(item["id"])
+        if now and now[0] is target:
+            target["items"][now[1]] = item
+        else:
+            if now:
+                now[0]["items"].pop(now[1])
+            target["items"].append(item)
+        self.save()
+        self.selected = item["id"]
+        self.settings.setValue("selected", item["id"])
+        self.render_tree()
+        self.render_viewer()
+        self.toast("Saved." if found else f"Added to “{target['name']}”.")
+
+    def delete_item(self, item_id: str):
+        found = self.find_item(item_id)
+        if not found or not self.confirm(f"Delete “{found[2]['title']}”? This can’t be undone."):
+            return
+        e = [it["id"] for it, _ in self.entries()]
+        i = e.index(item_id)
+        found[0]["items"].pop(found[1])
+        if self.selected == item_id:
+            rest = [x for x in e if x != item_id]
+            self.selected = rest[min(i, len(rest) - 1)] if rest else ""
+        self.save()
+        self.render_tree()
+        self.render_viewer()
+        self.toast("Deleted.")
+
+    # -- materials editing
+    def edit_material(self, material_id: str | None):
+        m = next((x for x in self.ws["materials"] if x["id"] == material_id), None) if material_id else None
+        dlg = MaterialDialog(self.ws, self, m)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        mats = self.ws["materials"]
+        if dlg.deleted:
+            if self.confirm(f"Delete the link “{m['title']}”?"):
+                mats.remove(m)
+        else:
+            data = dlg.result_material
+            if m and m["category"] == data["category"]:
+                m.update(data)
+            else:
+                if m:
+                    mats.remove(m)
+                    m.update(data)
+                    data = m
+                else:
+                    data["id"] = store.new_id()
+                last = max((i for i, x in enumerate(mats) if x["category"] == data["category"]), default=-1)
+                mats.insert(last + 1 if last >= 0 else len(mats), data)
+        self.save()
+        self.render_materials()
+
+    def move_material(self, material_id: str, d: int):
+        mats = self.ws["materials"]
+        i = next(i for i, x in enumerate(mats) if x["id"] == material_id)
+        j = i + d
+        while 0 <= j < len(mats) and mats[j]["category"] != mats[i]["category"]:
+            j += d
+        if 0 <= j < len(mats):
+            mats[i], mats[j] = mats[j], mats[i]
+            self.save()
+            self.render_materials()
+
+    # -- workspace
+    def confirm(self, text: str) -> bool:
+        return QMessageBox.question(self, self.ws["name"], text,
+                                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                                    QMessageBox.StandardButton.Cancel) == QMessageBox.StandardButton.Yes
+
+    def open_workspace(self):
+        WorkspaceDialog(self).exec()
+
+    def replace_workspace(self, ws: dict, message: str):
+        self.ws = ws
+        self.selected = ""
+        self.settings.setValue("collapsed", [])
+        self.save()
+        self.render_all()
+        self.toast(message)
+
+    def closeEvent(self, e):
+        if self.player is not None:
+            self.player.stop()
+        super().closeEvent(e)
+
+
+class WorkspaceDialog(QDialog):
+    def __init__(self, win: Window):
+        super().__init__(win)
+        self.win = win
+        self.setWindowTitle("Workspace")
+        self.setMinimumWidth(500)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 20, 24, 18)
+        lay.setSpacing(8)
+
+        def lab(text, obj):
+            x = QLabel(text)
+            x.setObjectName(obj)
+            x.setWordWrap(True)
+            return x
+
+        lay.addWidget(lab("Workspace", "sheetTitle"))
+        lay.addSpacing(6)
+        lay.addWidget(lab("Name", "fieldLabel"))
+        self.name = QLineEdit(win.ws["name"])
+        self.name.setMaxLength(60)
+        lay.addWidget(self.name)
+        lay.addSpacing(10)
+        lay.addWidget(hline())
+        lay.addWidget(lab("Your copy", "fieldLabel"))
+        lay.addWidget(lab(f"Saved on this computer in {store.workspace_file()}. Export a copy to back it up or to move it to "
+                          "another computer, then import it there.", "hint"))
+        row = QHBoxLayout()
+        for text, fn in (("Export…", self.export), ("Import…", self.import_), ("Show folder", self.reveal)):
+            row.addWidget(button(text, "bordered", fn))
+        row.addStretch(1)
+        lay.addLayout(row)
+        lay.addSpacing(10)
+        lay.addWidget(hline())
+        lay.addWidget(lab("Start over", "fieldLabel"))
+        lay.addWidget(lab("Go back to the original template. This deletes your changes.", "hint"))
+        row = QHBoxLayout()
+        row.addWidget(button("Reset to template", "danger", self.reset))
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.error = lab("", "error")
+        self.error.hide()
+        lay.addWidget(self.error)
+        lay.addSpacing(8)
+        actions = QHBoxLayout()
+        actions.addStretch(1)
+        actions.addWidget(button("Close", "quiet", self.reject))
+        save = button("Save name", "", self.save_name)
+        save.setDefault(True)
+        actions.addWidget(save)
+        lay.addLayout(actions)
+
+    def save_name(self):
+        name = self.name.text().strip()
+        if not name:
+            self.error.setText("Give your workspace a name.")
+            self.error.show()
+            return
+        self.win.ws["name"] = name[:60]
+        self.win.save()
+        self.win.render_all()
+        self.accept()
+
+    def export(self):
+        slug = "".join(c if c.isalnum() else "-" for c in self.win.ws["name"].lower()).strip("-") or "workspace"
+        default = str(Path.home() / "Downloads" / f"{slug}-{date.today().isoformat()}.json")
+        path, _ = QFileDialog.getSaveFileName(self, "Export workspace", default, "Workspace (*.json)")
+        if path:
+            try:
+                store.export_to(self.win.ws, Path(path))
+                self.win.toast("Exported.")
+            except OSError as e:
+                self.error.setText(f"Couldn't write the file: {e}")
+                self.error.show()
+
+    def import_(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Import workspace", str(Path.home()), "Workspace (*.json)")
+        if not path:
+            return
+        try:
+            ws = store.import_from(Path(path))
+        except ValueError as e:
+            self.error.setText(str(e))
+            self.error.show()
+            return
+        n = sum(len(f["items"]) for f in ws["folders"])
+        if self.win.confirm(f"Replace everything here with “{ws['name']}” ({len(ws['folders'])} folders, {n} items, "
+                            f"{len(ws['materials'])} links)?"):
+            self.win.replace_workspace(ws, "Imported.")
+            self.accept()
+
+    def reveal(self):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(store.data_dir())))
+
+    def reset(self):
+        if self.win.confirm("Reset to the template? Your folders, items and links will be replaced."):
+            self.win.replace_workspace(store.from_template(), "Reset to the template.")
+            self.accept()
+
+
+def _text(s: str) -> str:
+    import html
+    return html.escape(s)
+
+
+def _attr(s: str) -> str:
+    import html
+    return html.escape(s, quote=True)
