@@ -10,7 +10,10 @@ import sys
 import time
 from pathlib import Path
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # no windows on screen
+# No windows on screen. The offscreen screen is only 800x800 by default, which is smaller than
+# the app's minimum size, so give it a 1920x1200 screen instead.
+if os.environ.get("QT_QPA_PLATFORM", "offscreen") == "offscreen":
+    os.environ["QT_QPA_PLATFORM"] = f"offscreen:configfile={Path(__file__).resolve().parent / 'offscreen_screen.json'}"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from prep.main import _unhide_qt_plugins  # noqa: E402

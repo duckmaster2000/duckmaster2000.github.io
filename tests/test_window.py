@@ -92,11 +92,32 @@ class Modes(WindowTest):
         self.assertFalse(self.w.tree.topLevelItem(2).isExpanded())
         self.assertTrue(self.w.tree.topLevelItem(0).isExpanded())
 
+    def test_window_size_and_divider_survive_restart(self):
+        self.w.resize(1000, 700)
+        self.w.splitter.setSizes([360, 600])
+        pump()
+        sizes = self.w.splitter.sizes()
+        self.reopen()
+        self.assertEqual(self.w.size().toTuple(), (1000, 700))
+        self.assertEqual(self.w.splitter.sizes(), sizes)
+
+    def test_closing_in_full_screen_reopens_normally(self):
+        self.w.resize(1100, 720)
+        pump()
+        self.w.toggle_present()
+        pump()
+        self.reopen()
+        self.assertFalse(self.w.isFullScreen() or self.w.presenting)
+        self.assertEqual(self.w.size().toTuple(), (1100, 720))
+        self.assertTrue(self.w.header.isVisible())
+
     def test_bad_settings_fall_back(self):
         s = QSettings()
         s.setValue("tab", "junk")
         s.setValue("mode", 3)
         s.setValue("collapsed", self.w.ws["folders"][1]["id"])  # a lone string, as some backends return
+        s.setValue("geometry", "not bytes")
+        s.setValue("splitter", 12)
         self.reopen()
         self.assertEqual((self.w.pages.currentIndex(), self.w.mode), (0, "presenter"))
         self.assertFalse(self.w.tree.topLevelItem(1).isExpanded())

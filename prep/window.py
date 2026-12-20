@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSettings, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QEvent, QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
@@ -69,6 +69,7 @@ class Window(QMainWindow):
         self._shortcuts()
         self.resize(1240, 820)
         self.setMinimumSize(820, 560)
+        self._restore_layout()
         self.render_all()
         self.switch_tab(1 if self._setting_str("tab") == "1" else 0)
 
@@ -545,6 +546,7 @@ class Window(QMainWindow):
         """Full screen with only the viewer showing."""
         if not self.presenting:
             self._was_maximized = self.isMaximized()
+            self._save_layout()
             self._show_chrome(False)
             self.switch_tab(0)
             self.showFullScreen()
@@ -784,7 +786,23 @@ class Window(QMainWindow):
         # the subtitle is the first thing to go when the header gets crowded
         self.brand_sub.setVisible(self.width() >= (1100 if self.mode == "developer" else 960))
 
+    def _restore_layout(self):
+        """Window size and position, and where the list/viewer divider sits, from last time."""
+        geometry, split = self.settings.value("geometry"), self.settings.value("splitter")
+        if isinstance(geometry, QByteArray) and not geometry.isEmpty():
+            self.restoreGeometry(geometry)  # Qt moves it back on screen if that screen is gone
+        if isinstance(split, QByteArray) and not split.isEmpty():
+            self.splitter.restoreState(split)
+        if self.isFullScreen():  # never come back in full screen without the presenting state
+            self.showNormal()
+
+    def _save_layout(self):
+        if not self.presenting:  # in full screen, keep what was saved on the way in
+            self.settings.setValue("geometry", self.saveGeometry())
+        self.settings.setValue("splitter", self.splitter.saveState())
+
     def closeEvent(self, e):
+        self._save_layout()
         if self.player is not None:
             self.player.stop(wait=1.0)
         super().closeEvent(e)
