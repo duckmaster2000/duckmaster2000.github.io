@@ -4,6 +4,7 @@ YouTube videos, web pages and recordings (those open in the browser / video play
 from __future__ import annotations
 
 import html
+import os
 import re
 import threading
 import time
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import av
 import shiboken6
-from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import (QAbstractTextDocumentLayout, QColor, QDesktopServices, QFont, QImage, QPainter, QPalette,
                            QPen, QTextDocument)
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
@@ -40,6 +41,55 @@ def first_frame(path: str) -> QImage | None:
     except Exception:  # noqa: BLE001  (any unreadable file: no preview)
         return None
     return None
+
+
+class _MainThread(QObject):
+    """Runs callables sent from worker threads on the main (GUI) thread."""
+    call = Signal(object)
+
+    def __init__(self):
+        super().__init__()
+        self.call.connect(self._run)  # receiver lives on the main thread, so this is queued
+
+    @Slot(object)
+    def _run(self, fn):
+        fn()
+
+
+_main_thread: _MainThread | None = None
+
+
+def first_frame_async(path: str, done, owner: QObject) -> None:
+    """Decode a video's first frame in a worker thread, so a big file or a slow disk doesn't
+    freeze the window, then call done(QImage) on the main thread unless `owner` is gone."""
+    global _main_thread
+    if _main_thread is None:
+        _main_thread = _MainThread()
+    try:
+        key = f"file:{path}:{os.stat(path).st_mtime_ns}"
+    except OSError:
+        return
+    cached = _images.get(key)
+    if cached is not None:
+        _images.move_to_end(key)
+        done(cached)
+        return
+    poster = _main_thread
+
+    def work():
+        img = first_frame(path)
+        if img is None:
+            return
+
+        def deliver():
+            _images[key] = img
+            while len(_images) > 64:
+                _images.popitem(last=False)
+            if shiboken6.isValid(owner):
+                done(img)
+        poster.call.emit(deliver)
+
+    threading.Thread(target=work, name="first-frame", daemon=True).start()
 
 
 def fit_rect(img_w: int, img_h: int, box: QRectF) -> QRectF:
@@ -249,7 +299,7 @@ class PreviewCard(QWidget):
         if image_url:
             fetch_image(image_url, self._got, self)
         elif local_video:
-            self.image = first_frame(local_video)
+            first_frame_async(local_video, self._got, self)
 
     def _got(self, img: QImage):
         self.image = img

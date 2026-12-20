@@ -181,6 +181,36 @@ class ImageDownloads(WindowTest):
             self.assertEqual(len(replies), 1, "a cached image is not downloaded again")
 
 
+class RecordingPreview(WindowTest):
+    @unittest.skipUnless(LECTURE.exists(), "manim/linear_regression is not on this computer")
+    def test_first_frame_loads_in_the_background(self):
+        import shiboken6
+
+        from prep import media
+        clip = str(LECTURE / "clips" / "720p" / "010.mp4")
+        with mock.patch.dict(media._images, clear=True):
+            card = media.PreviewCard("Play", media.QUrl.fromLocalFile(clip), local_video=clip)
+            self.assertIsNone(card.image, "not decoded on the UI thread")
+            for _ in range(100):
+                pump(0.05)
+                if card.image is not None:
+                    break
+            self.assertEqual(card.image, media.first_frame(clip))
+            again = media.PreviewCard("Play", media.QUrl.fromLocalFile(clip), local_video=clip)
+            self.assertIsNotNone(again.image, "second time it comes from memory")
+            media._images.clear()
+            gone = media.PreviewCard("Play", media.QUrl.fromLocalFile(clip), local_video=clip)
+            shiboken6.delete(gone)  # closed before the frame arrived: must not raise
+            pump(1.0)
+            self.assertTrue(media._images, "the frame was still cached")
+
+    def test_missing_file_is_ignored(self):
+        from prep import media
+        card = media.PreviewCard("Play", media.QUrl(), local_video="/no/such/video.mp4")
+        pump(0.2)
+        self.assertIsNone(card.image)
+
+
 class Shortcuts(WindowTest):
     def setUp(self):
         super().setUp()
