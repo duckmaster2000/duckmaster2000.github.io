@@ -17,7 +17,9 @@ function paramsFor(node, datasetShape) {
 }
 
 export function toPyTorch(graph, an, opts) {
-  const o = Object.assign({ className: 'Net', datasetShape: null }, opts);
+  // showShapes: false leaves out the shape comments. training: extra lines (loss, optimizer)
+  // and helper classes they need, from the Train tab.
+  const o = Object.assign({ className: 'Net', datasetShape: null, showShapes: true, training: null }, opts);
   if (!an.outputId) return '# Finish the model first: ' + an.problems.join(' ');
   const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]));
   const order = an.order;
@@ -32,8 +34,10 @@ export function toPyTorch(graph, an, opts) {
   const head = [
     'import torch',
     'import torch.nn as nn',
-    '',
   ];
+  if (o.training && o.training.imports) head.push(...o.training.imports);
+  head.push('');
+  if (o.training && o.training.helpers) head.push('', ...o.training.helpers);
   if (usesReshape) {
     head.push(
       '',
@@ -51,13 +55,13 @@ export function toPyTorch(graph, an, opts) {
     const n = byId[id];
     return BLOCK[n.type].torch(paramsFor(n, o.datasetShape), an.inShapes[id], an.shapes[id]);
   };
-  const shapeComment = (id) => `# -> ${fmtShape(an.shapes[id])}`;
+  const shapeComment = (id) => (o.showShapes ? `# -> ${fmtShape(an.shapes[id])}` : '');
 
   const lines = head.slice();
   if (isChain) {
     const body = order.slice(1).map((id) => {
       const expr = moduleExpr(id) + ',';
-      return `    ${expr.padEnd(44)} ${shapeComment(id)}`;
+      return o.showShapes ? `    ${expr.padEnd(44)} ${shapeComment(id)}` : `    ${expr}`;
     });
     lines.push('', `model = nn.Sequential(`, ...body, ')');
   } else {
@@ -100,7 +104,7 @@ export function toPyTorch(graph, an, opts) {
       if (!v) { do { v = fresh ? 'h' + fresh : 'h'; fresh++; } while (!free(v)); }
       vars[id] = v;
       holder[v] = id;
-      fwd.push(`        ${(v + ' = ' + expr).padEnd(40)} ${shapeComment(id)}`);
+      fwd.push(o.showShapes ? `        ${(v + ' = ' + expr).padEnd(40)} ${shapeComment(id)}` : `        ${v} = ${expr}`);
     });
     fwd.push(`        return ${vars[an.outputId]}`);
     lines.push(
@@ -124,10 +128,11 @@ export function toPyTorch(graph, an, opts) {
   lines.push(
     '',
     `x = torch.randn${sample}  # a batch of 8`,
-    `print(model(x).shape)  # torch.Size([8, ${an.shapes[an.outputId].join(', ')}])`,
-    `print(sum(p.numel() for p in model.parameters()), "parameters")  # ${an.total.toLocaleString('en-US')}`,
-    '',
+    o.showShapes ? `print(model(x).shape)  # torch.Size([8, ${an.shapes[an.outputId].join(', ')}])` : 'print(model(x).shape)',
+    o.showShapes ? `print(sum(p.numel() for p in model.parameters()), "parameters")  # ${an.total.toLocaleString('en-US')}` : 'print(sum(p.numel() for p in model.parameters()), "parameters")',
   );
+  if (o.training) lines.push('', ...o.training.lines);
+  lines.push('');
   return lines.join('\n');
 }
 

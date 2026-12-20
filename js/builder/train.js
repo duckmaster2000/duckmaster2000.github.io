@@ -1,8 +1,8 @@
 /*
   Trains the model in the browser with TensorFlow.js.
 
-  The loss is cross-entropy on the model's output, as with PyTorch's
-  nn.CrossEntropyLoss: the last block should give one score (logit) per class.
+  The model's last block gives one raw score (logit) per class, and the loss
+  turns those into a number to minimize, as PyTorch's loss modules do.
 */
 import { toTfModel } from './codegen.js';
 import { batchX } from './data.js';
@@ -14,6 +14,75 @@ export const OPTIMIZERS = {
   momentum: { label: 'SGD + momentum 0.9', make: (lr) => tf.train.momentum(lr, 0.9), lr: 0.01 },
   rmsprop: { label: 'RMSprop', make: (lr) => tf.train.rmsprop(lr), lr: 0.001 },
 };
+
+/*
+  Classification losses. fn(y, out, opt) -> mean loss over the batch, where y is
+  one-hot [N, K] and out is the model's output [N, K].
+  probs: the model already ends in Softmax, so out holds probabilities.
+*/
+export const LOSSES = {
+  ce: {
+    label: 'Cross-entropy', param: { key: 'smoothing', label: 'Label smoothing', min: 0, max: 0.5, step: 0.05, def: 0 },
+    help: 'The standard choice for classification: −log of the probability given to the right class.',
+    fn: (y, out, o) => (o.probs
+      ? tf.metrics.categoricalCrossentropy(smooth(y, o.smoothing), out).mean()
+      : tf.losses.softmaxCrossEntropy(y, out, undefined, o.smoothing || 0)),
+    torch: (o) => `nn.CrossEntropyLoss(${o.smoothing ? `label_smoothing=${o.smoothing}` : ''})`,
+  },
+  focal: {
+    label: 'Focal loss', param: { key: 'gamma', label: 'Focusing γ', min: 0, max: 5, step: 0.5, def: 2 },
+    help: 'Cross-entropy that counts easy, confident examples less: −(1 − p)ᵞ log p. With γ = 0 it is cross-entropy.',
+    fn: (y, out, o) => {
+      const logp = o.probs ? tf.log(tf.add(out, 1e-7)) : tf.logSoftmax(out);
+      const logpt = tf.sum(tf.mul(logp, y), 1);
+      return tf.neg(tf.mul(tf.pow(tf.sub(1, tf.exp(logpt)), o.gamma), logpt)).mean();
+    },
+    torch: (o) => `FocalLoss(gamma=${o.gamma})`,
+  },
+  bce: {
+    label: 'Binary cross-entropy (one per class)',
+    help: 'Treats each class as its own yes/no question, with a sigmoid on every score. Used when one sample can have several labels.',
+    fn: (y, out, o) => (o.probs ? tf.losses.logLoss(y, out) : tf.losses.sigmoidCrossEntropy(y, out)),
+    torch: () => 'nn.BCEWithLogitsLoss()',
+    oneHot: true,
+  },
+  hinge: {
+    label: 'Multi-class hinge (SVM)', param: { key: 'margin', label: 'Margin', min: 0.1, max: 5, step: 0.1, def: 1 },
+    help: 'Wants the right class to score at least the margin above every other class; no penalty once it does.',
+    fn: (y, out, o) => {
+      const right = tf.sum(tf.mul(out, y), 1, true);
+      const viol = tf.mul(tf.relu(tf.add(tf.sub(out, right), o.margin)), tf.sub(1, y));
+      return tf.div(tf.sum(viol, 1), out.shape[1]).mean();
+    },
+    torch: (o) => `nn.MultiMarginLoss(${o.margin !== 1 ? `margin=${o.margin}` : ''})`,
+  },
+  mse: {
+    label: 'Mean squared error (on one-hot)',
+    help: 'Squared distance between the scores and the one-hot target. Works, but usually learns slower than cross-entropy.',
+    fn: (y, out) => tf.losses.meanSquaredError(y, out),
+    torch: () => 'nn.MSELoss()',
+    oneHot: true,
+  },
+  l1: {
+    label: 'Mean absolute error (on one-hot)',
+    help: 'Absolute distance between the scores and the one-hot target.',
+    fn: (y, out) => tf.losses.absoluteDifference(y, out),
+    torch: () => 'nn.L1Loss()',
+    oneHot: true,
+  },
+};
+
+function smooth(y, eps) {
+  return eps ? tf.add(tf.mul(y, 1 - eps), eps / y.shape[1]) : y;
+}
+
+// The loss settings from the Train tab, with defaults filled in.
+export function lossOptions(t) {
+  const L = LOSSES[t.loss] || LOSSES.ce;
+  const o = {};
+  if (L.param) o[L.param.key] = Number.isFinite(t[L.param.key]) ? t[L.param.key] : L.param.def;
+  return o;
+}
 
 let backendReady = null;
 export function ensureBackend() {
@@ -28,7 +97,7 @@ export function ensureBackend() {
 }
 
 // Checks before training. Returns a list of { level: 'error' | 'warn', text }.
-export function checkModel(graph, an, ds) {
+export function checkModel(graph, an, ds, lossKey) {
   const out = [];
   if (!an.outputId) { out.push({ level: 'error', text: an.problems[0] || 'Finish the model first.' }); return out; }
   if (an.order.some((id) => an.status[id] !== 'ok')) out.push({ level: 'error', text: 'Fix the blocks marked in red first.' });
@@ -43,8 +112,13 @@ export function checkModel(graph, an, ds) {
     out.push({ level: 'error', text: `The output is ${fmtShape(o)} but ${ds.name} has ${K} classes, so the last block should give (${K},). Set the last Linear to ${K} out features.` });
   }
   const last = graph.nodes.find((n) => n.id === an.outputId);
-  if (last && last.type === 'Softmax') {
+  const loss = lossKey || 'ce';
+  if (last && last.type === 'Softmax' && (loss === 'ce' || loss === 'focal')) {
     out.push({ level: 'warn', text: 'The model ends in Softmax. PyTorch’s CrossEntropyLoss applies softmax itself, so in PyTorch you’d remove it. Here it trains on the probabilities as they are.' });
+  } else if (last && last.type === 'Softmax') {
+    out.push({ level: 'warn', text: `The model ends in Softmax, so ${LOSSES[loss].label.toLowerCase()} sees probabilities instead of raw scores. That works, but you’d usually remove the Softmax.` });
+  } else if (last && last.type === 'Sigmoid' && loss === 'bce') {
+    out.push({ level: 'warn', text: 'The model ends in Sigmoid, but BCEWithLogitsLoss applies the sigmoid itself. Remove the Sigmoid block.' });
   } else if (last && ['ReLU', 'Sigmoid', 'Tanh', 'Softplus', 'GELU', 'SiLU', 'ELU', 'LeakyReLU'].includes(last.type)) {
     out.push({ level: 'warn', text: `The model ends in ${BLOCK[last.type].label}. The last layer usually gives raw scores (logits), so the final Linear normally has no activation after it.` });
   }
@@ -76,7 +150,7 @@ export class Trainer {
   }
 
   /*
-    cfg = { graph, an, ds, optimizer, lr, batchSize, epochs, limit, testLimit, normalize,
+    cfg = { graph, an, ds, optimizer, lr, batchSize, epochs, limit, testLimit, normalize, loss, lossOptions,
             patience }  patience: stop after this many epochs without a lower test loss (0 = off)
     on = { batch({epoch, step, steps, loss, acc, seen, rate}), epoch({epoch, testAcc, testLoss, confusion}),
            done(reason, best) }  reason: finished | stopped | plateau | diverged
@@ -99,11 +173,12 @@ export class Trainer {
     }
     this.model = model;
     const last = cfg.graph.nodes.find((n) => n.id === cfg.an.outputId);
-    const probs = last.type === 'Softmax'
-      ? model.outputs[0]
-      : tf.layers.activation({ activation: 'softmax' }).apply(model.outputs[0]);
-    const trainModel = tf.model({ inputs: model.inputs, outputs: probs });
-    trainModel.compile({ optimizer: OPTIMIZERS[cfg.optimizer].make(cfg.lr), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
+    const L = LOSSES[cfg.loss] || LOSSES.ce;
+    const opt = Object.assign({ probs: last.type === 'Softmax' }, cfg.lossOptions);
+    this.lossFn = (y, out) => L.fn(y, out, opt);
+    this.outputKind = opt.probs ? 'probs' : cfg.loss === 'bce' ? 'sigmoid' : 'logits';
+    const trainModel = model;
+    trainModel.compile({ optimizer: OPTIMIZERS[cfg.optimizer].make(cfg.lr), loss: this.lossFn, metrics: [tf.metrics.categoricalAccuracy] });
     this.trainModel = trainModel;
 
     const B = cfg.batchSize;
@@ -177,22 +252,20 @@ export class Trainer {
     for (let s = 0; s < n; s += B) {
       if (cancellable && this.stopRequested) return null;
       const idx = new Uint32Array(Math.min(B, n - s)).map((_, i) => s + i);
-      const [pred, lossVals] = tf.tidy(() => {
+      const [pred, lossVal] = tf.tidy(() => {
         const xs = tf.tensor(batchX(ds, 'test', idx, normalize), xShape(ds, idx.length));
-        const p = this.trainModel.predict(xs);
+        const out = this.trainModel.predict(xs);
         const labels = tf.tensor1d(Int32Array.from(idx, (i) => ds.test.y[i]), 'int32');
-        // Cross-entropy: −log of the probability given to the right class.
-        const l = tf.neg(tf.log(tf.add(tf.sum(tf.mul(p, tf.oneHot(labels, K)), 1), 1e-7)));
-        return [p.argMax(1), l];
+        // The same loss as in training, so the train and test curves compare.
+        return [out.argMax(1), this.lossFn(tf.oneHot(labels, K), out)];
       });
       const pv = await pred.data();
-      const lv = await lossVals.data();
-      tf.dispose([pred, lossVals]);
+      lossSum += (await lossVal.data())[0] * idx.length;
+      tf.dispose([pred, lossVal]);
       for (let i = 0; i < idx.length; i++) {
         const t = ds.test.y[idx[i]];
         confusion[t][pv[i]]++;
         if (t === pv[i]) correct++;
-        lossSum += lv[i];
       }
       await tf.nextFrame();
     }
@@ -202,7 +275,11 @@ export class Trainer {
   // Class probabilities for some test images.
   async predict(ds, idx, normalize) {
     if (!this.trainModel) return null;
-    const p = tf.tidy(() => this.trainModel.predict(tf.tensor(batchX(ds, 'test', idx, normalize), xShape(ds, idx.length))));
+    const p = tf.tidy(() => {
+      const out = this.trainModel.predict(tf.tensor(batchX(ds, 'test', idx, normalize), xShape(ds, idx.length)));
+      if (this.outputKind === 'probs') return out;
+      return this.outputKind === 'sigmoid' ? tf.sigmoid(out) : tf.softmax(out);
+    });
     const v = await p.array();
     p.dispose();
     return v;

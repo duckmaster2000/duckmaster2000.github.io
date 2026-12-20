@@ -170,6 +170,58 @@ export const BLOCKS = [
     },
   },
 
+  {
+    type: 'ConvTranspose2d', label: 'ConvTranspose2d', cat: 'conv',
+    help: 'A learned upsampling: spreads each pixel out through a k×k filter. Out size = (H − 1)·s − 2p + k + output_padding.',
+    params: [
+      int('out_channels', 'Out channels', 16, 1, 4096),
+      int('kernel_size', 'Kernel size', 2, 1, 31),
+      int('stride', 'Stride', 2, 1, 16),
+      int('padding', 'Padding', 0, 0, 32, 'Trims this many pixels from every side of the output.'),
+      int('output_padding', 'Output padding', 0, 0, 15, 'Adds rows and columns on the bottom and right. Must be smaller than the stride.'),
+      bool('bias', 'Bias', true),
+    ],
+    infer(s, p) {
+      const x = one(s);
+      needRank(x, [3], 'ConvTranspose2d');
+      if (p.output_padding >= p.stride) fail(`Output padding (${p.output_padding}) must be smaller than the stride (${p.stride}).`);
+      const size = (n) => (n - 1) * p.stride - 2 * p.padding + p.kernel_size + p.output_padding;
+      const h = size(x[1]);
+      const w = size(x[2]);
+      if (h < 1 || w < 1) fail(`Padding ${p.padding} trims away the whole ${x[1]}×${x[2]} output.`);
+      return [p.out_channels, h, w];
+    },
+    count: (s, p) => one(s)[0] * p.out_channels * p.kernel_size ** 2 + (p.bias ? p.out_channels : 0),
+    summary: (p, s) => `${s ? s[0][0] + ' → ' : ''}${p.out_channels} · ${p.kernel_size}×${p.kernel_size}` +
+      (p.stride !== 1 ? ` s${p.stride}` : '') + (p.padding ? ` p${p.padding}` : '') + (p.output_padding ? ` op${p.output_padding}` : ''),
+    tf(x, p, s, out) {
+      // TF.js gives the full output (or a little more when k < s); then trim or pad to PyTorch's size.
+      const [, H, W] = one(s);
+      let y = tf.layers.conv2dTranspose({
+        filters: p.out_channels, kernelSize: p.kernel_size, strides: p.stride, padding: 'valid', useBias: p.bias,
+      }).apply(x);
+      const fullH = H * p.stride + Math.max(p.kernel_size - p.stride, 0);
+      const fullW = W * p.stride + Math.max(p.kernel_size - p.stride, 0);
+      const cutBottom = fullH - p.padding - out[1];
+      const cutRight = fullW - p.padding - out[2];
+      if (p.padding || cutBottom > 0 || cutRight > 0) {
+        y = tf.layers.cropping2D({ cropping: [[p.padding, Math.max(cutBottom, 0)], [p.padding, Math.max(cutRight, 0)]] }).apply(y);
+      }
+      if (cutBottom < 0 || cutRight < 0) {
+        y = tf.layers.zeroPadding2d({ padding: [[0, Math.max(-cutBottom, 0)], [0, Math.max(-cutRight, 0)]] }).apply(y);
+      }
+      return y;
+    },
+    torch(p, s) {
+      let a = `nn.ConvTranspose2d(${one(s)[0]}, ${p.out_channels}, kernel_size=${p.kernel_size}`;
+      if (p.stride !== 1) a += `, stride=${p.stride}`;
+      if (p.padding) a += `, padding=${p.padding}`;
+      if (p.output_padding) a += `, output_padding=${p.output_padding}`;
+      if (!p.bias) a += ', bias=False';
+      return a + ')';
+    },
+  },
+
   /* Pooling & resizing */
   {
     type: 'MaxPool2d', label: 'MaxPool2d', cat: 'pool',
@@ -290,6 +342,21 @@ export const BLOCKS = [
     },
   },
 
+  {
+    type: 'GroupNorm', label: 'GroupNorm', cat: 'norm',
+    help: 'Splits the channels into groups and normalizes each group within each sample. Works with any batch size.',
+    params: [int('num_groups', 'Groups', 8, 1, 1024, 'The number of channels must divide evenly by this.'), num('eps', 'Epsilon', 1e-5, 0, 0.1, 0.00001)],
+    infer(s, p) {
+      const x = one(s);
+      if (x[0] % p.num_groups) fail(`${x[0]} channels can't be split into ${p.num_groups} equal groups. Pick a number that divides ${x[0]}.`);
+      return x.slice();
+    },
+    count: (s) => 2 * one(s)[0],
+    summary: (p, s) => `${p.num_groups} groups` + (s ? ` · ${one(s)[0]}` : ''),
+    tf: (x, p, s) => groupNormLayer({ groups: p.num_groups, channels: one(s)[0], rank: one(s).length, eps: p.eps }).apply(x),
+    torch: (p, s) => `nn.GroupNorm(${p.num_groups}, ${one(s)[0]}${p.eps !== 1e-5 ? `, eps=${p.eps}` : ''})`,
+  },
+
   /* Regularization */
   {
     type: 'Dropout', label: 'Dropout', cat: 'reg',
@@ -374,6 +441,48 @@ export const BLOCKS = [
     tf: (xs, _p, s) => tf.layers.concatenate({ axis: channelAxis(s[0].length) }).apply(xs),
   },
 ];
+
+// TF.js has no GroupNorm, so here is one. Channels are last for images, at axis 1 for (C, L).
+let GroupNormLayer = null;
+function groupNormLayer(cfg) {
+  if (!GroupNormLayer) {
+    GroupNormLayer = class extends tf.layers.Layer {
+      constructor(c) {
+        super(c);
+        Object.assign(this, { groups: c.groups, channels: c.channels, rank: c.rank, eps: c.eps });
+      }
+      build() {
+        this.gamma = this.addWeight('gamma', [this.channels], 'float32', tf.initializers.ones());
+        this.beta = this.addWeight('beta', [this.channels], 'float32', tf.initializers.zeros());
+        this.built = true;
+      }
+      computeOutputShape(shape) { return shape; }
+      call(inputs) {
+        return tf.tidy(() => {
+          const x = Array.isArray(inputs) ? inputs[0] : inputs;
+          const G = this.groups;
+          const per = this.channels / G;
+          let grouped;
+          let axes;
+          if (this.rank === 3) { grouped = x.reshape([-1, x.shape[1], x.shape[2], G, per]); axes = [1, 2, 4]; }
+          else if (this.rank === 2) { grouped = x.reshape([-1, G, per, x.shape[2]]); axes = [2, 3]; }
+          else { grouped = x.reshape([-1, G, per]); axes = [2]; }
+          const { mean, variance } = tf.moments(grouped, axes, true);
+          const y = grouped.sub(mean).div(variance.add(this.eps).sqrt()).reshape(x.shape);
+          const g = this.gamma.read();
+          const b = this.beta.read();
+          return this.rank === 2 ? y.mul(g.reshape([-1, 1])).add(b.reshape([-1, 1])) : y.mul(g).add(b);
+        });
+      }
+      getConfig() {
+        return Object.assign(super.getConfig(), { groups: this.groups, channels: this.channels, rank: this.rank, eps: this.eps });
+      }
+      static get className() { return 'BuilderGroupNorm'; }
+    };
+    tf.serialization.registerClass(GroupNormLayer);
+  }
+  return new GroupNormLayer(cfg);
+}
 
 function poolShape(x, p, what) {
   needRank(x, [3], what);

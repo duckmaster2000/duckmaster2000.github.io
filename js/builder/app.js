@@ -10,7 +10,7 @@ import { analyze, tidy, uid, incoming, outgoing, createsCycle } from './graph.js
 import { toPyTorch } from './codegen.js';
 import { TEMPLATES } from './templates.js';
 import { BUILT_IN, loadBuiltIn, imagesFromFiles, parseCsv, tableFromCsv, drawSample } from './data.js';
-import { Trainer, OPTIMIZERS, checkModel, ensureBackend } from './train.js';
+import { Trainer, OPTIMIZERS, LOSSES, lossOptions, checkModel, ensureBackend } from './train.js';
 
 const STORE = 'prep.builder.v1';
 const NODE_W = 216;
@@ -28,7 +28,11 @@ const state = {
   datasetId: 'mnist',
   cifarSize: 10000,
   normalize: true,
-  train: { optimizer: 'adam', lr: 0.001, batchSize: 64, epochs: 3, limit: 0, earlyStop: false, patience: 3 },
+  showShapes: true,          // live shape checking on the blocks
+  train: {
+    optimizer: 'adam', lr: 0.001, batchSize: 64, epochs: 3, limit: 0, earlyStop: false, patience: 3,
+    loss: 'ce', smoothing: 0, gamma: 2, margin: 1,
+  },
 };
 let an = null;                // latest analysis
 const past = [];
@@ -112,7 +116,7 @@ function save() {
       const builtIn = BUILT_IN.some((d) => d.id === state.datasetId);
       localStorage.setItem(STORE, JSON.stringify({
         v: 1, graph: state.graph, view: state.view, datasetId: builtIn ? state.datasetId : 'mnist',
-        cifarSize: state.cifarSize, normalize: state.normalize, train: state.train,
+        cifarSize: state.cifarSize, normalize: state.normalize, showShapes: state.showShapes, train: state.train,
       }));
     } catch (e) { /* storage full or blocked: the model still works for this visit */ }
   }, 250);
@@ -129,6 +133,7 @@ function restore() {
     if (BUILT_IN.some((d) => d.id === raw.datasetId)) state.datasetId = raw.datasetId;
     if ([10000, 20000, 30000, 40000, 50000].includes(raw.cifarSize)) state.cifarSize = raw.cifarSize;
     state.normalize = raw.normalize !== false;
+    state.showShapes = raw.showShapes !== false;
     if (raw.train) {
       const t = raw.train;
       if (OPTIMIZERS[t.optimizer]) state.train.optimizer = t.optimizer;
@@ -138,6 +143,11 @@ function restore() {
       if ([0, 1000, 2000, 5000, 10000, 20000].includes(t.limit)) state.train.limit = t.limit;
       state.train.earlyStop = t.earlyStop === true;
       if (t.patience >= 1 && t.patience <= 20) state.train.patience = Math.round(t.patience);
+      if (LOSSES[t.loss]) state.train.loss = t.loss;
+      for (const L of Object.values(LOSSES)) {
+        const q = L.param;
+        if (q && Number.isFinite(t[q.key]) && t[q.key] >= q.min && t[q.key] <= q.max) state.train[q.key] = t[q.key];
+      }
     }
     return true;
   } catch (e) {
@@ -250,7 +260,8 @@ function nodeSummary(node) {
     const d = datasetInfo();
     return p.match && d ? d.name : 'custom shape';
   }
-  try { return def.summary ? def.summary(p, an.inShapes[node.id]) : ''; } catch (e) { return ''; }
+  // With shape checking off, leave out sizes the builder worked out (like a Linear's in_features).
+  try { return def.summary ? def.summary(p, state.showShapes ? an.inShapes[node.id] : null) : ''; } catch (e) { return ''; }
 }
 
 function renderNodes() {
@@ -258,11 +269,13 @@ function renderNodes() {
   box.replaceChildren();
   for (const node of state.graph.nodes) {
     const def = BLOCK[node.type];
-    const status = an.status[node.id];
+    const status = shownStatus(node.id);
     const sel = state.sel && state.sel.kind === 'node' && state.sel.id === node.id;
     let shapeText;
     let title = def.help;
-    if (status === 'ok') {
+    if (!state.showShapes && status !== 'loose') {
+      shapeText = node.type === 'Input' && an.shapes[node.id] ? fmtShape(an.shapes[node.id]) : 'shape: ?';
+    } else if (status === 'ok') {
       const params = an.params[node.id];
       shapeText = fmtShape(an.shapes[node.id]) + (params ? `  ·  ${compact(params)} params` : '');
     } else if (status === 'error') {
@@ -274,7 +287,7 @@ function renderNodes() {
       shapeText = node.type === 'Input' ? 'No Input' : 'Not connected to the Input';
     }
     const elNode = el('div', {
-      class: `node ${status}${sel ? ' sel' : ''}${def.multiIn ? ' many' : ''}${def.noInput ? ' no-in' : ''}`,
+      class: `node ${status}${state.showShapes ? '' : ' hidden-shapes'}${sel ? ' sel' : ''}${def.multiIn ? ' many' : ''}${def.noInput ? ' no-in' : ''}`,
       'data-id': node.id,
       title,
       style: { left: node.x - NODE_W / 2 + 'px', top: node.y + 'px', '--c': CATEGORY[def.cat].color },
@@ -286,6 +299,12 @@ function renderNodes() {
     box.append(elNode);
   }
   $('#ws-empty').hidden = state.graph.nodes.length > 0;
+}
+
+// A block's status as shown: with shape checking off, shape problems aren't flagged.
+function shownStatus(id) {
+  const s = an.status[id];
+  return !state.showShapes && (s === 'error' || s === 'blocked') ? 'ok' : s;
 }
 
 function wirePath(x1, y1, x2, y2) {
@@ -318,7 +337,7 @@ function renderWires(hintEdge) {
     const d = wirePath(...ends);
     const on = (state.sel && state.sel.kind === 'edge' && state.sel.id === e.id) || e.from === selNode || e.to === selNode;
     const loose = an.status[e.from] === 'loose';
-    const err = an.status[e.from] === 'error';
+    const err = shownStatus(e.from) === 'error';
     s.append(svg('path', { class: 'wire-hit', d, 'data-edge': e.id }));
     s.append(svg('path', { class: `wire${on ? ' on' : ''}${loose ? ' dim' : ''}${err ? ' err' : ''}${hintEdge === e.id ? ' drop-hint' : ''}`, d }));
   }
@@ -326,6 +345,11 @@ function renderWires(hintEdge) {
 
 function renderStatus() {
   const box = $('#model-status');
+  if (!state.showShapes) {
+    const conn = an.problems.filter((t) => !/problem/.test(t));
+    box.textContent = conn.length ? conn[0] : `Shape checking is off · ${an.order.length} blocks`;
+    return;
+  }
   if (!an.outputId || an.order.some((id) => an.status[id] === 'error')) {
     box.replaceChildren(el('span', { class: 'bad', text: an.problems[0] || 'Not finished' }));
   } else {
@@ -963,6 +987,13 @@ function renderInspectorInfo() {
   const def = BLOCK[node.type];
   const status = an.status[node.id];
   const ins = an.inShapes[node.id];
+  if (!state.showShapes) {
+    const kids = [el('p', { class: 'callout', text: 'Shape checking is off, so this block’s shapes are hidden. Work them out yourself, then switch Shape checking on in the toolbar to check.' })];
+    if (status === 'loose' && node.type !== 'Input') kids.push(el('p', { class: 'callout', text: 'Not connected to the Input yet. Drag from the dot at the bottom of a block to the top of this one.' }));
+    if (def.multiIn) kids.push(el('p', { class: 'callout', text: `Connect blocks into the wide dot at the top. ${incoming(state.graph, node.id).length} connected.` }));
+    fill(box, kids);
+    return;
+  }
   const facts = el('dl', { class: 'facts' });
   const fact = (k, v) => facts.append(el('dt', { text: k }), el('dd', { text: v }));
   if (node.type === 'Input') fact('Shape', status === 'ok' ? `(N, ${an.shapes[node.id].join(', ')})` : '?');
@@ -990,26 +1021,28 @@ function renderInspectorInfo() {
 
 function renderSummary(pane) {
   const order = an.order;
+  const show = state.showShapes;
   const rows = order.map((id, i) => {
     const n = nodeById(id);
     const def = BLOCK[n.type];
     const ok = an.status[id] === 'ok';
-    return el('tr', { class: 'clickable' + (an.status[id] === 'error' ? ' bad' : ''), onclick: () => { select({ kind: 'node', id }); reveal(n); } },
+    return el('tr', { class: 'clickable' + (show && an.status[id] === 'error' ? ' bad' : ''), onclick: () => { select({ kind: 'node', id }); reveal(n); } },
       el('td', {}, el('span', { class: 'dot', style: { background: CATEGORY[def.cat].color } }), def.label),
-      el('td', { class: 'mono', text: ok ? fmtShape(an.shapes[id]) : '—' }),
-      el('td', { class: 'num', text: ok && def.count ? fmtInt(an.params[id]) : '' }));
+      show ? el('td', { class: 'mono', text: ok ? fmtShape(an.shapes[id]) : '—' }) : null,
+      show ? el('td', { class: 'num', text: ok && def.count ? fmtInt(an.params[id]) : '' }) : null);
   });
   const loose = state.graph.nodes.filter((n) => an.status[n.id] === 'loose').length;
   add(pane,
     el('h2', { class: 'p-title', text: 'Model' }),
     el('p', { class: 'p-help', text: 'Click a block to edit it. Every shape leaves out the batch dimension N.' }),
-    an.problems.map((t) => el('p', { class: 'callout err', text: t })),
+    show ? null : el('p', { class: 'callout', text: 'Shape checking is off: shapes, parameter counts and shape mistakes are hidden, so you can work them out yourself. Switch it back on in the toolbar to check your answers.' }),
+    an.problems.filter((t) => show || !/problem/.test(t)).map((t) => el('p', { class: 'callout err', text: t })),
     loose ? el('p', { class: 'callout', text: `${loose} block${loose > 1 ? 's aren\u2019t' : ' isn\u2019t'} connected to the Input and ${loose > 1 ? 'are' : 'is'} left out.` }) : null,
     order.length ? el('div', { class: 'p-section' },
       el('table', { class: 'summary' },
-        el('thead', {}, el('tr', {}, el('th', { text: 'Layer' }), el('th', { text: 'Output' }), el('th', { class: 'num', text: 'Params' }))),
+        el('thead', {}, el('tr', {}, el('th', { text: 'Layer' }), show ? el('th', { text: 'Output' }) : null, show ? el('th', { class: 'num', text: 'Params' }) : null)),
         el('tbody', {}, rows),
-        el('tfoot', {}, el('tr', {}, el('td', { text: 'Total' }), el('td', {}), el('td', { class: 'num', text: fmtInt(an.total) }))))) : null,
+        show ? el('tfoot', {}, el('tr', {}, el('td', { text: 'Total' }), el('td', {}), el('td', { class: 'num', text: fmtInt(an.total) }))) : null)) : null,
     el('div', { class: 'p-section' },
       el('h3', { text: 'How to' }),
       el('ul', { class: 'p-help', style: { paddingLeft: '18px', margin: 0 } },
@@ -1254,7 +1287,7 @@ function renderTrain() {
   const set = (k, parse) => (e) => { const v = parse(e.target.value); if (v !== null) { t[k] = v; save(); } };
   fill(pane,
     el('h2', { class: 'p-title', text: 'Train' }),
-    el('p', { class: 'p-help', text: 'Trains the model in this browser with cross-entropy loss, like nn.CrossEntropyLoss. Each run starts from new random weights.' }),
+    el('p', { class: 'p-help', text: 'Trains the model in this browser. Each run starts from new random weights.' }),
     el('div', { id: 'train-checks' }),
     el('div', { class: 'p-section' },
       el('div', { class: 'fields-2' },
@@ -1263,6 +1296,18 @@ function renderTrain() {
         opt('Learning rate', el('input', { type: 'number', step: 'any', min: 0.00001, max: 5, value: t.lr, disabled: running, onchange: set('lr', (v) => (+v > 0 && +v <= 5 ? +v : null)) })),
         opt('Batch size', el('select', { disabled: running, onchange: set('batchSize', Number) }, [16, 32, 64, 128, 256, 512].map((b) => el('option', { value: b, selected: b === t.batchSize, text: b })))),
         opt('Epochs', el('input', { type: 'number', min: 1, max: 200, value: t.epochs, disabled: running, onchange: set('epochs', (v) => (+v >= 1 ? Math.min(200, Math.round(+v)) : null)) }))),
+      opt('Loss function', el('select', { disabled: running, onchange: (e) => { t.loss = e.target.value; save(); renderTrain(); } },
+        Object.entries(LOSSES).map(([k, L]) => el('option', { value: k, selected: k === t.loss, text: L.label }))),
+      LOSSES[t.loss].help),
+      LOSSES[t.loss].param ? opt(LOSSES[t.loss].param.label, el('input', {
+        type: 'number', min: LOSSES[t.loss].param.min, max: LOSSES[t.loss].param.max, step: LOSSES[t.loss].param.step,
+        value: t[LOSSES[t.loss].param.key], disabled: running,
+        onchange: (e) => {
+          const q = LOSSES[t.loss].param;
+          const v = Number(e.target.value);
+          if (Number.isFinite(v) && v >= q.min && v <= q.max) { t[q.key] = v; save(); } else e.target.value = t[q.key];
+        },
+      })) : null,
       opt('Training samples per epoch', el('select', { disabled: running, onchange: set('limit', Number) },
         [[0, 'All of them'], [20000, '20,000'], [10000, '10,000'], [5000, '5,000'], [2000, '2,000'], [1000, '1,000']].map(([v, l]) => el('option', { value: v, selected: v === t.limit, text: l }))),
       'Fewer samples train faster, which helps while you experiment. Testing then uses about as many test samples.'),
@@ -1292,11 +1337,21 @@ function renderTrain() {
   renderTrainResults();
 }
 
+function trainChecks(ds) {
+  const checks = checkModel(state.graph, an, ds, state.train.loss);
+  if (!state.showShapes) {
+    for (const c of checks) {
+      if (c.text.startsWith('Fix the blocks marked in red')) c.text = 'Some blocks have shape mistakes. Switch on Shape checking in the toolbar to see which.';
+    }
+  }
+  return checks;
+}
+
 function renderTrainChecks() {
   const box = $('#train-checks');
   if (!box) return;
   const ds = loaded[state.datasetId] || uploads.find((d) => d.id === state.datasetId) || datasetInfo();
-  const checks = checkModel(state.graph, an, ds);
+  const checks = trainChecks(ds);
   box.replaceChildren(...checks.map((c) => el('p', { class: 'callout ' + (c.level === 'error' ? 'err' : 'warn'), text: c.text })));
   const btn = $('#train-btn');
   if (btn) btn.disabled = checks.some((c) => c.level === 'error');
@@ -1315,7 +1370,7 @@ async function startTraining() {
     btn.disabled = false;
     return;
   }
-  const checks = checkModel(state.graph, an, ds);
+  const checks = trainChecks(ds);
   if (checks.some((c) => c.level === 'error')) { renderTrain(); return; }
   const backend = await ensureBackend();
   trainView = { ds, backend, batches: [], epochs: [], latest: null, done: null, best: null, epochsTotal: state.train.epochs };
@@ -1331,6 +1386,7 @@ async function startTraining() {
       graph, an: analysis, ds, optimizer: state.train.optimizer, lr: state.train.lr, batchSize: state.train.batchSize,
       epochs: state.train.epochs, limit: state.train.limit, testLimit: testCount(ds), normalize: state.normalize,
       patience: state.train.earlyStop ? state.train.patience : 0,
+      loss: state.train.loss, lossOptions: lossOptions(state.train),
     }, {
       batch: (b) => {
         nb++;
@@ -1576,13 +1632,49 @@ function highlight(code) {
 }
 
 function showCode() {
-  const code = toPyTorch(state.graph, an, { datasetShape: datasetShape() });
+  const code = toPyTorch(state.graph, an, { datasetShape: datasetShape(), showShapes: state.showShapes, training: trainingCode() });
   $('#code-text').innerHTML = highlight(code);
   $('#code-dialog').showModal();
   $('#code-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(code); toast('Copied.'); } catch (e) { toast('Couldn\u2019t copy. Select the text and copy it instead.'); }
   };
   $('#code-download').onclick = () => download('model.py', code, 'text/x-python');
+}
+
+// Loss and optimizer lines matching the Train tab, for the exported code.
+function trainingCode() {
+  const t = state.train;
+  const L = LOSSES[t.loss];
+  const o = lossOptions(t);
+  const K = (datasetInfo() || { classes: [] }).classes.length || 10;
+  const optim = {
+    adam: `torch.optim.Adam(model.parameters(), lr=${t.lr})`,
+    sgd: `torch.optim.SGD(model.parameters(), lr=${t.lr})`,
+    momentum: `torch.optim.SGD(model.parameters(), lr=${t.lr}, momentum=0.9)`,
+    rmsprop: `torch.optim.RMSprop(model.parameters(), lr=${t.lr})`,
+  }[t.optimizer];
+  const out = { imports: [], helpers: [], lines: ['# Loss and optimizer, as set in the Train tab', `criterion = ${L.torch(o)}`, `optimizer = ${optim}`] };
+  if (L.oneHot) {
+    out.imports.push('import torch.nn.functional as F');
+    out.lines.push('', '# This loss compares the scores with one-hot targets:', `# loss = criterion(model(x), F.one_hot(y, ${K}).float())`);
+  } else {
+    out.lines.push('', '# y holds class numbers (0, 1, 2, ...):', '# loss = criterion(model(x), y)');
+  }
+  if (t.loss === 'focal') {
+    out.helpers.push(
+      'class FocalLoss(nn.Module):',
+      '    # Cross-entropy that counts easy examples less: -(1 - p)^gamma * log p',
+      '    def __init__(self, gamma=2.0):',
+      '        super().__init__()',
+      '        self.gamma = gamma',
+      '',
+      '    def forward(self, logits, target):',
+      '        logp = torch.log_softmax(logits, dim=1).gather(1, target[:, None]).squeeze(1)',
+      '        return (-(1 - logp.exp()) ** self.gamma * logp).mean()',
+      '',
+    );
+  }
+  return out;
 }
 
 function download(name, text, type) {
@@ -1612,6 +1704,14 @@ function init() {
   $('#block-search').addEventListener('input', renderPalette);
   $('#undo-btn').addEventListener('click', undo);
   $('#redo-btn').addEventListener('click', redo);
+  const shapesBtn = $('#shapes-btn');
+  shapesBtn.setAttribute('aria-pressed', String(state.showShapes));
+  shapesBtn.addEventListener('click', () => {
+    state.showShapes = !state.showShapes;
+    shapesBtn.setAttribute('aria-pressed', String(state.showShapes));
+    changed(true);
+    toast(state.showShapes ? 'Shape checking is on.' : 'Shape checking is off. Shapes and shape mistakes are hidden until you switch it back on.');
+  });
   $('#tidy-btn').addEventListener('click', () => { checkpoint(); tidy(state.graph, an); changed(false); fitView(); });
   $('#fit-btn').addEventListener('click', fitView);
   $('#zoom-in').addEventListener('click', () => zoomAt(1.2));
