@@ -752,7 +752,7 @@ class Window(QMainWindow):
 
     def closeEvent(self, e):
         if self.player is not None:
-            self.player.stop()
+            self.player.stop(wait=1.0)
         super().closeEvent(e)
 
 

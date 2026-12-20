@@ -144,10 +144,14 @@ def load_manifest(path: str) -> tuple[dict, Path]:
         raise ValueError(f"Can't read {mf}: {e}") from e
     if not isinstance(m, dict) or not isinstance(m.get("slides"), list) or not m["slides"]:
         raise ValueError(f"{mf} has no slides")
-    if not isinstance(m.get("variants"), dict) or not m["variants"]:
+    variants = m.get("variants")
+    if not isinstance(variants, dict) or not any(isinstance(v, dict) for v in variants.values()):
         raise ValueError(f"{mf} has no video variants")
-    if not isinstance(m.get("beats"), list):
-        m["beats"] = []
+    m["variants"] = {k: v for k, v in variants.items() if isinstance(v, dict)}
+    m["slides"] = [s if isinstance(s, dict) else {} for s in m["slides"]]
+    beats = m.get("beats") if isinstance(m.get("beats"), list) else []
+    m["beats"] = [b for b in beats if isinstance(b, dict) and isinstance(b.get("slide"), int)
+                  and not isinstance(b.get("slide"), bool) and 0 <= b["slide"] < len(m["slides"])]
     return m, folder
 
 

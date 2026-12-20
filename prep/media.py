@@ -369,6 +369,132 @@ class ProgressBar(QWidget):
         self.update()
 
 
+class _FrameCache:
+    """Last frame of recently played clips, shared with worker threads."""
+
+    def __init__(self, size: int = 24):
+        self.size = size
+        self.lock = threading.Lock()
+        self.frames: OrderedDict[int, QImage] = OrderedDict()
+
+    def get(self, i: int) -> QImage | None:
+        with self.lock:
+            img = self.frames.get(i)
+            if img is not None:
+                self.frames.move_to_end(i)
+            return img
+
+    def put(self, i: int, img: QImage) -> None:
+        with self.lock:
+            self.frames[i] = img
+            self.frames.move_to_end(i)
+            while len(self.frames) > self.size:
+                self.frames.popitem(last=False)
+
+
+def _play_clip(i: int, path: str, sig: "_Signals", cache: _FrameCache, token: int, stop: threading.Event):
+    """Decode clip i in real time, emitting each frame. Runs in a worker thread."""
+    last = None
+    try:
+        with av.open(path) as c:
+            t0 = time.monotonic()
+            for frame in c.decode(video=0):
+                if stop.is_set():
+                    return
+                img = frame_to_qimage(frame)
+                last = img
+                delay = (frame.time or 0) - (time.monotonic() - t0)
+                if delay > 0 and stop.wait(delay):
+                    return
+                sig.frame.emit(token, img)
+    except Exception as e:  # noqa: BLE001  (missing or broken clip)
+        if not stop.is_set():
+            sig.failed.emit(token, f"Couldn't play clip {i:03d}: {e}")
+        return
+    if last is not None:
+        cache.put(i, last)
+    if not stop.is_set():
+        sig.done.emit(token)
+
+
+def _rest_frame(i: int, path: str, at_end: bool, sig: "_Signals", cache: _FrameCache, token: int,
+                stop: threading.Event):
+    """Emit the first (or last) frame of clip i. Runs in a worker thread."""
+    img = cache.get(i) if at_end else None
+    if img is None:
+        try:
+            with av.open(path) as c:
+                last = None
+                for frame in c.decode(video=0):
+                    if stop.is_set():
+                        return
+                    last = frame
+                    if not at_end:
+                        break
+                if last is not None:
+                    img = frame_to_qimage(last)
+                    if at_end:
+                        cache.put(i, img)
+        except Exception as e:  # noqa: BLE001
+            if not stop.is_set():
+                sig.failed.emit(token, f"Couldn't open clip {i:03d}: {e}")
+            return
+    if img is not None and not stop.is_set():
+        sig.frame.emit(token, img)
+
+
+class _Decoder:
+    """One background thread per player. Only the newest request runs: submitting a request
+    stops the one in progress (at its next frame) and drops any that were still waiting."""
+
+    def __init__(self):
+        self.cond = threading.Condition()
+        self.pending = None          # (fn, args, stop) waiting to run
+        self.running_stop: threading.Event | None = None
+        self.closed = False
+        self.thread = threading.Thread(target=self._loop, name="manim-decoder", daemon=True)
+        self.thread.start()
+
+    def submit(self, fn, args: tuple, stop: threading.Event) -> None:
+        with self.cond:
+            if self.pending is not None:
+                self.pending[2].set()
+            if self.running_stop is not None:
+                self.running_stop.set()
+            self.pending = (fn, args, stop)
+            self.cond.notify()
+
+    def close(self, wait: float = 0.0) -> None:
+        with self.cond:
+            self.closed = True
+            if self.pending is not None:
+                self.pending[2].set()
+                self.pending = None
+            if self.running_stop is not None:
+                self.running_stop.set()
+            self.cond.notify()
+        if wait > 0:
+            self.thread.join(wait)
+
+    def alive(self) -> bool:
+        return self.thread.is_alive()
+
+    def _loop(self) -> None:
+        while True:
+            with self.cond:
+                while self.pending is None and not self.closed:
+                    self.cond.wait()
+                if self.closed:
+                    return
+                fn, args, stop = self.pending
+                self.pending = None
+                self.running_stop = stop
+            if not stop.is_set():
+                fn(*args, stop)
+            with self.cond:
+                self.running_stop = None
+
+
 class ManimPlayer(QWidget):
     """Plays a lecture rendered by Manim Teaching: one clip per slide (variant dir/NNN.mp4).
 
@@ -388,9 +514,8 @@ class ManimPlayer(QWidget):
         self.pos = 0
         self.token = 0
         self.playing = False
-        self.stop_event = threading.Event()
-        self.last_frames: OrderedDict[int, QImage] = OrderedDict()
-        self.frames_lock = threading.Lock()
+        self.cache = _FrameCache()  # last frame of each recently played clip
+        self.decoder: _Decoder | None = None
         self.sig = _Signals()
         self.sig.frame.connect(self._on_frame)
         self.sig.done.connect(self._on_done)
@@ -399,7 +524,7 @@ class ManimPlayer(QWidget):
         self.screen = Screen(bg)
         self.screen.clicked.connect(self.next)
         self.progress = ProgressBar()
-        self.progress.ticks = [b["slide"] / self.n for b in m["beats"] if isinstance(b.get("slide"), int)]
+        self.progress.ticks = [b["slide"] / self.n for b in m["beats"]]
         self.progress.seek.connect(lambda f: self.jump_to(min(self.n - 1, int(f * self.n))))
         self.back_btn = QPushButton("← Back")
         self.next_btn = QPushButton("Play next →")
@@ -413,7 +538,7 @@ class ManimPlayer(QWidget):
         self.info.setObjectName("muted")
         self.beats = QComboBox()
         self.beats.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.beat_list = [b for b in m["beats"] if isinstance(b.get("slide"), int)]
+        self.beat_list = list(m["beats"])
         for b in self.beat_list:
             self.beats.addItem(b.get("title") or f"Section {b.get('index', 0) + 1}")
         self.beats.setVisible(bool(self.beat_list))
@@ -437,71 +562,23 @@ class ManimPlayer(QWidget):
         self.show_at(0)
 
     # -- clips
+    # Clips decode on one _Decoder thread. A job never touches this widget: it gets the clip path,
+    # the signal object, a stop event and a token, and the main thread drops results whose
+    # token is stale. Signals cross threads as queued events, so slots run on the main thread.
     def clip(self, i: int) -> str:
         return str(self.clip_dir / f"{i:03d}.mp4")
 
-    def _start(self, target):
-        self.stop_event.set()
-        self.stop_event = threading.Event()
+    def _start(self, target, *args):
         self.token += 1
-        threading.Thread(target=target, args=(self.token, self.stop_event), daemon=True).start()
+        if self.decoder is None or self.decoder.closed:
+            self.decoder = _Decoder()
+        self.decoder.submit(target, (*args, self.sig, self.cache, self.token), threading.Event())
 
-    def _play_worker(self, i: int):
-        def run(token, stop):
-            last = None
-            try:
-                with av.open(self.clip(i)) as c:
-                    t0 = time.monotonic()
-                    for frame in c.decode(video=0):
-                        if stop.is_set():
-                            return
-                        img = frame_to_qimage(frame)
-                        last = img
-                        delay = (frame.time or 0) - (time.monotonic() - t0)
-                        if delay > 0 and stop.wait(delay):
-                            return
-                        self.sig.frame.emit(token, img)
-            except Exception as e:  # noqa: BLE001
-                self.sig.failed.emit(token, f"Couldn't play clip {i:03d}: {e}")
-                return
-            if last is not None:
-                self._remember(i, last)
-            self.sig.done.emit(token)
-        return run
+    def _start_play(self, i: int):
+        self._start(_play_clip, i, self.clip(i))
 
-    def _rest_worker(self, i: int, at_end: bool):
-        def run(token, stop):
-            with self.frames_lock:
-                cached = self.last_frames.get(i) if at_end else None
-            if cached is not None:
-                self.sig.frame.emit(token, cached)
-                return
-            img = None
-            try:
-                with av.open(self.clip(i)) as c:
-                    for frame in c.decode(video=0):
-                        if stop.is_set():
-                            return
-                        if not at_end:
-                            img = frame_to_qimage(frame)
-                            break
-                        img = frame
-                if at_end and img is not None:
-                    img = frame_to_qimage(img)
-                    self._remember(i, img)
-            except Exception as e:  # noqa: BLE001
-                self.sig.failed.emit(token, f"Couldn't open clip {i:03d}: {e}")
-                return
-            if img is not None and not stop.is_set():
-                self.sig.frame.emit(token, img)
-        return run
-
-    def _remember(self, i: int, img: QImage):
-        with self.frames_lock:
-            self.last_frames[i] = img
-            self.last_frames.move_to_end(i)
-            while len(self.last_frames) > 24:
-                self.last_frames.popitem(last=False)
+    def _start_rest(self, i: int, at_end: bool):
+        self._start(_rest_frame, i, self.clip(i), at_end)
 
     def _on_frame(self, token: int, img: QImage):
         if token == self.token:
@@ -523,9 +600,9 @@ class ManimPlayer(QWidget):
         self.pos = max(0, min(p, self.n))
         self.playing = False
         if self.pos > 0:
-            self._start(self._rest_worker(self.pos - 1, True))
+            self._start_rest(self.pos - 1, True)
         else:
-            self._start(self._rest_worker(0, False))
+            self._start_rest(0, False)
         self._update()
 
     def next(self) -> bool:
@@ -536,7 +613,7 @@ class ManimPlayer(QWidget):
         if self.pos >= self.n:
             return False
         self.playing = True
-        self._start(self._play_worker(self.pos))
+        self._start_play(self.pos)
         self.pos += 1
         self._update()
         return True
@@ -571,6 +648,18 @@ class ManimPlayer(QWidget):
         self.next_btn.setEnabled(self.pos < self.n or self.playing)
         self.next_btn.setText("End" if self.pos >= self.n and not self.playing else "Play next →")
 
-    def stop(self):
-        self.stop_event.set()
+    def stop(self, wait: float = 0.0):
+        """Stop decoding and end the decoder thread. With wait > 0, wait up to that many seconds
+        for it (used when the app closes, so nothing is mid-decode at interpreter shutdown)."""
         self.token += 1
+        self.playing = False
+        if self.decoder is not None:
+            self.decoder.close(wait)
+
+    def busy(self) -> bool:
+        """True while a clip is playing or a frame is being decoded."""
+        d = self.decoder
+        if d is None:
+            return False
+        with d.cond:
+            return d.pending is not None or d.running_stop is not None
