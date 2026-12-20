@@ -32,6 +32,7 @@ def serif_family() -> str:
 
 
 CHEVRON = (Path(__file__).parent / "assets" / "chevron.svg").as_posix()
+CHECK = (Path(__file__).parent / "assets" / "check.svg").as_posix()
 
 
 def stylesheet() -> str:
@@ -95,7 +96,9 @@ QScrollArea {{ border: none; background: transparent; }}
 QSplitter::handle {{ background: transparent; image: none; }}
 QScrollBar:vertical {{ background: {C['bg']}; width: 10px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {C['line_strong']}; border-radius: 4px; min-height: 30px; margin: 2px; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+QScrollBar:horizontal {{ background: {C['bg']}; height: 10px; margin: 0; }}
+QScrollBar::handle:horizontal {{ background: {C['line_strong']}; border-radius: 4px; min-width: 30px; margin: 2px; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
 
 #groupTitle {{ font-family: '{s}'; font-size: 17px; font-weight: 600; padding-top: 18px; padding-bottom: 6px;
@@ -130,6 +133,18 @@ QMessageBox {{ background: {C['raised']}; }}
 QMenu {{ background: {C['raised']}; color: {C['ink']}; border: 1px solid {C['line_strong']}; padding: 4px; }}
 QMenu::item {{ padding: 5px 16px; border-radius: 4px; }}
 QMenu::item:selected {{ background: {C['line_strong']}; }}
+QCheckBox {{ background: transparent; color: {C['ink2']}; spacing: 8px; }}
+QCheckBox:disabled {{ color: {C['faint']}; }}
+QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {C['muted']}; border-radius: 3px;
+    background: {C['sunken']}; }}
+QCheckBox::indicator:checked {{ background: {C['accent']}; border-color: {C['accent']}; image: url({CHECK}); }}
+QCheckBox::indicator:disabled {{ border-color: {C['line_strong']}; }}
+#command {{ color: {C['muted']}; font-size: 12px; background: {C['sunken']}; border: 1px solid {C['line']};
+    border-radius: 6px; padding: 6px 8px; }}
+#renderState {{ font-size: 15px; }}
+#renderLog {{ color: {C['ink2']}; }}
+QProgressBar#renderBar {{ background: {C['sunken']}; border: none; border-radius: 2px; min-height: 4px; max-height: 4px; }}
+QProgressBar#renderBar::chunk {{ background: {C['accent']}; border-radius: 2px; }}
 #toast {{ background: {C['ink']}; color: {C['bg']}; border-radius: 6px; padding: 8px 14px; font-size: 13px; }}
 """
 

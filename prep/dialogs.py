@@ -107,7 +107,8 @@ class ItemDialog(Sheet):
     """Add / edit a slide, YouTube video, recording, web page or Manim slideshow."""
 
     def __init__(self, ws: dict, parent=None, item: dict | None = None, folder_id: str | None = None):
-        super().__init__("Edit item" if item else "Add a slide or video", parent, can_delete=bool(item))
+        editing = bool(item and item.get("id"))  # an item without an id is a filled-in new one
+        super().__init__("Edit item" if editing else "Add a slide or video", parent, can_delete=editing)
         self.item = item or {}
         t = self.item.get("type", "slide")
 

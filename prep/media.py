@@ -582,6 +582,20 @@ class _Decoder:
                 self.running_stop = None
 
 
+def pick_variant(folder: Path, variants: dict) -> str:
+    """The copy to play: the sharpest one up to 720p (software decoding keeps up with it), else the smallest.
+
+    Manim Teaching's high-quality renders list 1080p60 first and add a 720p30 copy for exactly this.
+    """
+    def height(k):
+        h = variants[k].get("height")
+        return h if isinstance(h, int) and not isinstance(h, bool) and h > 0 else 10 ** 6
+
+    have = [k for k in variants if (folder / str(variants[k].get("dir", "")).strip("/")).is_dir()] or list(variants)
+    small = [k for k in have if height(k) <= 720]
+    return max(small, key=height) if small else min(have, key=height)
+
+
 class ManimPlayer(QWidget):
     """Plays a lecture rendered by Manim Teaching: one clip per slide (variant dir/NNN.mp4).
 
@@ -594,8 +608,7 @@ class ManimPlayer(QWidget):
         self.manifest, self.folder = store.load_manifest(item["url"])  # raises ValueError
         m = self.manifest
         self.n = len(m["slides"])
-        keys = list(m["variants"])
-        self.variant = keys[0]
+        self.variant = pick_variant(self.folder, m["variants"])
         self.clip_dir = self.folder / str(m["variants"][self.variant].get("dir", "")).strip("/")
         bg = m.get("background") if isinstance(m.get("background"), str) and re.fullmatch(r"#[0-9a-fA-F]{3,8}", m.get("background", "")) else "#000000"
         self.pos = 0

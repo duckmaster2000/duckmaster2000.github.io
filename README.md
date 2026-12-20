@@ -57,10 +57,34 @@ Changes save automatically.
 
 A slideshow is a folder rendered by Manim Teaching, holding a `manifest.json` and one clip per step. The template's slideshow, Linear Regression and Basis Expansion, expects its folder at `manim/linear_regression`. That folder isn't in git (it is about 50 MB of video), so on a fresh copy the item says it couldn't be loaded until you put the rendered folder there.
 
-To add your own:
+To add your own, either render it from the app (below), or:
 
 1. Copy the rendered lecture folder into `manim/`.
 2. In Developer mode, add a Manim item and choose that folder.
+
+When a lecture has more than one quality, the app plays the 720p copy. Software decoding keeps up with that size.
+
+### Rendering lectures
+
+In Developer mode, **Render…** opens a window that runs Manim Teaching's `render.py` for you, with all of its options. You need a working copy of Manim Teaching, with its own `.venv` that has manim installed. The app looks for it in `~/Downloads/Manim Teaching` and a few other usual places, or you can choose the folder. It renders with Manim Teaching's own Python, not this app's.
+
+| Task | What it runs |
+| --- | --- |
+| Render | `render.py LECTURE -q l/m/h/p`, with optional beats, scenes, how many at once, and "don't package" |
+| Package again | `render.py LECTURE --package-only` |
+| New lecture | `render.py --new NAME TITLE` (author optional) |
+| Import | `render.py --import FILE`, with `--name` and `--overwrite` |
+| Export | `render.py LECTURE --export FILE` |
+| Rebuild index | `render.py --index` |
+
+The exact command is shown under the options, so you can also type it yourself. While it runs:
+
+- The window shows the output and a progress bar: scenes done ("3 of 20") for lectures with several scenes, then clips packaged.
+- A lecture with one scene (like Linear Regression) shows the animation it is on. From its second full render on, it also shows "of about N", using the count from the last render.
+- **Stop** interrupts render.py and the manim processes it started.
+- You can close the window and keep working; the **Render…** button shows the percentage. Quitting the app while a render runs asks first.
+
+After a full render, **Add to lessons…** adds a Manim item that plays the lecture straight from `Manim Teaching/rendered/<lecture>`, so rendering it again updates the item.
 
 ## Where your copy is saved
 
@@ -97,6 +121,8 @@ The tests run offscreen, so no windows appear. They use a separate data folder a
 | `prep/store.py` | Saving, loading, import and export |
 | `prep/template.py` | The starting content everyone gets |
 | `prep/style.py` | Colours, fonts and stylesheet |
+| `prep/render.py` | Runs Manim Teaching's render.py and reads its progress |
+| `prep/render_dialog.py` | The Render window |
 | `manim/` | Rendered Manim slideshows |
 | `tests/` | Automated tests |
 

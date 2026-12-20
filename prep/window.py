@@ -46,6 +46,7 @@ class Window(QMainWindow):
         self.player: ManimPlayer | None = None
         self.presenting = False
         self.save_failed = False
+        self.render_dlg = None  # the Render window, made the first time it's opened
 
         root = QWidget()
         self.setCentralWidget(root)
@@ -142,9 +143,11 @@ class Window(QMainWindow):
         self.edit_sel_btn = button("Edit", "quiet", self.edit_selected)
         self.up_btn = button("↑", "quiet", lambda: self.move_selected(-1), "Move up")
         self.down_btn = button("↓", "quiet", lambda: self.move_selected(1), "Move down")
+        self.render_btn = button("Render…", "quiet", self.open_render, "Render a lecture with Manim Teaching")
         self.lessons_dev = self._dev_bar(
             "Developer mode. Changes save automatically.",
             self.edit_sel_btn, self.up_btn, self.down_btn,
+            self.render_btn,
             button("New folder", "quiet", self.new_folder),
             button("Add slide or video", "", lambda: self.edit_item(None)),
         )
@@ -696,17 +699,18 @@ class Window(QMainWindow):
         self.render_tree()
         self.render_viewer()
 
-    def edit_item(self, item_id: str | None, folder_id: str | None = None):
+    def edit_item(self, item_id: str | None, folder_id: str | None = None, preset: dict | None = None) -> bool:
+        """Edit an item, or add one (filled in from `preset` if given). True if something was saved."""
         found = self.find_item(item_id) if item_id else None
         if folder_id is None:
             cur = self.find_item(self.selected)
             folder_id = found[0]["id"] if found else (cur[0]["id"] if cur else None)
-        dlg = ItemDialog(self.ws, self, found[2] if found else None, folder_id)
+        dlg = ItemDialog(self.ws, self, found[2] if found else preset, folder_id)
         if dlg.exec() != QDialog.DialogCode.Accepted:
-            return
+            return False
         if dlg.deleted:
             self.delete_item(item_id)
-            return
+            return False
         item = dlg.result_item
         if dlg.result_folder == NEW_FOLDER:
             target = {"id": store.new_id(), "name": dlg.result_new_folder, "items": []}
@@ -726,6 +730,7 @@ class Window(QMainWindow):
         self.render_tree()
         self.render_viewer()
         self.toast("Saved." if found else f"Added to “{target['name']}”.")
+        return True
 
     def delete_item(self, item_id: str):
         found = self.find_item(item_id)
@@ -785,6 +790,15 @@ class Window(QMainWindow):
                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
                                     QMessageBox.StandardButton.Cancel) == QMessageBox.StandardButton.Yes
 
+    def open_render(self):
+        if self.render_dlg is None:
+            from .render_dialog import RenderDialog
+            self.render_dlg = RenderDialog(self)
+            self.render_dlg.busy_text.connect(lambda t: self.render_btn.setText(t or "Render…"))
+        self.render_dlg.show()
+        self.render_dlg.raise_()
+        self.render_dlg.activateWindow()
+
     def open_workspace(self):
         WorkspaceDialog(self).exec()
 
@@ -824,6 +838,13 @@ class Window(QMainWindow):
                 QMessageBox.StandardButton.Cancel) != QMessageBox.StandardButton.Yes:
             e.ignore()
             return
+        if self.render_dlg is not None and self.render_dlg.running():
+            if QMessageBox.question(self, "Render still running", "A render is still running. Stop it and quit?",
+                                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                                    QMessageBox.StandardButton.Cancel) != QMessageBox.StandardButton.Yes:
+                e.ignore()
+                return
+            self.render_dlg.stop_now()
         self._save_layout()
         if self.player is not None:
             self.player.stop(wait=1.0)

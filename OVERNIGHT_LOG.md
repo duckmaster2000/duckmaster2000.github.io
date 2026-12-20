@@ -53,6 +53,14 @@ Work on branch `overnight-improvements`. Nothing is pushed, and main is untouche
 - 2026-12-19, round 12 (responsiveness): a recording's preview frame was decoded on the UI thread when the item was selected, so a large or slow-disk video froze the window for that time. It now decodes in a background thread and arrives on the main thread. It's dropped if the item was closed meanwhile, and cached by path and modification time, so revisiting is instant. Added 2 tests. Event-loop fuzz with recordings in the workspace (800 actions × 2 seeds): no errors.
 - 2026-12-19, round 13 (data safety): when saving failed (disk full, read-only folder), a warning box appeared on every change, and quitting lost the unsaved changes silently. Now the warning appears once, later failures show a small note, and the next successful save says "Saved again". Changes made in between are written then. On quit, the app tries once more and asks before quitting if saving still fails. Added a test.
 - 2026-12-19, round 14 (final review): re-checked the main screens after all the changes, with no regressions. Fixed one alignment detail: the category headings on Study materials started 4 px right of the rows under them, because QLabel indents text when it has a border. They now line up (checked in pixels).
+- 2026-12-20 (requested): added **Render…** in Developer mode, a window that runs Manim Teaching's `render.py` with every option and shows its progress. Options: quality 480p/720p/1080p/1440p, beats, scenes, workers, no-package, package-only, new lecture, import (name, overwrite), export, and rebuild index.
+  - It runs with Manim Teaching's own `.venv` Python, in a process group of its own, so Stop also ends the manim processes.
+  - Progress: scene counts, then packaging counts. A single-scene lecture shows its animation number, and after one full render also the total from last time.
+  - After a full render, "Add to lessons…" adds a Manim item pointing at `rendered/<lecture>`.
+  - The player now picks the 720p copy when a lecture has several qualities. Manim Teaching lists 1080p60 first, which is heavier to decode.
+  - Checked against the real render.py, in a scratch copy of Manim Teaching: the demo lecture (2 scenes) and Linear Regression at 480p both rendered and packaged. Stopping a 720p render partway ended it within a second, with no manim processes left.
+  - 15 tests in `tests/test_render.py` use a stand-in render.py. Total: 76 tests.
+  - Not done: Windows Stop uses `taskkill /T /F` and has not been run on Windows.
 
 ## Ideas for bigger changes (not built)
 
