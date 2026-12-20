@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
@@ -543,16 +543,28 @@ class Window(QMainWindow):
 
     def toggle_present(self):
         """Full screen with only the viewer showing."""
-        self.presenting = not self.presenting
-        self.header.setVisible(not self.presenting)
-        self.tree.setVisible(not self.presenting)
-        self.lessons_dev.setVisible(self.mode == "developer" and not self.presenting)
-        self.full_btn.setText("Exit full screen" if self.presenting else "Full screen")
-        if self.presenting:
+        if not self.presenting:
+            self._was_maximized = self.isMaximized()
+            self._show_chrome(False)
             self.switch_tab(0)
             self.showFullScreen()
         else:
-            self.showNormal()
+            self._show_chrome(True)
+            self.showMaximized() if getattr(self, "_was_maximized", False) else self.showNormal()
+
+    def _show_chrome(self, show: bool):
+        self.presenting = not show
+        self.header.setVisible(show)
+        self.tree.setVisible(show)
+        self.lessons_dev.setVisible(self.mode == "developer" and show)
+        self.full_btn.setText("Full screen" if show else "Exit full screen")
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        # Full screen can also be left without us: the macOS green button, Ctrl+Cmd+F, the window
+        # manager. Bring the header and list back whenever that happens.
+        if e.type() == QEvent.Type.WindowStateChange and self.presenting and not self.isFullScreen():
+            self._show_chrome(True)
 
     # -- lessons editing
     def _tree_menu(self, pos):

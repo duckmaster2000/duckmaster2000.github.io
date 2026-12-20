@@ -210,6 +210,18 @@ class Shortcuts(WindowTest):
         self.key(Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)
         self.assertEqual(self.w.pages.currentIndex(), 0)
 
+    def test_leaving_full_screen_from_outside_restores_the_window(self):
+        self.key(Qt.Key.Key_F)
+        self.assertTrue(self.w.presenting)
+        self.w.showNormal()  # as the macOS green button or the window manager would
+        pump()
+        self.assertFalse(self.w.presenting)
+        self.assertTrue(self.w.header.isVisible() and self.w.tree.isVisible())
+        self.assertEqual(self.w.full_btn.text(), "Full screen")
+        self.key(Qt.Key.Key_F)  # and F still works afterwards
+        self.assertTrue(self.w.presenting and self.w.isFullScreen())
+        self.key(Qt.Key.Key_Escape)
+
     def test_ignored_on_study_materials(self):
         self.w.switch_tab(1)
         before = self.w.selected
