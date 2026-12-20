@@ -36,7 +36,6 @@ class Sheet(QDialog):
         self.error.hide()
         self.delete_btn = QPushButton("Delete")
         self.delete_btn.setObjectName("danger")
-        self.delete_btn.setVisible(can_delete)
         self.delete_btn.clicked.connect(self._delete)
         cancel = QPushButton("Cancel")
         cancel.setObjectName("quiet")
@@ -57,6 +56,8 @@ class Sheet(QDialog):
         lay.addWidget(self.error)
         lay.addSpacing(4)
         lay.addLayout(actions)
+        # only now: showing a widget that has no parent yet opens it as its own window
+        self.delete_btn.setVisible(can_delete)
         self.setMinimumWidth(520)
 
     def field(self, label: str, widget: QWidget, hint: str = "") -> QWidget:

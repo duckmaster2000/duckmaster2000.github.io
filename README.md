@@ -67,6 +67,14 @@ A slideshow is a folder rendered by Manim Teaching, holding a `manifest.json` an
 
 Workspace → Show folder opens it.
 
+## Tests
+
+```sh
+.venv/bin/python -m unittest discover tests
+```
+
+The tests run offscreen, so no windows appear. They use a separate data folder and settings, so your own copy is never touched. The Manim tests need `manim/linear_regression`; without it they are skipped.
+
 ## Files
 
 | Path | What it is |
@@ -79,5 +87,6 @@ Workspace → Show folder opens it.
 | `prep/template.py` | The starting content everyone gets |
 | `prep/style.py` | Colours, fonts and stylesheet |
 | `manim/` | Rendered Manim slideshows |
+| `tests/` | Automated tests |
 
 To change what new users start with, edit `prep/template.py` and raise its `version`. Existing copies then receive any new template folders the next time they open the app.

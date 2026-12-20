@@ -28,3 +28,7 @@ Work on branch `overnight-improvements`. Nothing is pushed, and main is untouche
   - A second unreadable file overwrote the first backup. Backups are now timestamped and never overwritten.
   - Verified with no changes needed: UI state survives a restart; Presenter mode blocks double-click editing and the context menu; shortcuts (arrows, PageUp/PageDown, F, Esc, Ctrl+E) work and are ignored on Study materials; edge moves are no-ops; cancelled confirmations change nothing; deleting everything leaves a clean empty state; template upgrades run once and respect deleted folders; bad imports are rejected.
   - Nothing outstanding.
+- 2026-12-19, round 4: added `tests/` with 46 tests (unittest, offscreen, run with `.venv/bin/python -m unittest discover tests`, about 20 s). They cover store helpers, normalising, load and save, template upgrades, import and export, manifests, modes, shortcuts, items, folders, materials, workspace actions and the Manim player. The tests use their own data folder and settings. Writing them turned up two bugs, now fixed:
+  - Showing the slideshow's section menu, and the dialogs' Delete button, before they had a parent opened each as a separate window for a moment. That window stole focus, so the arrow keys stopped working once a slideshow opened. The new tests fail on the old code.
+  - A `templateVersion` of Infinity in a save file crashed loading with OverflowError.
+  - Nothing outstanding.

@@ -541,7 +541,6 @@ class ManimPlayer(QWidget):
         self.beat_list = list(m["beats"])
         for b in self.beat_list:
             self.beats.addItem(b.get("title") or f"Section {b.get('index', 0) + 1}")
-        self.beats.setVisible(bool(self.beat_list))
         self.beats.activated.connect(lambda i: self.jump_to(self.beat_list[i]["slide"]))
 
         self.stage = Stage(self.screen)
@@ -559,6 +558,8 @@ class ManimPlayer(QWidget):
         lay.addWidget(self.stage, 1)
         lay.addWidget(self.progress)
         lay.addLayout(row)
+        # only now: showing a widget that has no parent yet opens it as its own window
+        self.beats.setVisible(bool(self.beat_list))
         self.show_at(0)
 
     # -- clips

@@ -178,7 +178,7 @@ def normalize(data) -> dict:
     tv = data.get("templateVersion")
     out = {
         "version": 1,
-        "templateVersion": int(tv) if isinstance(tv, (int, float)) and tv >= 1 else 1,
+        "templateVersion": int(tv) if isinstance(tv, (int, float)) and 1 <= tv < 1e9 else 1,  # rejects NaN/inf
         "name": _str(data.get("name"), 60) or "USAAIO Prep",
         "folders": [],
         "materials": [],
