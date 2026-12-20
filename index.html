@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>USAAIO Prep Tool</title>
-    <!-- Inter Font -->
+    <title>USAAIO Prep</title>
+    <meta name="description" content="Lessons, videos and study materials for the USA Artificial Intelligence Olympiad.">
+    <!-- Heading font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -16,16 +17,17 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        serif: ['"Source Serif 4"', 'Georgia', 'serif'],
                     },
                     colors: {
-                        canvas: '#0b0f19',
-                        surface: '#111827',
-                        surfaceHover: '#1f2937',
-                        borderSubtle: '#1f293d',
-                        borderCrisp: '#30363d',
-                        accent: '#818cf8',
-                        accentDim: 'rgba(129, 140, 248, 0.12)',
+                        canvas: '#121211',
+                        surface: '#1a1a18',
+                        surfaceHover: '#22221f',
+                        borderSubtle: '#2b2a27',
+                        borderCrisp: '#3a3935',
+                        accent: '#e2a65a',
+                        accentDim: 'rgba(226, 166, 90, 0.14)',
                     }
                 }
             }
@@ -33,9 +35,9 @@
     </script>
     <style>
         body {
-            background-color: #0b0f19;
-            color: #f3f4f6;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #121211;
+            color: #ece9e3;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
@@ -67,134 +69,302 @@
             height: 8px;
         }
         ::-webkit-scrollbar-track {
-            background: #0b0f19;
+            background: #121211;
         }
         ::-webkit-scrollbar-thumb {
-            background: #30363d;
+            background: #3a3935;
             border-radius: 4px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: #4b5563;
+            background: #55534d;
         }
     </style>
+    <!-- Lessons, materials, modes -->
+    <link rel="stylesheet" href="css/app.css">
 </head>
-<body class="min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+<body class="min-h-screen flex flex-col" data-mode="presenter">
 
     <!-- Sticky Header / Navbar -->
-    <header class="sticky top-0 z-50 bg-[#0b0f19]/80 backdrop-blur-md border-b border-[#30363d]">
+    <header class="site-header sticky top-0 z-50">
         <div class="max-w-[1000px] mx-auto px-4 sm:px-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pt-3 sm:pt-0 sm:h-16 gap-3 sm:gap-0">
-                
-                <!-- Brand Title & Subtitle Badge -->
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-400 shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
-                        </svg>
-                    </div>
-                    <div class="flex items-center gap-2.5 flex-wrap">
-                        <h1 class="text-base font-semibold tracking-tight text-gray-100">USAAIO Prep</h1>
-                        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#161b22] text-gray-400 border border-[#30363d]">
-                            USA Artificial Intelligence Olympiad
-                        </span>
-                    </div>
+
+                <!-- Brand Title & Subtitle -->
+                <div class="flex items-baseline gap-3 min-w-0">
+                    <h1 id="brand-name" class="brand">USAAIO Prep</h1>
+                    <span class="brand-sub hidden md:inline">USA Artificial Intelligence Olympiad</span>
                 </div>
 
-                <!-- Navigation Tabs -->
-                <nav class="flex items-center gap-1 sm:h-full" role="tablist" aria-label="USAAIO Prep Tabs">
-                    <button 
-                        id="tab-btn-1"
-                        type="button"
-                        role="tab"
-                        aria-selected="true"
-                        aria-controls="tab-1"
-                        data-tab="tab-1"
-                        class="tab-btn relative px-4 py-2.5 sm:py-0 sm:h-full text-sm font-medium transition-colors rounded-t-lg text-indigo-300 flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
-                    >
-                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 transition-opacity opacity-100 dot-indicator"></span>
-                        <span>Tab 1</span>
-                        <span class="active-bar absolute bottom-0 left-0 right-0 h-[2px] bg-indigo-400 rounded-t-full transition-all duration-200"></span>
-                    </button>
+                <div class="flex flex-wrap items-center gap-x-6 gap-y-2 sm:h-full">
+                    <!-- Navigation Tabs -->
+                    <nav class="flex items-center gap-1 sm:h-full" role="tablist" aria-label="USAAIO Prep Tabs">
+                        <button
+                            id="tab-btn-1"
+                            type="button"
+                            role="tab"
+                            aria-selected="true"
+                            aria-controls="tab-1"
+                            data-tab="tab-1"
+                            class="tab-btn relative px-3 py-2.5 sm:py-0 sm:h-full text-sm font-medium transition-colors text-indigo-300 flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+                        >
+                            <span>Lessons</span>
+                            <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-indigo-400 transition-all duration-200"></span>
+                        </button>
 
-                    <button 
-                        id="tab-btn-2"
-                        type="button"
-                        role="tab"
-                        aria-selected="false"
-                        aria-controls="tab-2"
-                        data-tab="tab-2"
-                        class="tab-btn relative px-4 py-2.5 sm:py-0 sm:h-full text-sm font-medium transition-colors rounded-t-lg text-gray-400 hover:text-gray-200 flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
-                    >
-                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 transition-opacity opacity-0 dot-indicator"></span>
-                        <span>Tab 2</span>
-                        <span class="active-bar absolute bottom-0 left-0 right-0 h-[2px] bg-transparent rounded-t-full transition-all duration-200"></span>
-                    </button>
-                </nav>
+                        <button
+                            id="tab-btn-2"
+                            type="button"
+                            role="tab"
+                            aria-selected="false"
+                            aria-controls="tab-2"
+                            data-tab="tab-2"
+                            class="tab-btn relative px-3 py-2.5 sm:py-0 sm:h-full text-sm font-medium transition-colors text-gray-400 hover:text-gray-200 flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+                        >
+                            <span>Study materials</span>
+                            <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-transparent transition-all duration-200"></span>
+                        </button>
+                    </nav>
+
+                    <!-- Mode -->
+                    <div class="flex items-center gap-3">
+                        <div class="mode-switch" role="group" aria-label="Mode">
+                            <button type="button" data-mode="presenter" aria-pressed="true">Presenter</button>
+                            <button type="button" data-mode="developer" aria-pressed="false">Developer</button>
+                        </div>
+                        <button type="button" id="workspace-btn" class="btn-quiet dev-only">Workspace</button>
+                    </div>
+                </div>
 
             </div>
         </div>
     </header>
 
     <!-- Main Content Container -->
-    <main class="flex-1 w-full max-w-[1000px] mx-auto px-4 sm:px-6 py-10 sm:py-12">
+    <main class="flex-1 w-full max-w-[1000px] mx-auto px-4 sm:px-6 py-8 sm:py-10">
+
+        <noscript>
+            <p class="quiet-note">This page needs JavaScript to show your lessons.</p>
+        </noscript>
 
         <!-- ======================================================= -->
         <!-- TAB 1 CONTENT START                                     -->
-        <!-- Replace the starter card below with your Tab 1 feature. -->
+        <!-- Lessons: folders of slides, videos and web pages.       -->
+        <!-- Filled in by js/app.js from the visitor's own copy.     -->
         <!-- ======================================================= -->
         <section id="tab-1" role="tabpanel" aria-labelledby="tab-btn-1" class="tab-panel active">
-            <div class="rounded-xl bg-[#161b22]/60 border border-dashed border-[#30363d] p-10 sm:p-16 text-center flex flex-col items-center justify-center min-h-[380px]">
-                <div class="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-400/20 flex items-center justify-center text-indigo-400 mb-5">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
-                    </svg>
+            <div class="dev-bar dev-only">
+                <p>Developer mode. Changes save automatically, in this browser.</p>
+                <div class="dev-bar-actions">
+                    <button type="button" id="add-folder-btn" class="btn-quiet">New folder</button>
+                    <button type="button" id="add-item-btn" class="btn">Add slide or video</button>
                 </div>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-400/20 mb-3">
-                    Tab 1
-                </span>
-                <h2 class="text-xl font-semibold text-gray-100 tracking-tight mb-2">
-                    Ready to implement
-                </h2>
-                <p class="text-sm text-gray-400 max-w-md leading-relaxed">
-                    This workspace is set up as a clean container for your first USAAIO prep module. Locate the <code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-indigo-300 text-xs">&lt;!-- TAB 1 CONTENT START --&gt;</code> marker in <code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-gray-300 text-xs">index.html</code> to drop in your feature.
-                </p>
+            </div>
+            <div class="lessons">
+                <nav id="lesson-outline" class="lesson-outline" aria-label="Lesson folders"></nav>
+                <article id="viewer" class="viewer"></article>
             </div>
         </section>
         <!-- TAB 1 CONTENT END -->
 
         <!-- ======================================================= -->
         <!-- TAB 2 CONTENT START                                     -->
-        <!-- Replace the starter card below with your Tab 2 feature. -->
+        <!-- Study materials: links grouped by category.             -->
         <!-- ======================================================= -->
         <section id="tab-2" role="tabpanel" aria-labelledby="tab-btn-2" class="tab-panel">
-            <div class="rounded-xl bg-[#161b22]/60 border border-dashed border-[#30363d] p-10 sm:p-16 text-center flex flex-col items-center justify-center min-h-[380px]">
-                <div class="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-400/20 flex items-center justify-center text-indigo-400 mb-5">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
-                    </svg>
+            <div class="dev-bar dev-only">
+                <p>Developer mode. Changes save automatically, in this browser.</p>
+                <div class="dev-bar-actions">
+                    <button type="button" id="add-material-btn" class="btn">Add link</button>
                 </div>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-300 border border-indigo-400/20 mb-3">
-                    Tab 2
-                </span>
-                <h2 class="text-xl font-semibold text-gray-100 tracking-tight mb-2">
-                    Ready to implement
-                </h2>
-                <p class="text-sm text-gray-400 max-w-md leading-relaxed">
-                    This workspace is set up as a clean container for your second USAAIO prep module. Locate the <code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-indigo-300 text-xs">&lt;!-- TAB 2 CONTENT START --&gt;</code> marker in <code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-gray-300 text-xs">index.html</code> to drop in your feature.
-                </p>
             </div>
+            <div id="materials-list" class="materials-list"></div>
         </section>
         <!-- TAB 2 CONTENT END -->
 
     </main>
 
     <!-- Minimal Footer -->
-    <footer class="border-t border-[#30363d]/60 mt-auto">
-        <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-500">
-            <p>USAAIO Prep Tool &bull; Dark Mode</p>
-            <p class="text-gray-600">Hosted on GitHub Pages</p>
+    <footer class="site-footer mt-auto">
+        <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+            <p id="storage-note">Your changes are saved in this browser only.</p>
+            <p>Hosted on GitHub Pages</p>
         </div>
     </footer>
+
+    <!-- ===================== Dialogs (Developer mode) ===================== -->
+
+    <dialog id="item-dialog" class="sheet" aria-labelledby="item-dialog-title">
+        <form id="item-form" novalidate>
+            <h2 id="item-dialog-title" class="sheet-title">Add a slide or video</h2>
+
+            <fieldset class="type-picker">
+                <legend class="field-label">Type</legend>
+                <label><input type="radio" name="type" value="slide" checked><span>Slide</span></label>
+                <label><input type="radio" name="type" value="youtube"><span>YouTube</span></label>
+                <label><input type="radio" name="type" value="video"><span>Recording</span></label>
+                <label><input type="radio" name="type" value="link"><span>Web page</span></label>
+            </fieldset>
+
+            <label class="field">
+                <span class="field-label">Title</span>
+                <input name="title" type="text" maxlength="140" autocomplete="off" autofocus>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Folder</span>
+                <select name="folder"></select>
+            </label>
+            <label class="field" id="new-folder-row" hidden>
+                <span class="field-label">New folder name</span>
+                <input name="newFolder" type="text" maxlength="80" autocomplete="off">
+            </label>
+
+            <div data-for="slide">
+                <label class="field">
+                    <span class="field-label">Slide text</span>
+                    <textarea name="body" rows="7"></textarea>
+                    <small class="field-hint">Leave a blank line between paragraphs. Start a line with “- ” for a bullet or “1. ” for a numbered list. **bold** and `code` work too.</small>
+                </label>
+                <label class="field">
+                    <span class="field-label">Image link <em>optional</em></span>
+                    <input name="image" type="url" inputmode="url" placeholder="https://…" autocomplete="off">
+                </label>
+            </div>
+
+            <div data-for="youtube" hidden>
+                <label class="field">
+                    <span class="field-label">YouTube link</span>
+                    <input name="youtube" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+                    <small class="field-hint">A link with a start time (…&amp;t=90) starts the video there.</small>
+                </label>
+            </div>
+
+            <div data-for="video" hidden>
+                <label class="field">
+                    <span class="field-label">Video file</span>
+                    <input name="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*">
+                    <small class="field-hint" id="current-file" hidden></small>
+                    <small class="field-hint">The file stays in this browser. It isn’t uploaded anywhere.</small>
+                </label>
+                <label class="field">
+                    <span class="field-label">Or a link to a video file <em>optional</em></span>
+                    <input name="videoUrl" type="url" inputmode="url" placeholder="https://…/lecture.mp4" autocomplete="off">
+                </label>
+            </div>
+
+            <div data-for="link" hidden>
+                <label class="field">
+                    <span class="field-label">Address</span>
+                    <input name="link" type="url" inputmode="url" placeholder="https://…" autocomplete="off">
+                </label>
+                <label class="check">
+                    <input name="embed" type="checkbox">
+                    <span>Show it inside the page <small class="field-hint">Google Slides, Docs and Drive links work. Many other sites don’t allow it.</small></span>
+                </label>
+            </div>
+
+            <label class="field">
+                <span class="field-label">Notes <em>optional</em></span>
+                <textarea name="notes" rows="3"></textarea>
+            </label>
+
+            <p class="form-error" role="alert" hidden></p>
+            <p class="field-hint" id="item-saving" hidden>Storing the recording…</p>
+
+            <div class="sheet-actions">
+                <button type="button" id="item-delete" class="btn-quiet danger" hidden>Delete</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn-quiet" data-close>Cancel</button>
+                <button type="submit" class="btn">Save</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="folder-dialog" class="sheet sheet-small" aria-labelledby="folder-dialog-title">
+        <form id="folder-form" novalidate>
+            <h2 id="folder-dialog-title" class="sheet-title">New folder</h2>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" type="text" maxlength="80" autocomplete="off" autofocus>
+            </label>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="sheet-actions">
+                <button type="button" id="folder-delete" class="btn-quiet danger" hidden>Delete</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn-quiet" data-close>Cancel</button>
+                <button type="submit" class="btn">Save</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="material-dialog" class="sheet" aria-labelledby="material-dialog-title">
+        <form id="material-form" novalidate>
+            <h2 id="material-dialog-title" class="sheet-title">Add a link</h2>
+            <label class="field">
+                <span class="field-label">Address</span>
+                <input name="url" type="url" inputmode="url" placeholder="https://…" autocomplete="off" autofocus>
+            </label>
+            <label class="field">
+                <span class="field-label">Title</span>
+                <input name="title" type="text" maxlength="140" autocomplete="off">
+            </label>
+            <label class="field">
+                <span class="field-label">Category</span>
+                <input name="category" type="text" maxlength="60" list="material-categories" placeholder="Courses, Books, …" autocomplete="off">
+                <datalist id="material-categories"></datalist>
+            </label>
+            <label class="field">
+                <span class="field-label">Note <em>optional</em></span>
+                <textarea name="note" rows="2" maxlength="400"></textarea>
+            </label>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="sheet-actions">
+                <button type="button" id="material-delete" class="btn-quiet danger" hidden>Delete</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn-quiet" data-close>Cancel</button>
+                <button type="submit" class="btn">Save</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="workspace-dialog" class="sheet" aria-labelledby="workspace-dialog-title">
+        <form id="workspace-form" novalidate>
+            <h2 id="workspace-dialog-title" class="sheet-title">Workspace</h2>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" type="text" maxlength="60" autocomplete="off">
+            </label>
+
+            <div class="sheet-section">
+                <h3 class="field-label">Your copy</h3>
+                <p class="field-hint">Everything here lives in this browser. Export a copy to back it up or to move it to another computer, then import it there.</p>
+                <p class="field-hint" id="storage-usage"></p>
+                <p class="field-hint">Uploaded recordings aren’t included in exports.</p>
+                <div class="button-row">
+                    <button type="button" id="export-btn" class="btn-quiet bordered">Export</button>
+                    <button type="button" id="import-btn" class="btn-quiet bordered">Import…</button>
+                    <input type="file" id="import-file" accept="application/json,.json" hidden>
+                </div>
+            </div>
+
+            <div class="sheet-section">
+                <h3 class="field-label">Start over</h3>
+                <p class="field-hint">Go back to the original template. This deletes your changes in this browser.</p>
+                <div class="button-row">
+                    <button type="button" id="reset-btn" class="btn-quiet bordered danger">Reset to template</button>
+                </div>
+            </div>
+
+            <p class="form-error" role="alert" hidden></p>
+            <div class="sheet-actions">
+                <span class="spacer"></span>
+                <button type="button" class="btn-quiet" data-close>Close</button>
+                <button type="submit" class="btn">Save name</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Interactive Tab Switching & URL Hash Sync -->
     <script>
@@ -286,5 +456,9 @@
             });
         });
     </script>
+
+    <!-- The template every visitor starts from, then the app -->
+    <script src="js/template.js"></script>
+    <script src="js/app.js"></script>
 </body>
 </html>
