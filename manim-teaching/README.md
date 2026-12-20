@@ -23,6 +23,7 @@ The first run renders every lecture marked for the website, so it takes longest.
 quality and click *Upload and render*. The page follows the render and shows the error if it fails. It
 also lists every lecture with *Render again*, *Edit* (title, author, description, quality, on the
 website or not) and *Delete*. Only people who can push to the repository can use it.
+The top of the page explains what a Manim lecture file is, with a short example, for people new to Manim.
 
 It accepts:
 
