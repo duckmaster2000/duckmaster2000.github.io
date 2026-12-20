@@ -40,3 +40,7 @@ Work on branch `overnight-improvements`. Nothing is pushed, and main is untouche
   - The splitter's dotted grip is gone. The handle is still draggable.
   - New shortcuts: Space for next, Ctrl/⌘+1 and Ctrl/⌘+2 for the two tabs. The Previous/Next buttons have tooltips, and the README key table is updated.
   - Up/Down are left unmapped on purpose: a window-wide shortcut would steal scrolling from the Study materials list.
+- 2026-12-19, round 6: checked the README by following it in a fresh clone of the branch. `app.py` and `python -m prep` both start, and the tests pass, with the 6 Manim tests skipped because `manim/` isn't in git. The code uses nothing newer than Python 3.10, which matches the README. Fixed the README:
+  - It claimed the template's slideshow is included. It now explains that `manim/linear_regression` isn't in git and what a fresh copy shows.
+  - Added "If something goes wrong": the iCloud hidden-file Qt plugin error, links that don't open, and damaged save files.
+  - The README is the only change; reinstalling packages to check the setup steps would have gone over the 200 MB install limit, so I reused the existing venv.

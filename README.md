@@ -55,7 +55,9 @@ Changes save automatically.
 
 ### Manim slideshows
 
-A slideshow is a folder rendered by Manim Teaching, holding a `manifest.json` and one clip per step. The template includes one in `manim/linear_regression`. To add your own:
+A slideshow is a folder rendered by Manim Teaching, holding a `manifest.json` and one clip per step. The template's slideshow, Linear Regression and Basis Expansion, expects its folder at `manim/linear_regression`. That folder isn't in git (it is about 50 MB of video), so on a fresh copy the item says it couldn't be loaded until you put the rendered folder there.
+
+To add your own:
 
 1. Copy the rendered lecture folder into `manim/`.
 2. In Developer mode, add a Manim item and choose that folder.
@@ -67,6 +69,14 @@ A slideshow is a folder rendered by Manim Teaching, holding a `manifest.json` an
 - Linux: `~/.local/share/USAAIO Prep/USAAIO Prep/workspace.json`
 
 Workspace → Show folder opens it.
+
+## If something goes wrong
+
+**"Could not find the Qt platform plugin"** (macOS). iCloud can mark files in a synced folder as hidden, and Qt then skips them. The app clears the flag when it starts. If you still see this, the virtual environment is probably being synced: make it in `.venv.nosync` as shown above, or run `chflags -R nohidden .venv.nosync`.
+
+**A video or web page doesn't open.** These open in your default browser or video player, so check that one is set.
+
+**Your copy got damaged.** If the saved file can't be read, the app keeps it as `workspace.unreadable-<date>.json` in the data folder and starts from the template. Nothing is deleted.
 
 ## Tests
 
