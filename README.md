@@ -29,11 +29,12 @@ The `.nosync` name stops iCloud from syncing the virtual environment when the fo
 
 | Key | Action |
 | --- | --- |
-| → or Page Down | Next step or item |
+| → , Space or Page Down | Next step or item |
 | ← or Page Up | Previous step or item |
 | F or F11 | Full screen |
 | Esc | Leave full screen |
 | Ctrl+E (⌘E on a Mac) | Switch between Presenter and Developer |
+| Ctrl+1 / Ctrl+2 (⌘1 / ⌘2) | Lessons / Study materials |
 
 **Developer mode** is for building. You can:
 

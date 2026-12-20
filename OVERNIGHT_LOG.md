@@ -32,3 +32,11 @@ Work on branch `overnight-improvements`. Nothing is pushed, and main is untouche
   - Showing the slideshow's section menu, and the dialogs' Delete button, before they had a parent opened each as a separate window for a moment. That window stole focus, so the arrow keys stopped working once a slideshow opened. The new tests fail on the old code.
   - A `templateVersion` of Infinity in a save file crashed loading with OverflowError.
   - Nothing outstanding.
+- 2026-12-19, round 5: UI polish, checked with screenshots at 820, 1240 and 1600 px wide.
+  - At narrow widths the Developer header squeezed the mode labels ("resente", "evelope"). The labels now keep their size and the subtitle hides first.
+  - The add dialog stretched short pages (e.g. Manim) to the height of the slide page, leaving big gaps. It now fits the selected type.
+  - The slideshow's status line repeated the section name shown in the menu beside it. Removed, and the menu is capped at 300 px.
+  - A slideshow at rest on its first step showed only a dark box, because the first frame is empty background. It now shows a quiet "Click or press → to start".
+  - The splitter's dotted grip is gone. The handle is still draggable.
+  - New shortcuts: Space for next, Ctrl/⌘+1 and Ctrl/⌘+2 for the two tabs. The Previous/Next buttons have tooltips, and the README key table is updated.
+  - Up/Down are left unmapped on purpose: a window-wide shortcut would steal scrolling from the Study materials list.

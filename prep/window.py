@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                               QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSplitter,
+                               QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
                                QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import store
@@ -84,6 +84,7 @@ class Window(QMainWindow):
         self.brand.setObjectName("brand")
         sub = QLabel("USA Artificial Intelligence Olympiad")
         sub.setObjectName("brandSub")
+        self.brand_sub = sub
         h.addWidget(self.brand)
         h.addSpacing(6)
         h.addWidget(sub)
@@ -108,6 +109,7 @@ class Window(QMainWindow):
             b.setCheckable(True)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.setProperty("key", key)
+            b.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)  # never squeeze the labels
             self.mode_group.addButton(b)
             sl.addWidget(b)
         self.mode_group.buttonClicked.connect(lambda b: self.set_mode(b.property("key")))
@@ -188,8 +190,8 @@ class Window(QMainWindow):
         vv.addWidget(self.notes)
         vv.addWidget(hline())
         nav = QHBoxLayout()
-        self.prev_btn = button("← Previous", "quiet", lambda: self.step(-1))
-        self.next_btn = button("Next →", "quiet", lambda: self.step(1))
+        self.prev_btn = button("← Previous", "quiet", lambda: self.step(-1), "Previous item")
+        self.next_btn = button("Next →", "quiet", lambda: self.step(1), "Next item  (→ steps through a slideshow first)")
         self.edit_btn = button("Edit", "quiet", self.edit_selected)
         self.full_btn = button("Full screen", "quiet", self.toggle_present, "Full screen (F)")
         for b in (self.prev_btn, self.next_btn, self.edit_btn, self.full_btn):
@@ -225,11 +227,13 @@ class Window(QMainWindow):
                 s = QShortcut(QKeySequence(k), self)
                 s.setContext(Qt.ShortcutContext.WindowShortcut)
                 s.activated.connect(fn)
-        sc(["Right", "PgDown"], lambda: self._arrow(1))
+        sc(["Right", "PgDown", "Space"], lambda: self._arrow(1))
         sc(["Left", "PgUp"], lambda: self._arrow(-1))
         sc(["F", "F11"], lambda: self.toggle_present() if self.pages.currentIndex() == 0 else None)
         sc(["Escape"], lambda: self.toggle_present() if self.presenting else None)
         sc(["Ctrl+E"], lambda: self.set_mode("presenter" if self.mode == "developer" else "developer"))
+        sc(["Ctrl+1"], lambda: self.switch_tab(0) if not self.presenting else None)
+        sc(["Ctrl+2"], lambda: self.switch_tab(1) if not self.presenting else None)
 
     # ------------------------------------------------------------ state helpers
     # QSettings hands values back in backend-dependent types (a one-item list can come back as a
@@ -286,6 +290,7 @@ class Window(QMainWindow):
         for b in self.mode_group.buttons():
             b.setChecked(b.property("key") == self.mode)
         self.workspace_btn.setVisible(dev)
+        self.brand_sub.setVisible(self.width() >= (1100 if dev else 960))
         self.lessons_dev.setVisible(dev and not self.presenting)
         self.materials_dev.setVisible(dev)
         self.render_tree()
@@ -761,6 +766,11 @@ class Window(QMainWindow):
         self.save()
         self.render_all()
         self.toast(message)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        # the subtitle is the first thing to go when the header gets crowded
+        self.brand_sub.setVisible(self.width() >= (1100 if self.mode == "developer" else 960))
 
     def closeEvent(self, e):
         if self.player is not None:

@@ -308,7 +308,13 @@ class Screen(QWidget):
         super().__init__(parent)
         self.bg = QColor(bg)
         self.image: QImage | None = None
+        self.hint = ""  # drawn over the frame, e.g. before the first step
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def set_hint(self, text: str):
+        if text != self.hint:
+            self.hint = text
+            self.update()
 
     def set_image(self, img: QImage):
         self.image = img
@@ -324,6 +330,13 @@ class Screen(QWidget):
         p.fillRect(self.rect(), self.bg)
         if self.image is not None:
             p.drawImage(fit_rect(self.image.width(), self.image.height(), QRectF(self.rect())), self.image)
+        if self.hint:
+            f = QFont(self.font())
+            f.setPixelSize(max(12, min(16, self.height() // 28)))
+            p.setFont(f)
+            p.setPen(QColor(255, 255, 255, 150))
+            p.drawText(QRectF(self.rect()).adjusted(0, 0, 0, -self.height() * 0.06),
+                       Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom, self.hint)
         p.end()
 
 
@@ -538,6 +551,8 @@ class ManimPlayer(QWidget):
         self.info.setObjectName("muted")
         self.beats = QComboBox()
         self.beats.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.beats.setMaximumWidth(300)
+        self.beats.setToolTip("Jump to a section")
         self.beat_list = list(m["beats"])
         for b in self.beat_list:
             self.beats.addItem(b.get("title") or f"Section {b.get('index', 0) + 1}")
@@ -640,7 +655,10 @@ class ManimPlayer(QWidget):
     def _update(self):
         self.progress.set_fraction(self.pos / self.n)
         bi, b = self._beat_of(max(0, self.pos - 1))
-        self.info.setText(f"Slide {max(self.pos, 1)} of {self.n}" + (f"  ·  {b.get('title')}" if b and b.get("title") else ""))
+        # the section menu already names the section; name it here only when there is no menu
+        title = b.get("title") if b and not self.beat_list else None
+        self.info.setText(f"Slide {max(self.pos, 1)} of {self.n}" + (f"  ·  {title}" if title else ""))
+        self.screen.set_hint("Click or press → to start" if self.pos == 0 and not self.playing else "")
         if bi is not None:
             self.beats.blockSignals(True)
             self.beats.setCurrentIndex(bi)

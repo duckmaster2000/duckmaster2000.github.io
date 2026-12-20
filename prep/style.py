@@ -92,6 +92,7 @@ QTreeWidget::item:selected {{ color: {C['ink']}; background: {C['raised']}; bord
 QTreeView::branch, QTreeView::branch:selected, QTreeView::branch:hover {{ background: transparent; border: none; }}
 
 QScrollArea {{ border: none; background: transparent; }}
+QSplitter::handle {{ background: transparent; image: none; }}
 QScrollBar:vertical {{ background: {C['bg']}; width: 10px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {C['line_strong']}; border-radius: 4px; min-height: 30px; margin: 2px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}

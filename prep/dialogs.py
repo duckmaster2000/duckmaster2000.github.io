@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel,
-                               QLineEdit, QPlainTextEdit, QPushButton, QRadioButton, QStackedWidget,
+                               QLineEdit, QPlainTextEdit, QPushButton, QRadioButton,
                                QVBoxLayout, QWidget)
 
 from . import store
@@ -144,7 +144,11 @@ class ItemDialog(Sheet):
         self.folder.currentIndexChanged.connect(self._sync_folder)
 
         # per-type fields
-        self.stack = QStackedWidget()
+        # a plain box, not a QStackedWidget: that sizes itself to its tallest page, which left big
+        # gaps on the short pages
+        self.stack = QWidget()
+        stack_lay = QVBoxLayout(self.stack)
+        stack_lay.setContentsMargins(0, 0, 0, 0)
         self.pages = {}
         for key in store.TYPES:
             page = QWidget()
@@ -152,7 +156,7 @@ class ItemDialog(Sheet):
             v.setContentsMargins(0, 0, 0, 0)
             v.setSpacing(6)
             self.pages[key] = (page, v)
-            self.stack.addWidget(page)
+            stack_lay.addWidget(page)
         self.body.addWidget(self.stack)
 
         v = self.pages["slide"][1]
@@ -238,7 +242,6 @@ class ItemDialog(Sheet):
         return b.property("key") if b else "slide"
 
     def _sync_type(self):
-        self.stack.setCurrentWidget(self.pages[self.type_key()][0])
         for key, (page, _) in self.pages.items():
             page.setVisible(key == self.type_key())
         self.stack.adjustSize()

@@ -136,6 +136,9 @@ class Shortcuts(WindowTest):
         self.assertEqual(self.w.selected, ids[1])
         self.key(Qt.Key.Key_PageDown)
         self.assertEqual(self.w.selected, ids[2])
+        self.w.select(ids[1])
+        self.key(Qt.Key.Key_Space)
+        self.assertEqual(self.w.selected, ids[2])
         self.key(Qt.Key.Key_Left)
         self.key(Qt.Key.Key_PageUp)
         self.key(Qt.Key.Key_Left)  # already first
@@ -159,6 +162,12 @@ class Shortcuts(WindowTest):
         self.assertIs(app().activeWindow(), self.w)
         self.key(Qt.Key.Key_Left)  # slideshow at its first step: goes to the previous item
         self.assertEqual(self.w.selected, ids[manim - 1])
+
+    def test_tab_keys(self):
+        self.key(Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(self.w.pages.currentIndex(), 1)
+        self.key(Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(self.w.pages.currentIndex(), 0)
 
     def test_ignored_on_study_materials(self):
         self.w.switch_tab(1)
