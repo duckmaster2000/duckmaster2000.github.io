@@ -145,6 +145,20 @@ QCheckBox::indicator:disabled {{ border-color: {C['line_strong']}; }}
 #renderLog {{ color: {C['ink2']}; }}
 QProgressBar#renderBar {{ background: {C['sunken']}; border: none; border-radius: 2px; min-height: 4px; max-height: 4px; }}
 QProgressBar#renderBar::chunk {{ background: {C['accent']}; border-radius: 2px; }}
+#search {{ padding: 5px 8px; font-size: 13px; }}
+#talkClock {{ color: {C['muted']}; font-size: 12px; }}
+#blackCover {{ background: #000000; }}
+#presenter {{ background: {C['bg']}; }}
+#presLabel {{ color: {C['faint']}; font-size: 11px; font-weight: 600; letter-spacing: 1px; }}
+#presSection {{ font-family: '{s}'; font-size: 22px; font-weight: 600; }}
+#presClock {{ font-size: 40px; font-weight: 600; }}
+#presWall {{ color: {C['ink2']}; font-size: 22px; }}
+#presNotes {{ background: {C['sunken']}; border: 1px solid {C['line']}; border-radius: 6px; padding: 8px;
+    color: {C['ink2']}; font-size: 15px; }}
+QListWidget#beatList {{ background: {C['sunken']}; border: 1px solid {C['line_strong']}; border-radius: 6px;
+    font-size: 14px; }}
+QListWidget#beatList::item {{ padding: 5px 6px; }}
+QListWidget#beatList::item:selected {{ background: {C['line_strong']}; color: {C['ink']}; }}
 #toast {{ background: {C['ink']}; color: {C['bg']}; border-radius: 6px; padding: 8px 14px; font-size: 13px; }}
 """
 

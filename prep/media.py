@@ -13,11 +13,12 @@ from pathlib import Path
 
 import av
 import shiboken6
-from PySide6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSettings, QSize, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import (QAbstractTextDocumentLayout, QColor, QDesktopServices, QFont, QImage, QPainter, QPalette,
                            QPen, QTextDocument)
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
-from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+                               QPushButton, QSizePolicy,
                                QVBoxLayout, QWidget)
 
 from . import store
@@ -365,16 +366,27 @@ class Message(QWidget):
 
 
 # ---------------------------------------------------------------- Manim slideshow
+#
+# Same navigation as Manim Teaching's own player. `pos` = slides played, at rest. Next plays clip
+# `pos` forward; Back plays clip `pos-1` BACKWARDS, decoded on the fly (the clips are packaged
+# with short closed GOPs, so any stretch can be decoded on its own). A key during an animation
+# never waits for it:
+#
+#     next  while playing forward   -> skip to its end and start the next clip
+#     next  while playing backward  -> turn around and play forward from here
+#     back  while playing forward   -> turn around and play backward from here
+#     back  while playing backward  -> skip to its start and reverse the clip before
 
 
 class _Signals(QObject):
-    frame = Signal(int, QImage)        # token, image
-    done = Signal(int)                 # token: clip finished playing
+    frame = Signal(int, QImage, float)  # token, image, its time in the clip
+    done = Signal(int)                  # token: clip finished playing
     failed = Signal(int, str)
+    preview = Signal(int, QImage)       # slide index, its end state (for the presenter view)
 
 
 class Screen(QWidget):
-    """Draws the current frame, letterboxed."""
+    """Draws the current frame, letterboxed. Can go black, and says when it is paused."""
 
     clicked = Signal()
 
@@ -383,6 +395,8 @@ class Screen(QWidget):
         self.bg = QColor(bg)
         self.image: QImage | None = None
         self.hint = ""  # drawn over the frame, e.g. before the first step
+        self.black = False
+        self.paused = False
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def set_hint(self, text: str):
@@ -390,9 +404,14 @@ class Screen(QWidget):
             self.hint = text
             self.update()
 
-    def set_image(self, img: QImage):
+    def set_image(self, img: QImage | None):
         self.image = img
         self.update()
+
+    def set_state(self, black: bool, paused: bool):
+        if (black, paused) != (self.black, self.paused):
+            self.black, self.paused = black, paused
+            self.update()
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
@@ -400,17 +419,25 @@ class Screen(QWidget):
 
     def paintEvent(self, e):
         p = QPainter(self)
+        if self.black:
+            p.fillRect(self.rect(), QColor("#000000"))
+            p.end()
+            return
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.fillRect(self.rect(), self.bg)
         if self.image is not None:
             p.drawImage(fit_rect(self.image.width(), self.image.height(), QRectF(self.rect())), self.image)
+        f = QFont(self.font())
+        f.setPixelSize(max(12, min(16, self.height() // 28)))
+        p.setFont(f)
         if self.hint:
-            f = QFont(self.font())
-            f.setPixelSize(max(12, min(16, self.height() // 28)))
-            p.setFont(f)
             p.setPen(QColor(255, 255, 255, 150))
             p.drawText(QRectF(self.rect()).adjusted(0, 0, 0, -self.height() * 0.06),
                        Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom, self.hint)
+        if self.paused:
+            p.setPen(QColor(255, 255, 255, 190))
+            p.drawText(QRectF(self.rect()).adjusted(14, 10, 0, 0),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "Paused")
         p.end()
 
 
@@ -423,15 +450,22 @@ class ProgressBar(QWidget):
         self.ticks: list[float] = []
         self.setFixedHeight(16)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Jump to a point in the lecture")
+        self.setToolTip("Jump to a point in the lecture (near a mark: the start of that section)")
 
     def set_fraction(self, f: float):
-        self.fraction = max(0.0, min(1.0, f))
-        self.update()
+        f = max(0.0, min(1.0, f))
+        if f != self.fraction:
+            self.fraction = f
+            self.update()
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton and self.width() > 0:
-            self.seek.emit(max(0.0, min(1.0, e.position().x() / self.width())))
+            x = e.position().x()
+            for t in self.ticks:  # within 6 px of a section mark: snap to it
+                if abs(t * self.width() - x) < 6:
+                    self.seek.emit(t)
+                    return
+            self.seek.emit(max(0.0, min(1.0, x / self.width())))
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -457,7 +491,8 @@ class ProgressBar(QWidget):
 
 
 class _FrameCache:
-    """Last frame of recently played clips, shared with worker threads."""
+    """Start and end frames of recently shown clips, shared with worker threads.
+    Key i = the last frame of clip i, -(i + 1) = its first frame."""
 
     def __init__(self, size: int = 24):
         self.size = size
@@ -479,55 +514,203 @@ class _FrameCache:
                 self.frames.popitem(last=False)
 
 
-def _play_clip(i: int, path: str, sig: "_Signals", cache: _FrameCache, token: int, stop: threading.Event):
-    """Decode clip i in real time, emitting each frame. Runs in a worker thread."""
-    last = None
+class _Clip:
+    """One slide's video held in memory as packets, split into GOPs, so it can be decoded from any
+    point, forwards or backwards. (After Manim Teaching's app/engine.py.)"""
+
+    def __init__(self, path: str):
+        with av.open(path) as con:
+            st = con.streams.video[0]
+            cc = st.codec_context
+            self.codec = cc.name
+            self.extradata = bytes(cc.extradata or b"")
+            self.tb = float(st.time_base)
+            self.packets = [(bytes(p), p.pts, p.dts, p.is_keyframe) for p in con.demux(st) if p.size]
+        if not self.packets or any(pk[1] is None for pk in self.packets):
+            raise ValueError("no video frames")
+        self.gops: list[list[int]] = []
+        for i, pk in enumerate(self.packets):
+            if pk[3] or not self.gops:
+                self.gops.append([i, i + 1])
+            else:
+                self.gops[-1][1] = i + 1
+        pts = sorted(pk[1] for pk in self.packets)
+        self.pts0 = pts[0]
+        self.t_last = (pts[-1] - self.pts0) * self.tb
+        self.nbytes = sum(len(pk[0]) for pk in self.packets)
+
+    def _ctx(self):
+        ctx = av.CodecContext.create(self.codec, "r")
+        if self.extradata:
+            ctx.extradata = self.extradata
+        ctx.open()
+        return ctx
+
+    def _packet(self, pk):
+        p = av.Packet(pk[0])
+        p.pts, p.dts = pk[1], pk[2]
+        return p
+
+    def t_of(self, frame) -> float:
+        return (frame.pts - self.pts0) * self.tb
+
+    def decode_gop(self, g: int) -> list:
+        a, b = self.gops[g]
+        ctx = self._ctx()
+        frames = []
+        for pk in self.packets[a:b]:
+            frames.extend(ctx.decode(self._packet(pk)))
+        frames.extend(ctx.decode(None))
+        frames.sort(key=lambda f: f.pts)
+        return frames
+
+    def gop_at(self, t: float) -> int:
+        pts = t / self.tb + self.pts0
+        best = 0
+        for g, (a, _b) in enumerate(self.gops):
+            if self.packets[a][1] <= pts + 1e-6:
+                best = g
+        return best
+
+    def forward(self, start_t: float):
+        for g in range(self.gop_at(start_t), len(self.gops)):
+            for f in self.decode_gop(g):
+                t = self.t_of(f)
+                if t >= start_t - 1e-6:
+                    yield t, f
+
+    def backward(self, start_t: float):
+        for g in range(self.gop_at(start_t), -1, -1):
+            for f in reversed(self.decode_gop(g)):
+                t = self.t_of(f)
+                if t <= start_t + 1e-6:
+                    yield t, f
+
+    def first_frame(self):
+        return self.decode_gop(0)[0]
+
+    def last_frame(self):
+        return self.decode_gop(len(self.gops) - 1)[-1]
+
+
+class _ClipStore:
+    """The last few clips read from disk, shared by the player's threads."""
+
+    def __init__(self, size: int = 8):
+        self.size = size
+        self.lock = threading.Lock()
+        self.clips: OrderedDict[str, _Clip] = OrderedDict()
+
+    def get(self, path: str) -> _Clip:
+        with self.lock:
+            c = self.clips.get(path)
+            if c is not None:
+                self.clips.move_to_end(path)
+                return c
+        c = _Clip(path)
+        with self.lock:
+            self.clips[path] = c
+            while len(self.clips) > self.size:
+                self.clips.popitem(last=False)
+        return c
+
+
+class _Pacer:
+    """Real-time clock for one clip's playback that can be paused (from the main thread)."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.t0: float | None = None
+        self.paused_at: float | None = None
+        self.shift = 0.0
+
+    @property
+    def paused(self) -> bool:
+        return self.paused_at is not None
+
+    def pause(self):
+        with self.lock:
+            if self.paused_at is None:
+                self.paused_at = time.monotonic()
+
+    def resume(self):
+        with self.lock:
+            if self.paused_at is not None:
+                self.shift += time.monotonic() - self.paused_at
+                self.paused_at = None
+
+    def wait(self, offset: float, stop: threading.Event) -> float | None:
+        """Wait until `offset` seconds into the playback (paused time not counted).
+        Returns how late that is, or None if stopped."""
+        while True:
+            if stop.is_set():
+                return None
+            with self.lock:
+                paused = self.paused_at is not None
+                if not paused:
+                    now = time.monotonic()
+                    if self.t0 is None:
+                        self.t0 = now - offset
+                    delay = self.t0 + self.shift + offset - now
+            if paused:
+                stop.wait(0.02)
+            elif delay <= 0:
+                return -delay
+            else:
+                stop.wait(min(delay, 0.05))
+
+
+def _play_clip(i: int, path: str, direction: int, start_t: float | None, pacer: _Pacer, clips: _ClipStore,
+               sig: _Signals, cache: _FrameCache, token: int, stop: threading.Event):
+    """Play clip i forward (direction 1) or backward (-1) from start_t (None: from its start or end),
+    in real time, emitting each frame. Frames that are already late are skipped, never the last one.
+    Runs in the decoder thread."""
     try:
-        with av.open(path) as c:
-            t0 = time.monotonic()
-            for frame in c.decode(video=0):
-                if stop.is_set():
-                    return
-                img = frame_to_qimage(frame)
-                last = img
-                delay = (frame.time or 0) - (time.monotonic() - t0)
-                if delay > 0 and stop.wait(delay):
-                    return
-                sig.frame.emit(token, img)
+        clip = clips.get(path)
+        if start_t is None:
+            start_t = 0.0 if direction > 0 else clip.t_last
+        start_t = max(0.0, min(start_t, clip.t_last))
+        frames = clip.forward(start_t) if direction > 0 else clip.backward(start_t)
+        last = last_t = img = None
+        for t, f in frames:
+            late = pacer.wait(abs(t - start_t), stop)
+            if late is None:
+                return
+            last, last_t, img = f, t, None
+            if late > 0.06:  # behind: drop this frame rather than slow the animation down
+                continue
+            img = frame_to_qimage(f)
+            sig.frame.emit(token, img, t)
+        if last is None:
+            raise ValueError("no frames")
+        if img is None:
+            img = frame_to_qimage(last)
+            sig.frame.emit(token, img, last_t)
+        cache.put(i if direction > 0 else -(i + 1), img)
     except Exception as e:  # noqa: BLE001  (missing or broken clip)
         if not stop.is_set():
             sig.failed.emit(token, f"Couldn't play clip {i:03d}: {e}")
         return
-    if last is not None:
-        cache.put(i, last)
     if not stop.is_set():
         sig.done.emit(token)
 
 
-def _rest_frame(i: int, path: str, at_end: bool, sig: "_Signals", cache: _FrameCache, token: int,
-                stop: threading.Event):
-    """Emit the first (or last) frame of clip i. Runs in a worker thread."""
-    img = cache.get(i) if at_end else None
+def _rest_frame(i: int, path: str, at_end: bool, clips: _ClipStore, sig: _Signals, cache: _FrameCache,
+                token: int, stop: threading.Event):
+    """Emit the first (or last) frame of clip i. Runs in the decoder thread."""
+    key = i if at_end else -(i + 1)
+    img = cache.get(key)
     if img is None:
         try:
-            with av.open(path) as c:
-                last = None
-                for frame in c.decode(video=0):
-                    if stop.is_set():
-                        return
-                    last = frame
-                    if not at_end:
-                        break
-                if last is not None:
-                    img = frame_to_qimage(last)
-                    if at_end:
-                        cache.put(i, img)
+            clip = clips.get(path)
+            img = frame_to_qimage(clip.last_frame() if at_end else clip.first_frame())
+            cache.put(key, img)
         except Exception as e:  # noqa: BLE001
             if not stop.is_set():
                 sig.failed.emit(token, f"Couldn't open clip {i:03d}: {e}")
             return
-    if img is not None and not stop.is_set():
-        sig.frame.emit(token, img)
+    if not stop.is_set():
+        sig.frame.emit(token, img, -1.0)
 
 
 class _Decoder:
@@ -582,56 +765,164 @@ class _Decoder:
                 self.running_stop = None
 
 
-def pick_variant(folder: Path, variants: dict) -> str:
-    """The copy to play: the sharpest one up to 720p (software decoding keeps up with it), else the smallest.
+def _variant_height(v: dict) -> int:
+    h = v.get("height")
+    return h if isinstance(h, int) and not isinstance(h, bool) and h > 0 else 10 ** 6
 
-    Manim Teaching's high-quality renders list 1080p60 first and add a 720p30 copy for exactly this.
-    """
-    def height(k):
-        h = variants[k].get("height")
-        return h if isinstance(h, int) and not isinstance(h, bool) and h > 0 else 10 ** 6
 
+def available_variants(folder: Path, variants: dict) -> list[str]:
+    """The qualities whose clips are there, sharpest first."""
     have = [k for k in variants if (folder / str(variants[k].get("dir", "")).strip("/")).is_dir()] or list(variants)
-    small = [k for k in have if height(k) <= 720]
-    return max(small, key=height) if small else min(have, key=height)
+    return sorted(have, key=lambda k: -_variant_height(variants[k]))
+
+
+def pick_variant(folder: Path, variants: dict, prefer: str = "") -> str:
+    """The copy to play: `prefer` if it's there, else the sharpest one up to 720p (software decoding
+    keeps up with it), else the smallest. Manim Teaching's high-quality renders list 1080p60 first
+    and add a 720p30 copy for exactly this."""
+    have = available_variants(folder, variants)
+    if prefer in have:
+        return prefer
+    small = [k for k in have if _variant_height(variants[k]) <= 720]
+    return max(small, key=lambda k: _variant_height(variants[k])) if small else have[-1]
+
+
+def lecture_facts(manifest: dict) -> str:
+    """"355 slides · 12 min · 54 MB" for a rendered lecture."""
+    n = len(manifest.get("slides", []))
+    secs = sum(s.get("duration", 0) for s in manifest.get("slides", [])
+               if isinstance(s.get("duration", 0), (int, float)) and not isinstance(s.get("duration"), bool))
+    parts = [f"{n} slide{'' if n == 1 else 's'}"]
+    if secs:
+        parts.append(f"{secs / 60:.0f} min" if secs >= 90 else f"{secs:.0f} s")
+    sizes = [v.get("bytes") for v in manifest.get("variants", {}).values()]
+    sizes = [b for b in sizes if isinstance(b, int) and not isinstance(b, bool) and b > 0]
+    if sizes:
+        parts.append(f"{sum(sizes) / 1e6:.0f} MB")
+    return " · ".join(parts)
+
+
+class BeatDialog(QDialog):
+    """Go to a section: type its number or pick it, then Enter."""
+
+    def __init__(self, beats: list[dict], current: int, prefill: str = "", parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Go to section")
+        self.chosen: int | None = None
+        self.resize(440, 520)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(8)
+        head = QLabel("Go to section")
+        head.setObjectName("sheetTitle")
+        lay.addWidget(head)
+        self.edit = QLineEdit(prefill)
+        self.edit.setPlaceholderText("Number or part of the name, then Enter")
+        lay.addWidget(self.edit)
+        self.list = QListWidget()
+        self.list.setObjectName("beatList")
+        for i, b in enumerate(beats):
+            it = QListWidgetItem(f"{b.get('index', i):>3}    {b.get('title') or 'Section'}")
+            it.setData(Qt.ItemDataRole.UserRole, i)
+            it.setData(Qt.ItemDataRole.UserRole + 1, (str(b.get("index", i)), (b.get("title") or "").lower()))
+            self.list.addItem(it)
+        lay.addWidget(self.list, 1)
+        self.list.setCurrentRow(max(0, min(current, self.list.count() - 1)))
+        self.edit.textChanged.connect(self._typed)
+        self.edit.returnPressed.connect(self._accept)
+        self.list.itemActivated.connect(lambda _it: self._accept())
+        self.edit.installEventFilter(self)
+        if prefill:
+            self._typed(prefill)
+        self.edit.setFocus()
+        self.edit.setCursorPosition(len(prefill))
+
+    def eventFilter(self, obj, e):
+        # arrows in the field move through the list
+        if obj is self.edit and e.type() == QEvent.Type.KeyPress and e.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            row = self.list.currentRow() + (1 if e.key() == Qt.Key.Key_Down else -1)
+            if 0 <= row < self.list.count():
+                self.list.setCurrentRow(row)
+            return True
+        return super().eventFilter(obj, e)
+
+    def _typed(self, text: str):
+        text = text.strip().lower()
+        if not text:
+            for i in range(self.list.count()):
+                self.list.item(i).setHidden(False)
+            return
+        first = exact = None
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            number, title = it.data(Qt.ItemDataRole.UserRole + 1)
+            hit = number.startswith(text) if text.isdigit() else text in title
+            it.setHidden(not hit)
+            if hit and first is None:
+                first = i
+            if hit and number == text and exact is None:
+                exact = i
+        target = exact if exact is not None else first
+        if target is not None:
+            self.list.setCurrentRow(target)
+
+    def _accept(self):
+        it = self.list.currentItem()
+        if it is not None and not it.isHidden():
+            self.chosen = it.data(Qt.ItemDataRole.UserRole)
+            self.accept()
 
 
 class ManimPlayer(QWidget):
-    """Plays a lecture rendered by Manim Teaching: one clip per slide (variant dir/NNN.mp4).
+    """Plays a lecture rendered by Manim Teaching: one clip per slide (variant dir/NNN.mp4)."""
 
-    `pos` = slides played. At rest the screen shows the last frame of clip pos-1
-    (or the first frame of clip 0). Clips are decoded with PyAV in a thread.
-    """
+    started = Signal()                 # a clip started playing (the talk clock starts on this)
+    changed = Signal()                 # position, playing, paused or black changed
+    shown = Signal(QImage)             # the picture on screen changed (the presenter view mirrors it)
+    preview_ready = Signal(int, QImage)  # end state of a slide, asked for with request_preview
 
     def __init__(self, item: dict, parent=None):
         super().__init__(parent)
         self.manifest, self.folder = store.load_manifest(item["url"])  # raises ValueError
         m = self.manifest
         self.n = len(m["slides"])
-        self.variant = pick_variant(self.folder, m["variants"])
+        self.variants = available_variants(self.folder, m["variants"])
+        self.variant = pick_variant(self.folder, m["variants"], str(QSettings().value("manim/quality", "") or ""))
         self.clip_dir = self.folder / str(m["variants"][self.variant].get("dir", "")).strip("/")
         bg = m.get("background") if isinstance(m.get("background"), str) and re.fullmatch(r"#[0-9a-fA-F]{3,8}", m.get("background", "")) else "#000000"
-        self.pos = 0
+        self.bg = bg
+        self.pos = 0          # slides played, at rest
+        self.k = 0            # the clip playing (while playing)
+        self.dir = 1          # its direction
+        self.last_t: float | None = None  # time of the last frame shown of that clip
         self.token = 0
         self.playing = False
-        self.cache = _FrameCache()  # last frame of each recently played clip
+        self.paused = False
+        self.black = False
+        self.pacer = _Pacer()
+        self.cache = _FrameCache()  # first and last frames of recently played clips
+        self.clips = _ClipStore()
         self.decoder: _Decoder | None = None
         self.sig = _Signals()
         self.sig.frame.connect(self._on_frame)
         self.sig.done.connect(self._on_done)
         self.sig.failed.connect(self._on_failed)
+        self.sig.preview.connect(self.preview_ready)
 
         self.screen = Screen(bg)
         self.screen.clicked.connect(self.next)
         self.progress = ProgressBar()
-        self.progress.ticks = [b["slide"] / self.n for b in m["beats"]]
-        self.progress.seek.connect(lambda f: self.jump_to(min(self.n - 1, int(f * self.n))))
+        self.beat_list = list(m["beats"])
+        self.progress.ticks = [b["slide"] / self.n for b in self.beat_list]
+        self.progress.seek.connect(lambda f: self.jump_to(min(self.n - 1, int(round(f * self.n, 6)))))
         self.back_btn = QPushButton("← Back")
         self.next_btn = QPushButton("Play next →")
         for b in (self.back_btn, self.next_btn):
             b.setObjectName("quiet")
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.back_btn.setToolTip("Play the slide backwards  (←)")
+        self.next_btn.setToolTip("Play the next slide  (→)")
         self.back_btn.clicked.connect(self.back)
         self.next_btn.clicked.connect(self.next)
         self.info = QLabel()
@@ -639,11 +930,17 @@ class ManimPlayer(QWidget):
         self.beats = QComboBox()
         self.beats.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.beats.setMaximumWidth(300)
-        self.beats.setToolTip("Jump to a section")
-        self.beat_list = list(m["beats"])
+        self.beats.setToolTip("Jump to a section  (G, or type its number)")
         for b in self.beat_list:
             self.beats.addItem(b.get("title") or f"Section {b.get('index', 0) + 1}")
         self.beats.activated.connect(lambda i: self.jump_to(self.beat_list[i]["slide"]))
+        self.quality = QComboBox()
+        self.quality.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.quality.setToolTip("Video quality. The app plays 720p by default: it stays smooth on any computer.")
+        for k in self.variants:
+            self.quality.addItem(k, k)
+        self.quality.setCurrentIndex(max(0, self.quality.findData(self.variant)))
+        self.quality.activated.connect(lambda i: self.set_variant(self.quality.itemData(i)))
 
         self.stage = Stage(self.screen)
         row = QHBoxLayout()
@@ -654,6 +951,7 @@ class ManimPlayer(QWidget):
         row.addWidget(self.info)
         row.addStretch(1)
         row.addWidget(self.beats)
+        row.addWidget(self.quality)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
@@ -662,6 +960,7 @@ class ManimPlayer(QWidget):
         lay.addLayout(row)
         # only now: showing a widget that has no parent yet opens it as its own window
         self.beats.setVisible(bool(self.beat_list))
+        self.quality.setVisible(len(self.variants) > 1)
         self.show_at(0)
 
     # -- clips
@@ -671,94 +970,211 @@ class ManimPlayer(QWidget):
     def clip(self, i: int) -> str:
         return str(self.clip_dir / f"{i:03d}.mp4")
 
-    def _start(self, target, *args):
+    def _submit(self, fn, *args):
         self.token += 1
         if self.decoder is None or self.decoder.closed:
             self.decoder = _Decoder()
-        self.decoder.submit(target, (*args, self.sig, self.cache, self.token), threading.Event())
+        self.decoder.submit(fn, (*args, self.sig, self.cache, self.token), threading.Event())
 
-    def _start_play(self, i: int):
-        self._start(_play_clip, i, self.clip(i))
+    def _play(self, k: int, direction: int, start_t: float | None = None):
+        self.k, self.dir, self.last_t = k, direction, start_t
+        self.playing, self.paused = True, False
+        self.pacer = _Pacer()
+        self._submit(_play_clip, k, self.clip(k), direction, start_t, self.pacer, self.clips)
+        self.started.emit()
+        self._update()
 
-    def _start_rest(self, i: int, at_end: bool):
-        self._start(_rest_frame, i, self.clip(i), at_end)
+    def _rest(self):
+        if self.pos > 0:
+            self._submit(_rest_frame, self.pos - 1, self.clip(self.pos - 1), True, self.clips)
+        else:
+            self._submit(_rest_frame, 0, self.clip(0), False, self.clips)
 
-    def _on_frame(self, token: int, img: QImage):
+    def _on_frame(self, token: int, img: QImage, t: float):
         if token == self.token:
             self.screen.set_image(img)
+            if self.playing and t >= 0:
+                self.last_t = t
+            self.shown.emit(img)
 
     def _on_done(self, token: int):
-        if token == self.token:
-            self.playing = False
-            self._update()
+        if token != self.token:
+            return
+        self.playing = self.paused = False
+        self.pos = self.k + 1 if self.dir > 0 else self.k
+        if self.dir < 0 and self.pos > 0:
+            self._rest()  # the exact resting picture (the same frame, from the cache)
+        self._update()
 
     def _on_failed(self, token: int, msg: str):
         if token == self.token:
-            self.playing = False
+            if self.playing:
+                self.pos = self.k + 1 if self.dir > 0 else self.k
+            self.playing = self.paused = False
+            self._update()
             self.info.setText(msg)
 
-    # -- navigation (same rules as Manim Teaching's player)
+    # -- navigation
     def show_at(self, p: int):
         """Rest after `p` slides, without playing."""
         self.pos = max(0, min(p, self.n))
-        self.playing = False
-        if self.pos > 0:
-            self._start_rest(self.pos - 1, True)
-        else:
-            self._start_rest(0, False)
+        self.playing = self.paused = False
+        self._rest()
         self._update()
 
     def next(self) -> bool:
-        """Play the next clip; during an animation, jump to its end. False at the very end."""
+        """Play the next slide (see the rules above). False at the very end, at rest."""
+        self.black = False
         if self.playing:
-            self.show_at(self.pos)
+            if self.dir > 0:  # skip the rest of this one, start the next
+                self.pos = self.k + 1
+                if self.pos >= self.n:
+                    self.show_at(self.n)
+                else:
+                    self._play(self.pos, 1)
+            else:  # turn around
+                self._play(self.k, 1, self.last_t)
             return True
         if self.pos >= self.n:
+            self._update()
             return False
-        self.playing = True
-        self._start_play(self.pos)
-        self.pos += 1
-        self._update()
+        self._play(self.pos, 1)
         return True
 
     def back(self) -> bool:
-        """Step back one slide (during an animation: back to where it started). False at the start."""
+        """Play the slide before backwards (see the rules above). False at the very start, at rest."""
+        self.black = False
+        if self.playing:
+            if self.dir > 0:  # turn around
+                self._play(self.k, -1, self.last_t)
+            elif self.k > 0:  # skip to its start, reverse the one before
+                self.pos = self.k
+                self._play(self.k - 1, -1)
+            else:
+                self.show_at(0)
+            return True
         if self.pos == 0:
+            self._update()
             return False
-        self.show_at(self.pos - 1)
+        self._play(self.pos - 1, -1)
         return True
 
     def jump_to(self, slide: int):
-        self.show_at(slide)
-        self.next()
+        """Go to `slide` and play it."""
+        self.black = False
+        self.pos = max(0, min(slide, self.n))
+        if self.pos < self.n:
+            self._play(self.pos, 1)
+        else:
+            self.show_at(self.n)
 
-    def _beat_of(self, slide_index: int):
-        s = self.manifest["slides"][slide_index] if 0 <= slide_index < self.n else {}
+    def go_home(self):
+        self.black = False
+        self.show_at(0)
+
+    def go_end(self):
+        self.black = False
+        self.show_at(self.n)
+
+    def toggle_pause(self) -> bool:
+        if not self.playing:
+            return False
+        self.paused = not self.paused
+        self.pacer.pause() if self.paused else self.pacer.resume()
+        self._update()
+        return True
+
+    def toggle_black(self):
+        self.black = not self.black
+        self._update()
+
+    def beat_menu(self, prefill: str = "", parent=None):
+        if not self.beat_list:
+            return
+        dlg = BeatDialog(self.beat_list, self.current_beat(), prefill, parent or self.window())
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.chosen is not None:
+            self.jump_to(self.beat_list[dlg.chosen]["slide"])
+
+    def set_variant(self, key: str):
+        if key not in self.variants or key == self.variant:
+            return
+        self.variant = key
+        self.clip_dir = self.folder / str(self.manifest["variants"][key].get("dir", "")).strip("/")
+        self.cache = _FrameCache()
+        QSettings().setValue("manim/quality", key)
+        self.quality.setCurrentIndex(max(0, self.quality.findData(key)))
+        self.show_at(self.pos)
+
+    # -- what's on screen
+    def current_slide(self) -> int:
+        """The slide on screen, or being played."""
+        return self.k if self.playing else min(max(self.pos - 1, 0), self.n - 1)
+
+    def current_beat(self) -> int:
+        """Index into beat_list of the section on screen (-1 if the lecture has none)."""
+        s = self.manifest["slides"][self.current_slide()] if self.n else {}
         for i, b in enumerate(self.beat_list):
             if b.get("index") == s.get("beat"):
-                return i, b
-        return None, None
+                return i
+        best = -1
+        for i, b in enumerate(self.beat_list):  # no beat numbers on the slides: go by where sections start
+            if b["slide"] <= self.current_slide():
+                best = i
+        return best
+
+    def state_text(self) -> str:
+        if self.paused:
+            return "paused"
+        if self.playing:
+            return "playing" if self.dir > 0 else "playing backwards"
+        return "at the end" if self.pos >= self.n else "ready"
+
+    def request_preview(self, slide: int):
+        """The end state of `slide`, delivered by preview_ready (from a thread of its own)."""
+        if not 0 <= slide < self.n:
+            return
+        img = self.cache.get(slide)
+        if img is not None:
+            self.preview_ready.emit(slide, img)
+            return
+        path, clips, cache, sig = self.clip(slide), self.clips, self.cache, self.sig
+
+        def work():
+            try:
+                im = frame_to_qimage(clips.get(path).last_frame())
+            except Exception:  # noqa: BLE001  (no preview then)
+                return
+            cache.put(slide, im)
+            try:
+                sig.preview.emit(slide, im)
+            except RuntimeError:  # the player is gone
+                pass
+
+        threading.Thread(target=work, name="manim-preview", daemon=True).start()
 
     def _update(self):
-        self.progress.set_fraction(self.pos / self.n)
-        bi, b = self._beat_of(max(0, self.pos - 1))
-        # the section menu already names the section; name it here only when there is no menu
-        title = b.get("title") if b and not self.beat_list else None
-        self.info.setText(f"Slide {max(self.pos, 1)} of {self.n}" + (f"  ·  {title}" if title else ""))
+        cur = self.current_slide()
+        self.progress.set_fraction(((cur + 0.5) if self.playing else self.pos) / self.n)
+        state = {"paused": "  ·  Paused", "playing backwards": "  ·  Backwards"}.get(self.state_text(), "")
+        self.info.setText(f"Slide {max(self.pos, 1) if not self.playing else cur + 1} of {self.n}" + state
+                          + ("  ·  Screen black (B)" if self.black else ""))
         self.screen.set_hint("Click or press → to start" if self.pos == 0 and not self.playing else "")
-        if bi is not None:
+        self.screen.set_state(self.black, self.paused)
+        bi = self.current_beat()
+        if bi >= 0:
             self.beats.blockSignals(True)
             self.beats.setCurrentIndex(bi)
             self.beats.blockSignals(False)
-        self.back_btn.setEnabled(self.pos > 0)
+        self.back_btn.setEnabled(self.pos > 0 or self.playing)
         self.next_btn.setEnabled(self.pos < self.n or self.playing)
         self.next_btn.setText("End" if self.pos >= self.n and not self.playing else "Play next →")
+        self.changed.emit()
 
     def stop(self, wait: float = 0.0):
         """Stop decoding and end the decoder thread. With wait > 0, wait up to that many seconds
         for it (used when the app closes, so nothing is mid-decode at interpreter shutdown)."""
         self.token += 1
-        self.playing = False
+        self.playing = self.paused = False
         if self.decoder is not None:
             self.decoder.close(wait)
 

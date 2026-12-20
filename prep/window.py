@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import time
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QSettings, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QButtonGroup, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtCore import QByteArray, QEvent, QSettings, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QDialog, QFileDialog, QFrame,
+                               QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
                                QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
                                QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from . import store
 from .dialogs import NEW_FOLDER, FolderDialog, ItemDialog, MaterialDialog
-from .media import ManimPlayer, Message, PreviewCard, SlideView, Stage
+from .media import ManimPlayer, Message, PreviewCard, SlideView, Stage, lecture_facts
+from .presenter import clock_text
 
 ROLE = Qt.ItemDataRole.UserRole
 
@@ -36,6 +39,39 @@ def button(text: str, obj: str = "", slot=None, tip: str = "") -> QPushButton:
     return b
 
 
+class LessonTree(QTreeWidget):
+    """The lesson list. In Developer mode, folders and items can be dragged to a new place; the
+    window makes the move in the workspace and redraws the list (Qt never moves rows itself)."""
+
+    dropped = Signal(object, object, str)  # dragged (kind, id); target (kind, id) or None; above/below/on/end
+
+    def __init__(self):
+        super().__init__()
+        self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.setDropIndicatorShown(True)
+        self.setDragEnabled(False)
+
+    def dropEvent(self, e):
+        dragged = self.selectedItems()
+        src = dragged[0].data(0, ROLE) if dragged else None
+        e.setDropAction(Qt.DropAction.IgnoreAction)
+        e.accept()
+        if not src:
+            return
+        node = self.itemAt(e.position().toPoint())
+        pos = self.dropIndicatorPosition()
+        where = {QAbstractItemView.DropIndicatorPosition.AboveItem: "above",
+                 QAbstractItemView.DropIndicatorPosition.BelowItem: "below",
+                 QAbstractItemView.DropIndicatorPosition.OnItem: "on"}.get(pos, "end")
+        target = None
+        if node is not None and where != "end":
+            target = node.data(0, ROLE)
+            if target is None and node.parent() is not None:  # the "Empty" row of an empty folder
+                target = ("empty", node.parent().data(0, ROLE)[1])
+        self.dropped.emit(src, target, where)
+
+
 class Window(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -47,6 +83,9 @@ class Window(QMainWindow):
         self.presenting = False
         self.save_failed = False
         self.render_dlg = None  # the Render window, made the first time it's opened
+        self.presenter = None   # the presenter view, while it's open
+        self.black = False      # B: the audience sees a black screen
+        self.talk_start: float | None = None  # the talk clock starts at the first step
 
         root = QWidget()
         self.setCentralWidget(root)
@@ -68,7 +107,16 @@ class Window(QMainWindow):
         self.toast_label.hide()
         self.toast_timer = QTimer(self, singleShot=True, interval=2600, timeout=self.toast_label.hide)
 
-        self._shortcuts()
+        self.black_cover = QWidget(root)  # B: covers everything the audience sees
+        self.black_cover.setObjectName("blackCover")
+        self.black_cover.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.black_cover.setToolTip("Black screen. Press B to show it again.")
+        self.black_cover.mouseReleaseEvent = lambda e: self.toggle_black()
+        self.black_cover.hide()
+        self.clock_timer = QTimer(self, interval=500, timeout=self._tick_clock)
+        self.clock_timer.start()
+
+        self.install_shortcuts(self)
         self.resize(1240, 820)
         self.setMinimumSize(820, 560)
         self._restore_layout()
@@ -154,7 +202,14 @@ class Window(QMainWindow):
         v.addWidget(self.lessons_dev)
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setHandleWidth(28)
-        self.tree = QTreeWidget()
+        self.search = QLineEdit()
+        self.search.setObjectName("search")
+        self.search.setPlaceholderText("Search lessons   /")
+        self.search.setClearButtonEnabled(True)
+        self.search.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # never the first thing with the keyboard: keys move slides
+        self.search.textChanged.connect(lambda _t: self._apply_search())
+        self.tree = LessonTree()
+        self.tree.dropped.connect(self.move_node)
         self.tree.setHeaderHidden(True)
         self.tree.setIndentation(14)
         self.tree.setRootIsDecorated(False)
@@ -167,7 +222,13 @@ class Window(QMainWindow):
         self.tree.customContextMenuRequested.connect(self._tree_menu)
         self.tree.itemExpanded.connect(lambda it: self._remember_collapsed(it, False))
         self.tree.itemCollapsed.connect(lambda it: self._remember_collapsed(it, True))
-        self.splitter.addWidget(self.tree)
+        self.tree_panel = QWidget()
+        tp = QVBoxLayout(self.tree_panel)
+        tp.setContentsMargins(0, 14, 0, 0)
+        tp.setSpacing(8)
+        tp.addWidget(self.search)
+        tp.addWidget(self.tree, 1)
+        self.splitter.addWidget(self.tree_panel)
 
         self.viewer = QWidget()
         vv = QVBoxLayout(self.viewer)
@@ -199,12 +260,22 @@ class Window(QMainWindow):
         self.next_btn = button("Next →", "quiet", lambda: self.step(1), "Next item  (→ steps through a slideshow first)")
         self.edit_btn = button("Edit", "quiet", self.edit_selected)
         self.full_btn = button("Full screen", "quiet", self.toggle_present, "Full screen (F)")
-        for b in (self.prev_btn, self.next_btn, self.edit_btn, self.full_btn):
+        self.pres_btn = button("Presenter view", "quiet", self.toggle_presenter,
+                               "Notes, what comes next and the talk time, in a window of their own (V)")
+        for b in (self.prev_btn, self.next_btn, self.edit_btn, self.full_btn, self.pres_btn):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.talk_label = QLabel()
+        self.talk_label.setObjectName("talkClock")
+        self.talk_label.setToolTip("Talk time, from your first step. R resets it.")
+        self.talk_label.ensurePolished()
+        self.talk_label.setMinimumWidth(self.talk_label.fontMetrics().horizontalAdvance("Talk time 0:00:00   ·   00:00") + 6)
         nav.addWidget(self.prev_btn)
         nav.addWidget(self.next_btn)
+        nav.addSpacing(10)
+        nav.addWidget(self.talk_label)
         nav.addStretch(1)
         nav.addWidget(self.edit_btn)
+        nav.addWidget(self.pres_btn)
         nav.addWidget(self.full_btn)
         vv.addLayout(nav)
         self.splitter.addWidget(self.viewer)
@@ -226,19 +297,37 @@ class Window(QMainWindow):
         v.addWidget(self.materials_scroll, 1)
         return page
 
-    def _shortcuts(self):
-        def sc(keys, fn):
+    def install_shortcuts(self, widget: QWidget):
+        """The keys, on this window and on the presenter view (same keys as Manim Teaching's player)."""
+        def sc(keys, fn, while_typing=None):
             for k in keys:
-                s = QShortcut(QKeySequence(k), self)
+                s = QShortcut(QKeySequence(k), widget)
                 s.setContext(Qt.ShortcutContext.WindowShortcut)
-                s.activated.connect(fn)
-        sc(["Right", "PgDown", "Space"], lambda: self._arrow(1))
-        sc(["Left", "PgUp"], lambda: self._arrow(-1))
-        sc(["F", "F11"], lambda: self.toggle_present() if self.pages.currentIndex() == 0 else None)
-        sc(["Escape"], lambda: self.toggle_present() if self.presenting else None)
-        sc(["Ctrl+E"], lambda: self.set_mode("presenter" if self.mode == "developer" else "developer"))
+                s.activated.connect(lambda f=fn, t=while_typing: (t() if t else None) if self._typing() else f())
+        lessons = self.pages.currentIndex
+        sc(["Right", "PgDown", "Space", "Down", "Return", "Enter"], lambda: self._arrow(1), self._search_enter)
+        sc(["Left", "PgUp", "Up", "Backspace"], lambda: self._arrow(-1))
+        sc(["F", "F11"], lambda: self.toggle_present() if lessons() == 0 else None)
+        sc(["Escape"], self._escape, self._escape)
+        sc(["P", "K"], self.toggle_pause)
+        sc(["B", "."], self.toggle_black)
+        sc(["G"], lambda: self.beat_menu())
+        for d in "0123456789":
+            sc([d], lambda d=d: self.beat_menu(d))
+        sc(["Home"], lambda: self.go_edge(-1))
+        sc(["End"], lambda: self.go_edge(1))
+        sc(["R"], self.reset_clock)
+        sc(["V"], self.toggle_presenter)
+        sc(["/", "Ctrl+F"], self.focus_search, self.focus_search)
+        sc(["Ctrl+E"], lambda: self.set_mode("presenter" if self.mode == "developer" else "developer"),
+           lambda: self.set_mode("presenter" if self.mode == "developer" else "developer"))
         sc(["Ctrl+1"], lambda: self.switch_tab(0) if not self.presenting else None)
         sc(["Ctrl+2"], lambda: self.switch_tab(1) if not self.presenting else None)
+
+    def _typing(self) -> bool:
+        """True while a text field of this window has the keyboard (keys are text then)."""
+        w = QApplication.focusWidget()
+        return isinstance(w, (QLineEdit, QPlainTextEdit)) and w.window() is self
 
     # ------------------------------------------------------------ state helpers
     # QSettings hands values back in backend-dependent types (a one-item list can come back as a
@@ -311,6 +400,9 @@ class Window(QMainWindow):
         self.brand_sub.setVisible(self.width() >= (1100 if dev else 960))
         self.lessons_dev.setVisible(dev and not self.presenting)
         self.materials_dev.setVisible(dev)
+        self.tree.setDragEnabled(dev)
+        self.talk_label.setVisible(not dev and not self.presenting)
+        self._tick_clock()
         self.render_tree()
         self.render_viewer()
         self.render_materials()
@@ -329,7 +421,8 @@ class Window(QMainWindow):
             top.setData(0, ROLE, ("folder", f["id"]))
             top.setToolTip(0, f"{f['name']}  ({len(f['items'])})")
             top.setFont(0, bold)
-            top.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            top.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsDragEnabled
+                         | Qt.ItemFlag.ItemIsDropEnabled)
             self.tree.addTopLevelItem(top)
             for it in f["items"]:
                 child = QTreeWidgetItem([it["title"]])
@@ -340,11 +433,14 @@ class Window(QMainWindow):
                     current = child
             if not f["items"]:
                 empty = QTreeWidgetItem(["Empty"])
-                empty.setFlags(Qt.ItemFlag.NoItemFlags)
+                empty.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsDropEnabled)  # drop here to fill it
+                empty.setForeground(0, self.tree.palette().placeholderText())
                 top.addChild(empty)
             top.setExpanded(f["id"] not in collapsed)
         if current is not None:
             self.tree.setCurrentItem(current)
+        if self.search.text().strip():
+            self._apply_search()
         self.tree.blockSignals(False)
         self._sync_dev_buttons()
 
@@ -411,6 +507,8 @@ class Window(QMainWindow):
             self.open_btn.hide()
             for b in (self.prev_btn, self.next_btn, self.edit_btn, self.full_btn):
                 b.setEnabled(False)
+            if self.presenter is not None:
+                self.presenter.item_changed()
             return
         for b in (self.full_btn, self.edit_btn):
             b.setEnabled(True)
@@ -427,6 +525,11 @@ class Window(QMainWindow):
         self.open_btn.setText({"youtube": "Watch on YouTube ↗", "link": "Open in browser ↗",
                                "video": "Play in video player ↗"}.get(t, ""))
         self.media_box.addWidget(self._media_for(item), 1)
+        if self.player is not None:
+            self.player.started.connect(self._start_clock)
+            self.meta.setText(self.meta.text() + "   /   " + lecture_facts(self.player.manifest))
+        if self.presenter is not None:
+            self.presenter.item_changed()
 
     def _media_for(self, item: dict) -> QWidget:
         t = item["type"]
@@ -536,6 +639,8 @@ class Window(QMainWindow):
         self.render_viewer()
 
     def step(self, d: int):
+        self._unblack()
+        self._start_clock()
         e = self.entries()
         idx = next((i for i, (it, _) in enumerate(e) if it["id"] == self.selected), -1)
         if 0 <= idx + d < len(e):
@@ -544,9 +649,229 @@ class Window(QMainWindow):
     def _arrow(self, d: int):
         if self.pages.currentIndex() != 0:
             return
+        self._unblack()
+        self._start_clock()
         if self.player is not None and (self.player.next() if d > 0 else self.player.back()):
             return
         self.step(d)
+
+    def go_edge(self, d: int):
+        """Home / End: the start or end of the lecture, or the first or last item."""
+        if self.pages.currentIndex() != 0:
+            return
+        self._unblack()
+        if self.player is not None:
+            self.player.go_end() if d > 0 else self.player.go_home()
+            return
+        e = self.entries()
+        if e:
+            self.select(e[-1 if d > 0 else 0][0]["id"])
+
+    # -- presenting: pause, black, sections, talk time, presenter view
+    def toggle_pause(self):
+        if self.player is not None:
+            self.player.toggle_pause()
+
+    def toggle_black(self):
+        self.black = not self.black
+        if self.black:
+            self.black_cover.setGeometry(self.centralWidget().rect())
+            self.black_cover.raise_()
+            self.black_cover.show()
+        else:
+            self.black_cover.hide()
+        if self.presenter is not None:
+            self.presenter.refresh()
+
+    def _unblack(self):
+        if self.black:
+            self.toggle_black()
+
+    def beat_menu(self, prefill: str = ""):
+        if self.player is not None and self.player.beat_list and self.pages.currentIndex() == 0:
+            parent = self.presenter if self.presenter is not None and self.presenter.isActiveWindow() else self
+            self._unblack()
+            self.player.beat_menu(prefill, parent)
+
+    def _start_clock(self):
+        if self.talk_start is None:
+            self.talk_start = time.monotonic()
+
+    def reset_clock(self):
+        """R: the talk time starts again from now (or at the next step, if it hadn't started)."""
+        self.talk_start = time.monotonic() if self.talk_start is not None else None
+        self._tick_clock()
+
+    def talk_seconds(self) -> float:
+        return time.monotonic() - self.talk_start if self.talk_start is not None else 0.0
+
+    def _tick_clock(self):
+        if self.talk_label.isVisible():
+            self.talk_label.setText(f"Talk time {clock_text(self.talk_seconds())}   ·   {time.strftime('%H:%M')}")
+
+    def toggle_presenter(self):
+        if self.presenter is not None:
+            self.presenter.close()
+            return
+        from .presenter import PresenterView
+        self.presenter = PresenterView(self)
+        aud = self.audience_screen()
+        others = [s for s in QGuiApplication.screens() if s is not aud]
+        target = QGuiApplication.primaryScreen() if QGuiApplication.primaryScreen() in others else (
+            others[0] if others else aud)
+        if target is not None:  # on a screen of its own when there is one
+            g = target.availableGeometry()
+            self.presenter.move(g.topLeft() + (g.center() - g.topLeft()) * 0.1)
+            self.presenter.resize(min(1180, g.width() - 40), min(760, g.height() - 40))
+        self.presenter.item_changed()
+        self.presenter.show()
+        self.presenter.raise_()
+        self.presenter.activateWindow()
+        self.pres_btn.setText("Close presenter view")
+
+    def presenter_closed(self):
+        self.presenter = None
+        self.pres_btn.setText("Presenter view")
+
+    def audience_screen(self):
+        """The screen full screen goes to: the one chosen in the presenter view, else a second screen
+        if there is one (a projector), else this window's own."""
+        screens = QGuiApplication.screens()
+        name = self._setting_str("audience")
+        for s in screens:
+            if name and s.name() == name:
+                return s
+        primary = QGuiApplication.primaryScreen()
+        external = [s for s in screens if s is not primary]
+        if external and self.presenter is not None:
+            return external[0]
+        return self.screen() or primary
+
+    def set_audience_screen(self, name: str):
+        self.settings.setValue("audience", name or "")
+        if self.presenting:  # move there now
+            self.toggle_present()
+            self.toggle_present()
+
+    # -- search
+    def focus_search(self):
+        if self.presenting:
+            return
+        self.switch_tab(0)
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def _search_enter(self):
+        if self.search.hasFocus():
+            first = next((n for n in self._visible_items()), None)
+            if first is not None:
+                self.select(first.data(0, ROLE)[1])
+            self.search.clearFocus()
+
+    def _escape(self):
+        if self._typing():
+            if self.search.hasFocus():
+                self.search.clear()
+                self.search.clearFocus()
+            return
+        if self.presenting:
+            self.toggle_present()
+
+    def _visible_items(self):
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            for j in range(top.childCount()):
+                c = top.child(j)
+                data = c.data(0, ROLE)
+                if data and not c.isHidden() and not top.isHidden():
+                    yield c
+
+    def _apply_search(self):
+        """Hide what doesn't match: an item matches on its title, notes or slide text; a folder on
+        its name (then all of it shows)."""
+        q = self.search.text().strip().lower()
+        for i in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(i)
+            folder = self.find_folder(top.data(0, ROLE)[1])
+            whole = not q or (folder is not None and q in folder["name"].lower())
+            any_hit = False
+            for j in range(top.childCount()):
+                c = top.child(j)
+                data = c.data(0, ROLE)
+                found = self.find_item(data[1]) if data else None
+                hay = " ".join(str(found[2].get(k, "")) for k in ("title", "notes", "body", "url")).lower() if found else ""
+                hit = whole or (bool(hay) and q in hay)
+                c.setHidden(not hit)
+                any_hit = any_hit or (hit and found is not None)
+            top.setHidden(bool(q) and not whole and not any_hit)
+            if q:
+                top.setExpanded(True)
+        if not q:  # back to how the folders were
+            collapsed = set(self._setting_list("collapsed"))
+            for i in range(self.tree.topLevelItemCount()):
+                top = self.tree.topLevelItem(i)
+                top.setExpanded(top.data(0, ROLE)[1] not in collapsed)
+
+    # -- drag and drop (Developer mode)
+    def move_node(self, src, target, where: str) -> bool:
+        """Move a dragged folder or item. target: ("folder"|"item"|"empty", id) or None (empty space);
+        where: above, below, on or end. Returns True if anything moved."""
+        folders = self.ws["folders"]
+        if not src or self.mode != "developer":
+            return False
+        kind, ident = src
+        if kind == "folder":
+            f = self.find_folder(ident)
+            if f is None:
+                return False
+            if target is None:
+                dest = len(folders)
+            else:
+                tf = self.find_folder(target[1]) if target[0] in ("folder", "empty") else (
+                    self.find_item(target[1]) or (None,))[0]
+                if tf is None or tf is f:
+                    return False
+                dest = folders.index(tf) + (0 if target[0] == "folder" and where == "above" else 1)
+            i = folders.index(f)
+            folders.pop(i)
+            folders.insert(dest - (1 if dest > i else 0), f)
+        else:
+            found = self.find_item(ident)
+            if found is None:
+                return False
+            item = found[2]
+            if target is None:
+                tf, j = folders[-1], len(folders[-1]["items"])
+            elif target[0] == "item":
+                t = self.find_item(target[1])
+                if t is None or t[2] is item:
+                    return False
+                tf, j = t[0], t[1] + (0 if where == "above" else 1)
+            else:
+                tf = self.find_folder(target[1])
+                if tf is None:
+                    return False
+                if target[0] == "empty" or where == "on":
+                    j = len(tf["items"])
+                elif where == "below":
+                    j = 0
+                else:  # above a folder: the end of the folder before it
+                    k = folders.index(tf)
+                    tf, j = (folders[k - 1], len(folders[k - 1]["items"])) if k > 0 else (tf, 0)
+            sf, si = found[0], found[1]
+            if sf is tf and si < j:
+                j -= 1
+            if sf is tf and si == j:
+                return False
+            sf["items"].pop(si)
+            tf["items"].insert(j, item)
+            self.selected = item["id"]
+            self.settings.setValue("selected", item["id"])
+        self.save()
+        self.render_tree()
+        self.render_viewer()
+        self.toast("Moved.")
+        return True
 
     def open_current(self):
         found = self.find_item(self.selected)
@@ -567,15 +892,28 @@ class Window(QMainWindow):
             self._save_layout()
             self._show_chrome(False)
             self.switch_tab(0)
+            scr = self.audience_screen()
+            if scr is not None and scr is not self.screen():
+                self._restore_geometry = self.saveGeometry()
+                if self.windowHandle() is not None:
+                    self.windowHandle().setScreen(scr)
+                self.move(scr.availableGeometry().topLeft())
             self.showFullScreen()
         else:
             self._show_chrome(True)
             self.showMaximized() if getattr(self, "_was_maximized", False) else self.showNormal()
+            back = getattr(self, "_restore_geometry", None)
+            if back is not None:  # it went to another screen: come back to where it was
+                self._restore_geometry = None
+                self.restoreGeometry(back)
+        if self.presenter is not None:
+            self.presenter.refresh()
 
     def _show_chrome(self, show: bool):
         self.presenting = not show
         self.header.setVisible(show)
-        self.tree.setVisible(show)
+        self.tree_panel.setVisible(show)
+        self.talk_label.setVisible(show and self.mode == "presenter")
         self.lessons_dev.setVisible(self.mode == "developer" and show)
         self.full_btn.setText("Full screen" if show else "Exit full screen")
 
@@ -812,6 +1150,8 @@ class Window(QMainWindow):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        if self.black:
+            self.black_cover.setGeometry(self.centralWidget().rect())
         # the subtitle is the first thing to go when the header gets crowded
         self.brand_sub.setVisible(self.width() >= (1100 if self.mode == "developer" else 960))
 
@@ -846,6 +1186,8 @@ class Window(QMainWindow):
                 return
             self.render_dlg.stop_now()
         self._save_layout()
+        if self.presenter is not None:
+            self.presenter.close()
         if self.player is not None:
             self.player.stop(wait=1.0)
         super().closeEvent(e)
