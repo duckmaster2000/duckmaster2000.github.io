@@ -10,6 +10,7 @@ import copy
 import json
 import os
 import re
+import time
 import uuid
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -283,10 +284,17 @@ def load() -> dict:
     if path.exists():
         try:
             ws = normalize(json.loads(path.read_text(encoding="utf-8")))
-        except (OSError, json.JSONDecodeError):
-            # keep the unreadable copy instead of silently overwriting it
+        except (OSError, ValueError):  # ValueError covers bad JSON and bad UTF-8
+            # keep the unreadable copy instead of silently overwriting it (and never overwrite an
+            # earlier one)
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            backup = path.with_name(f"workspace.unreadable-{stamp}.json")
+            n = 1
+            while backup.exists():
+                n += 1
+                backup = path.with_name(f"workspace.unreadable-{stamp}-{n}.json")
             try:
-                path.replace(path.with_suffix(".unreadable.json"))
+                path.replace(backup)
             except OSError:
                 pass
             ws = from_template()

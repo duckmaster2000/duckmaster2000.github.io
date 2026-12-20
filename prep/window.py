@@ -41,8 +41,8 @@ class Window(QMainWindow):
         super().__init__()
         self.settings = QSettings()
         self.ws = store.load()
-        self.mode = self.settings.value("mode", "presenter")
-        self.selected = self.settings.value("selected", "") or ""
+        self.mode = "developer" if self._setting_str("mode") == "developer" else "presenter"
+        self.selected = self._setting_str("selected")
         self.player: ManimPlayer | None = None
         self.presenting = False
 
@@ -70,7 +70,7 @@ class Window(QMainWindow):
         self.resize(1240, 820)
         self.setMinimumSize(820, 560)
         self.render_all()
-        self.switch_tab(int(self.settings.value("tab", 0)))
+        self.switch_tab(1 if self._setting_str("tab") == "1" else 0)
 
     # ------------------------------------------------------------ building
     def _build_header(self) -> QWidget:
@@ -232,6 +232,18 @@ class Window(QMainWindow):
         sc(["Ctrl+E"], lambda: self.set_mode("presenter" if self.mode == "developer" else "developer"))
 
     # ------------------------------------------------------------ state helpers
+    # QSettings hands values back in backend-dependent types (a one-item list can come back as a
+    # plain string, numbers as strings), and the file can be edited by hand: read defensively.
+    def _setting_str(self, key: str) -> str:
+        v = self.settings.value(key, "")
+        return str(v) if isinstance(v, (str, int)) and not isinstance(v, bool) else ""
+
+    def _setting_list(self, key: str) -> list[str]:
+        v = self.settings.value(key, [])
+        if isinstance(v, str):
+            return [v] if v else []
+        return [x for x in v if isinstance(x, str)] if isinstance(v, (list, tuple)) else []
+
     def save(self):
         try:
             store.save(self.ws)
@@ -282,7 +294,7 @@ class Window(QMainWindow):
 
     def render_tree(self):
         self.ensure_selection()
-        collapsed = set(self.settings.value("collapsed", []) or [])
+        collapsed = set(self._setting_list("collapsed"))
         self.tree.blockSignals(True)
         self.tree.clear()
         bold = QFont(self.tree.font())
@@ -317,7 +329,7 @@ class Window(QMainWindow):
         data = top.data(0, ROLE)
         if not data or data[0] != "folder":
             return
-        collapsed = set(self.settings.value("collapsed", []) or [])
+        collapsed = set(self._setting_list("collapsed"))
         (collapsed.add if is_collapsed else collapsed.discard)(data[1])
         self.settings.setValue("collapsed", list(collapsed))
 

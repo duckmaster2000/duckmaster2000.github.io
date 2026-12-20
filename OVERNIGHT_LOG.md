@@ -21,3 +21,10 @@ Work on branch `overnight-improvements`. Nothing is pushed, and main is untouche
   - Malformed manifests are rejected or cleaned: non-object variants, junk slides and beats, out-of-range beats.
   - Checked on manim/linear_regression: back, next, skip-to-end, back mid-animation, section jumps, progress-bar seek and both ends. After 300 random inputs the screen shows exactly the expected frame. Before this fix, mashing keys spawned up to 189 threads.
   - Nothing outstanding.
+- 2026-12-19, round 3: checked modes, editing, materials and workspace actions, with 46 new checks on top of the earlier 60 flow checks. Fixed:
+  - A hand-edited or odd settings value (e.g. tab = "junk") crashed startup. Settings are now read defensively.
+  - A one-item "collapsed" list returned as a plain string (Windows registry, INI) was misread.
+  - A workspace file with invalid UTF-8 crashed startup. It is now kept aside like other unreadable files.
+  - A second unreadable file overwrote the first backup. Backups are now timestamped and never overwritten.
+  - Verified with no changes needed: UI state survives a restart; Presenter mode blocks double-click editing and the context menu; shortcuts (arrows, PageUp/PageDown, F, Esc, Ctrl+E) work and are ignored on Study materials; edge moves are no-ops; cancelled confirmations change nothing; deleting everything leaves a clean empty state; template upgrades run once and respect deleted folders; bad imports are rejected.
+  - Nothing outstanding.
