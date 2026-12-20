@@ -1,0 +1,8 @@
+{
+  "title": "Gradient Descent in Three Steps",
+  "author": "USAAIO Prep",
+  "scene": "GradientDescentIntroLecture",
+  "description": "A short demo: a loss curve, the slope at a point, and the steps that walk downhill.",
+  "website": true,
+  "web_quality": "m"
+}

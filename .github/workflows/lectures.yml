@@ -1,0 +1,126 @@
+# Renders the Manim lectures in manim-teaching/lectures/ and publishes the website.
+#
+# * A push renders every lecture whose code changed (and that has "website": true in its meta.json).
+#   On main it then publishes the whole site, lectures included, to GitHub Pages.
+#   On any other branch nothing is published: the built site is kept as the run's "github-pages" artifact.
+# * "Run workflow" (Actions tab, or the teacher page's "Render again") can render one lecture even if nothing changed.
+# * Finished renders are kept in the "lecture-renders" release, not in git. See .github/lectures/site.py.
+name: Lectures
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      lecture:
+        description: "Lecture folder name (empty: every lecture that changed)"
+        required: false
+        default: ""
+      force:
+        description: "Render even if nothing changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # keep renders in the lecture-renders release
+  pages: write
+  id-token: write
+
+# One run at a time per branch: the release's state.json is read and written by each run.
+# A run that waits here and is replaced by a newer one loses nothing: the newer run renders whatever is out of date.
+concurrency:
+  group: lectures-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Find changed lectures
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with the last renders
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LECTURE: ${{ inputs.lecture }}
+          FORCE: ${{ inputs.force }}
+        run: python3 .github/lectures/site.py plan
+
+  render:
+    name: Render ${{ matrix.slug }}
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: manim-teaching/requirements.txt
+      - name: Install manim
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libcairo2-dev libpango1.0-dev pkg-config fonts-liberation
+          sudo cp .github/lectures/fontconfig.conf /etc/fonts/conf.d/48-lecture-default-font.conf
+          fc-cache -f > /dev/null
+          echo "Text with no font named uses: $(fc-match '')"
+          pip install -q -r manim-teaching/requirements.txt
+      - name: Render and package
+        env:
+          SLUG: ${{ matrix.slug }}
+          QUALITY: ${{ matrix.quality }}
+          HASH: ${{ matrix.hash }}
+        run: python .github/lectures/site.py render "$SLUG" "$QUALITY" "$HASH"
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ matrix.slug }}
+          path: out/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  publish:
+    name: Build the website
+    needs: [plan, render]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect this run's renders
+        if: needs.plan.outputs.count != '0'
+        continue-on-error: true   # every render may have stopped before saving anything
+        uses: actions/download-artifact@v4
+        with:
+          pattern: render-*
+          path: out
+          merge-multiple: true
+      - name: Keep renders and build the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/lectures/site.py publish
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: publish
+    if: always() && needs.publish.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}lectures/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

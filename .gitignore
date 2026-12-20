@@ -1,0 +1,6 @@
+# Made while building the website (see .github/lectures/site.py)
+_site/
+out/
+.downloads/
+__pycache__/
+.DS_Store
