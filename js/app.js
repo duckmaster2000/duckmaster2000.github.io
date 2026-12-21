@@ -301,6 +301,20 @@
     }
   }
 
+  // For a change that drops recordings (delete, import, reset): saved, or undone if the save fails, so the
+  // saved copy, which is what comes back after a reload, never loses a recording it still uses. With storage
+  // blocked from the start nothing is kept anyway: the change holds for this visit, the recordings stay.
+  // Returns 'saved', 'visit', or null when the change was undone (save() has said why).
+  function saveOrUndo(before) {
+    if (save()) return 'saved';
+    if (!storageWorks) return 'visit';
+    ws = JSON.parse(before.ws);
+    ui = JSON.parse(before.ui);
+    openId = before.openId;
+    return null;
+  }
+  function snapshot() { return { ws: JSON.stringify(ws), ui: JSON.stringify(ui), openId: openId }; }
+
   function loadUI() {
     var fallback = { mode: 'presenter', selected: null, last: {} };
     try {
@@ -1246,13 +1260,15 @@
     var at = editingItemId ? findItem(editingItemId) : null;
     if (!at) return;
     if (!window.confirm('Delete “' + at.item.title + '”? This can’t be undone.')) return;
+    var before = snapshot();
     var siblings = at.folder.items;
     var after = siblings[at.ii + 1] || siblings[at.ii - 1] || null;
     siblings.splice(at.ii, 1);
-    if (at.item.fileId) removeFile(at.item.fileId);
     if (ui.selected === at.item.id) ui.selected = after ? after.id : null;
     if (ui.last[at.folder.id] === at.item.id) delete ui.last[at.folder.id];
-    save();
+    var kept = saveOrUndo(before);
+    if (!kept) return;
+    if (kept === 'saved' && at.item.fileId) removeFile(at.item.fileId);
     saveUI();
     closeDialog(itemDialog);
     renderOutline();
@@ -1297,11 +1313,13 @@
       ? 'Delete “' + folder.name + '” and the ' + (n === 1 ? 'item' : n + ' items') + ' in it? This can’t be undone.'
       : 'Delete the folder “' + folder.name + '”?';
     if (!window.confirm(message)) return;
-    folder.items.forEach(function (it) { if (it.fileId) removeFile(it.fileId); });
+    var before = snapshot();
     ws.folders = ws.folders.filter(function (f) { return f !== folder; });
     delete ui.last[folder.id];
     if (!findItem(ui.selected)) ui.selected = null;
-    save();
+    var kept = saveOrUndo(before);
+    if (!kept) return;
+    if (kept === 'saved') folder.items.forEach(function (it) { if (it.fileId) removeFile(it.fileId); });
     saveUI();
     closeDialog(folderDialog);
     if (openId === folder.id) closeFolder();
@@ -1452,13 +1470,15 @@
         count + ' items, ' + incoming.materials.length + ' links)?\n\n' +
         'Uploaded recordings that the imported copy doesn’t use will be removed from this browser.');
       if (!ok) return;
+      var before = snapshot();
       ws = incoming;
       ui.selected = null;
       ui.last = {};
       openId = null;
-      save();
+      var kept = saveOrUndo(before);
+      if (!kept) return;
       saveUI();
-      collectGarbage();
+      if (kept === 'saved') collectGarbage();
       closeDialog(workspaceDialog);
       renderAll();
       toast('Imported.');
@@ -1469,13 +1489,15 @@
 
   $('#reset-btn').addEventListener('click', function () {
     if (!window.confirm('Reset to the template? Your folders, items, links and uploaded recordings in this browser will be deleted.')) return;
+    var before = snapshot();
     ws = fromTemplate();
     ui.selected = null;
     ui.last = {};
     openId = null;
-    save();
+    var kept = saveOrUndo(before);
+    if (!kept) return;
     saveUI();
-    collectGarbage();
+    if (kept === 'saved') collectGarbage();
     closeDialog(workspaceDialog);
     renderAll();
     toast('Reset to the template.');

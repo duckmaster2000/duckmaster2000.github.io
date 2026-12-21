@@ -198,6 +198,18 @@ not be fixed. This file stays in the repository; the website build leaves it out
     Two cases were added to the build test for wrong types. Both real lectures are still published, and no page
     changed.
 
+31. **Lessons, uploaded recordings when the browser's storage is full:** deleting an item or a folder,
+    importing a workspace and resetting to the template all deleted the uploaded recordings they no longer
+    needed, without checking whether the new workspace had actually been saved. With storage full, the save
+    failed (a "Could not save" note, then covered at once by "Deleted." or "Imported."), so the old copy came
+    back after a reload with its recordings gone. Now the recordings are deleted only after the save works.
+    If the save fails, the change is undone, the dialog stays open and "Could not save" stays on screen. With
+    storage blocked from the start (when the page already says changes won't be kept), these still work for
+    the visit and leave the recordings alone. A Lessons browser test plants a recording, fills the storage,
+    tries all four actions and checks that nothing changed. It then frees the storage and checks that a delete
+    removes the recording. Test harness note: the lesson suite's video steps time out when the clips haven't
+    been read from disk yet. Reading them first fixes it, and the old and new code then both pass.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
