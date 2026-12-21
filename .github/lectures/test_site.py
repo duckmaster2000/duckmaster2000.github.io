@@ -579,6 +579,69 @@ class SiteTest(unittest.TestCase):
         self.assertIn("deliberate mistake", status["broken_one"]["error"])
 
 
+class CodeCheckerTest(unittest.TestCase):
+    """The Model builder's "write the code" checker (js/builder/pycheck.js), run here so that one command
+    tests it too: what it says about typical and odd PyTorch code, and on which line."""
+
+    H = "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n"
+
+    @classmethod
+    def net(cls, init, forward):
+        ind = lambda text, n: "\n".join(" " * n + line for line in text.split("\n"))
+        return (cls.H + "class Net(nn.Module):\n    def __init__(self):\n        super().__init__()\n"
+                + ind(init, 8) + "\n\n    def forward(self, x):\n" + ind(forward, 8) + "\n\nmodel = Net()")
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node.js")
+    def test_what_the_checker_says(self):
+        H, net = self.H, self.net
+        seq = lambda body: H + f"model = nn.Sequential(nn.Flatten(), {body})"
+        # (code, number of blocks it builds or None, None for no problem or (line, text the problem contains))
+        cases = [
+            (seq("nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10)"), 5, None),
+            (net("self.conv1 = nn.Conv2d(1, 6, 5)\nself.pool = nn.MaxPool2d(2, 2)\nself.fc1 = nn.Linear(6 * 12 * 12, 10)",
+                 "x = self.pool(F.relu(self.conv1(x)))\nx = torch.flatten(x, 1)\nreturn self.fc1(x)"), 6, None),
+            (net("self.fc = nn.Linear(784, 10)", "x = x.view(x.size(0), -1)\nreturn self.fc(x)"), 3, None),
+            (net("self.c = nn.Conv2d(1, 1, 3, padding=1)\nself.fc = nn.Linear(784, 10)",
+                 "x = x + self.c(x)\nreturn self.fc(torch.flatten(x, 1))"), 5, None),
+            (net("self.a = nn.Conv2d(1, 2, 3, padding=1)\nself.b = nn.Conv2d(1, 2, 3, padding=1)\nself.fc = nn.Linear(4*28*28, 10)",
+                 "x = torch.cat([self.a(x), self.b(x)], dim=1)\nreturn self.fc(torch.flatten(x, 1))"), 6, None),
+            (H + "model = nn.Sequential(  # (a comment with a bracket\n    nn.Flatten(),\n    nn.Linear(784, 10),\n)", 3, None),
+            (seq("nn.Linear(784, int(784 / 2)), nn.ReLU(), nn.Linear(392, 10)"), 5, None),
+            # mistakes, on the line where they are
+            (H + "model = nn.Sequential(\n    nn.Flatten(),\n    nn.Linear(100, 10),\n)", 3, (6, "in_features=100, but the tensor arriving is (784,)")),
+            (net("self.fc = nn.Linear(784, 10)", "x = self.fc(torch.flatten(x, 1))"), None, (9, "should return a tensor, but it has no return")),
+            (H + "model = nn.Sequential(nn.Flatten(), nn.Linear(784, 10)))", None, (4, "closing bracket with no opening bracket")),
+            (seq("nn.Linear(784, 785 / 2)"), None, (4, "out_features should be a whole number of at least 1, not 392.5")),
+            (net("pass", "return self.forward(x)"), None, (10, "forward calls itself too many times")),
+            ("", None, (1, "I can’t find a model")),
+            # names every JavaScript object has, and the checker's own limits
+            (H + "model = nn.constructor(1)", None, (4, "nn.constructor isn't one of the builder's blocks")),
+            (seq("nn.Linear(784, 10, bias=toString)"), None, (4, "“toString” isn't defined")),
+            (H + "model = nn.Sequential(" + "nn.Sequential(" * 3000 + "nn.ReLU()" + ")" * 3001, None, (1, "nested too deeply")),
+            (seq("nn.Linear(784, int(nn.ReLU()))"), None, (4, "int() can't make a whole number from a module")),
+        ]
+        script = ("globalThis.window = {};"
+                  f"const C = await import({json.dumps((REAL_REPO / 'js' / 'builder' / 'pycheck.js').as_uri())});"
+                  "const codes = JSON.parse((await import('fs')).readFileSync(0, 'utf8'));"
+                  "console.log(JSON.stringify(codes.map(c => { const r = C.readCode(c, [1, 28, 28]);"
+                  " return { nodes: r.graph ? r.graph.nodes.length : null, problems: r.problems.map(p => [p.line, p.text]) }; })));")
+        r = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps([c for c, _, _ in cases]),
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        said = json.loads(r.stdout.strip().splitlines()[-1])
+        for (code, nodes, want), got in zip(cases, said):
+            with self.subTest(code=code[len(H):][:80]):
+                if want is None:
+                    self.assertEqual(got["problems"], [])
+                else:
+                    self.assertTrue(got["problems"], "a problem")
+                    line, text = got["problems"][0]
+                    self.assertIn(want[1], text)
+                    self.assertEqual(line, want[0], text)
+                if nodes is not None:
+                    self.assertEqual(got["nodes"], nodes)
+
+
 class StampTest(unittest.TestCase):
     """Pages name their scripts and stylesheets with ?v=<fingerprint>, so a new page never runs an old script."""
 

@@ -364,6 +364,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     784 / 2)` passes it, though PyTorch refuses a float size of 392.0. Telling floats from whole numbers
     touches about twenty places in the checker, so it's in the ideas below instead.
 
+48. **Tests for the Model builder's code checker:** rounds 46 and 47 fixed three faults in the "write the
+    code" checker, and it still had no test of its own. The website-build tests (test_site.py) now include
+    CodeCheckerTest, which runs js/builder/pycheck.js in Node. It covers typical models (Sequential, a class
+    with conv, pool and F.relu, x.view(x.size(0), -1), a skip connection, torch.cat, int()) and common
+    mistakes. It checks what the checker says and on which line. The same command,
+    `python3 -m unittest test_site`, runs it, and it is skipped without Node. Against the checker from
+    before round 46 it fails: the nn.constructor case stops Node with a TypeError. This is a first step
+    towards the float work in the ideas list.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
