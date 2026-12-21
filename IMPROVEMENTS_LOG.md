@@ -326,6 +326,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     before. A Model builder browser test opens a file with both kinds of blocks and checks the blocks, the
     saved setting and the PyTorch code (bias=False).
 
+44. **Lessons and Problemset, a lecture's sections after a moment offline:** both tabs ask for a lecture's
+    manifest to name its sections. When that request failed for lack of a connection, the failure was kept for
+    the rest of the visit. Practice problems under a lesson said "after section 18" instead of "after “Other
+    bases”". A teacher's "Add to a lecture" menu offered only "With the whole lecture", even once the
+    connection was back, until the page was reloaded. A request that couldn't reach the website is now
+    asked again the next time it's needed. A lecture that has no manifest (not published yet) is still asked
+    only once. Browser tests in both suites block the manifests, check the fallback, let them through, and
+    check that the titles and sections come back without a reload.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

@@ -156,8 +156,10 @@ function testLink(ids, title) {
 let manifests = new Map();
 function manifest(slug) {
   if (!manifests.has(slug)) {
-    manifests.set(slug, fetch(`../lectures/rendered/${encodeURIComponent(slug)}/manifest.json`, { cache: 'no-cache' })
-      .then(r => (r.ok ? r.json() : null)).catch(() => null));
+    const got = fetch(`../lectures/rendered/${encodeURIComponent(slug)}/manifest.json`, { cache: 'no-cache' })
+      .catch(() => { if (manifests.get(slug) === got) manifests.delete(slug); return null; })   // offline: ask again next time
+      .then(r => (r && r.ok ? r.json() : null)).catch(() => null);
+    manifests.set(slug, got);
   }
   return manifests.get(slug);
 }
