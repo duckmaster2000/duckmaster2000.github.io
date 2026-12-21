@@ -550,9 +550,11 @@ function printHTML(t, key) {
 
 // ------------------------------------------------------------------------------------------- views
 function fixed(q) {
-  const ids = (q.get('set') || '').split(',').filter(id => bank.has(id));
+  const asked = [...new Set((q.get('set') || '').split(',').filter(Boolean))];
+  const ids = asked.filter(id => bank.has(id));
   const time = Math.max(0, Math.min(600, Math.round(Number(q.get('time')) || 0)));
-  return { ids: [...new Set(ids)], title: (q.get('title') || 'Mock test').slice(0, 120), time };
+  // problems taken out of the bank since the link was made are left out, and the page says so
+  return { ids, title: (q.get('title') || 'Mock test').slice(0, 120), time, missing: asked.length - ids.length };
 }
 
 function draw() {
@@ -581,7 +583,7 @@ function draw() {
     made = t;
     document.title = `${t.title} · Problemset`;
     app.innerHTML = `<a class="back-link" href="./">← Problemset</a>
-      <div class="page-head"><h1>${esc(t.title)}</h1><p>Answer in any order. Nothing is marked until you finish, and there are no hints.${t.time ? ' The clock starts when you do.' : ''}</p></div>
+      <div class="page-head"><h1>${esc(t.title)}</h1><p>Answer in any order. Nothing is marked until you finish, and there are no hints.${t.time ? ' The clock starts when you do.' : ''}${t.missing ? ` ${t.missing === 1 ? 'One problem of this test is' : `${t.missing} problems of this test are`} no longer in the bank and ${t.missing === 1 ? 'is' : 'are'} left out.` : ''}</p></div>
       ${previewHTML(t)}`;
     return;
   }

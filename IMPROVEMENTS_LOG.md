@@ -68,6 +68,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     stopped delivering messages. In another, a request from the page to the local test server stayed open for
     over 10 seconds. Chrome itself was idle both times. The harness (outside the repository) now reconnects when
     Chrome stops answering, and prints any requests still open when a step fails.
+12. **Mock tests, shared links:** a test link (`test.html?set=…`) quietly dropped any problem that had since left
+    the bank, so a class could get 8 problems instead of the 10 the teacher picked, with no explanation. The
+    test's intro now adds one sentence saying how many problems are left out. Repeated or empty ids in the link are
+    not counted as missing. A Problemset browser test covers both cases.
 
 ## Ideas for bigger or visible changes (not made)
 
