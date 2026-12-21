@@ -430,6 +430,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     in a square only its own items move, and the other types keep their places in the list. Also fixed: an empty
     folder's card ended in a stray "0". New Chrome suite (15 steps, 1280 and 390); the older Lessons suites now start
     in One list.
+56. **Lessons, the folder's types as a list (asked for):** the six squares of change 55 are now a list, one row per
+    type with its name, its first titles and how many it has, and the + to add one in Developer mode always in the
+    row. Everything else (opening a type, Back, Previous and Next, One list, dragging) works as before. The squares
+    suite is now the types suite (15 steps, 1280 and 390), checking the rows' order, titles and that they stack.
 
 ## Ideas for bigger or visible changes (not made)
 

@@ -170,10 +170,10 @@
             </div>
             <!-- Every folder as a card; clicking one opens it -->
             <div id="folder-grid" class="folder-grid"></div>
-            <!-- One folder open: its six squares (one per type), or its items and the one being shown -->
+            <!-- One folder open: its six types as a list, or its items and the one being shown -->
             <div id="folder-view" hidden>
                 <div id="folder-bar" class="folder-bar"></div>
-                <div id="folder-squares" class="squares" hidden></div>
+                <ul id="folder-sections" class="sections" aria-label="Types in this folder" hidden></ul>
                 <div id="folder-lessons" class="lessons">
                     <nav id="lesson-outline" class="lesson-outline" aria-label="Items in this folder"></nav>
                     <article id="viewer" class="viewer"></article>
