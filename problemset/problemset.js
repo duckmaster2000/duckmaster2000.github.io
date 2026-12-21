@@ -978,9 +978,11 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
   if (del) del.addEventListener('click', () => deleteProblem(base, del, say));
 }
 
-// The problem files on GitHub now: {ids: every id, newer: the problems not yet in this page's bank.json}.
+// The problem files on GitHub now: {ids: every id, newer: the problems not yet in this page's bank.json,
+// files: every file of the repository}.
 async function repoProblems() {
-  const files = (await teacher.gh.files(BRANCH)).filter(f => /^problems\/[^/]+\.json$/.test(f.path));
+  const all = await teacher.gh.files(BRANCH);
+  const files = all.filter(f => /^problems\/[^/]+\.json$/.test(f.path));
   const ids = new Set(files.map(f => f.path.slice('problems/'.length, -'.json'.length)));
   const newer = [];
   for (const f of files) {
@@ -992,7 +994,7 @@ async function repoProblems() {
       if (!(e instanceof SyntaxError)) throw e;   // a broken file has no number to avoid
     }
   }
-  return { ids, newer };
+  return { ids, newer, files: all };
 }
 
 // An own problem that was published to the bank: every folder now points to the bank's copy.
@@ -1047,9 +1049,41 @@ function editDialog(id) {
   });
 }
 
+// The class folders as they are on GitHub now, tidied as the website build tidies them (trimmed names, no
+// nameless folders, no repeated or unknown problems); null when the file can't be read.
+async function classFoldersOnGitHub() {
+  const { files, newer } = await repoProblems();
+  const f = files.find(x => x.path === 'problemset/folders.json');
+  if (!f) return [];
+  let raw;
+  try { raw = JSON.parse(await teacher.gh.text(f.sha)); } catch (e) { if (e instanceof SyntaxError) return null; throw e; }
+  const known = new Set([...bank.keys(), ...newer.filter(p => !problemError(p)).map(p => p.id)]);
+  return (Array.isArray(raw && raw.folders) ? raw.folders : [])
+    .filter(x => x && typeof x.name === 'string' && x.name.trim())
+    .map(x => ({ name: x.name.trim(), problems: [...new Set((Array.isArray(x.problems) ? x.problems : []).filter(id => known.has(id)))] }));
+}
+
+const sameFolders = (a, b) => a.length === b.length
+  && a.every((x, i) => x.name === b[i].name.trim() && x.problems.join('\n') === b[i].problems.join('\n'));
+
 async function publishClass() {
   const button = document.querySelector('[data-act="publish-class"]');
   if (button) button.disabled = true;
+  // Publishing writes the whole file: if someone changed it since this page read the folders, that change
+  // would be lost, so stop and say so instead.
+  let now;
+  try {
+    now = await classFoldersOnGitHub();
+  } catch (err) {
+    if (button) button.disabled = false;
+    flash(err.message, 'bad');
+    return;
+  }
+  if (now && !sameFolders(now, published)) {
+    if (button) button.disabled = false;
+    flash('The class folders were changed on GitHub since this page read them (by another teacher, or in another tab), so yours were not published. Reload the page to see the new folders, then make your change again.', 'bad');
+    return;
+  }
   const text = `${JSON.stringify({ folders: classFolders.map(f => ({ name: f.name, problems: f.problems })) }, null, 2)}\n`;
   try {
     await teacher.gh.commit(BRANCH, new Map([['problemset/folders.json', text]]), 'Change the class folders of the Problemset tab');

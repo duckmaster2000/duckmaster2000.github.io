@@ -145,6 +145,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     sometimes takes over 20 seconds to read a file it hasn't read lately (51 KB took 22 s). A local test server
     waiting on such a read holds up the page, and the test times out with everything idle. The site's code was
     not at fault. Reading the site's files once before a run avoids it.
+25. **Problemset, publishing the class folders:** this writes the whole problemset/folders.json from what the
+    page read, which comes from the last website build. A change another teacher (or another tab) had published
+    since was overwritten without a word. Before publishing, the page now reads the file on GitHub, tidies it
+    the way the build does, and compares it with what it started from. If they differ, it publishes nothing and
+    says to reload and make the change again; the unpublished change stays on screen. A Problemset browser test
+    renames a folder on GitHub mid-edit and checks that the rename survives. Not done: merging the two changes
+    automatically (a bigger change).
 
 ## Ideas for bigger or visible changes (not made)
 
