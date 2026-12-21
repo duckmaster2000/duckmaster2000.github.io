@@ -57,6 +57,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     one byte over. Not fixed: two runs of the teacher-page browser suite timed out, at different
     steps that this change doesn't touch ("details" once, "new lecture from the template" once). The next run passed
     all 22 steps at both widths. It looks like a timing problem in the test harness, but I haven't found the cause.
+11. **Teacher page, following a run:** after an upload, "Render again", a check or a draft, the page wrote the run
+    it was following straight into the browser's session storage. Where storage is switched off (blocked cookies
+    and site data, some private modes), that write threw, and the page never showed the run's progress. These
+    writes now go through the page's existing safe storage helper. The list of runs already followed is also kept
+    in memory, so with storage off a second click still follows its own run rather than the one just finished. A
+    new browser test follows two runs in a row with storage switched off; it fails on the old code with the
+    page's uncaught SecurityError. Not fully explained: the round 10 time-outs. In one stuck run the page had
+    finished its work while the test harness was still waiting, because the harness's connection to Chrome had
+    stopped delivering messages. In another, a request from the page to the local test server stayed open for
+    over 10 seconds. Chrome itself was idle both times. The harness (outside the repository) now reconnects when
+    Chrome stops answering, and prints any requests still open when a step fails.
 
 ## Ideas for bigger or visible changes (not made)
 

@@ -691,7 +691,7 @@ const toolTitle = w => `${w.mode === 'check' ? 'Check' : 'Draft of'} ${w.tool}`;
 
 function follow(w) {
   watch = { since: Date.now(), done: false, ...w };
-  sessionStorage.setItem('lectures.watch', JSON.stringify(watch));
+  saveWatch();
   poll();
 }
 
@@ -702,13 +702,17 @@ function resumeWatch() {
   } catch { /* nothing to resume */ }
 }
 
-// Runs this page has already followed: never taken again for a new manual run.
+// Runs this page has already followed: never taken again for a new manual run. Also kept in memory, for when
+// the browser's storage is switched off.
+let followedHere = [];
 function followed() {
-  try { return JSON.parse(sessionStorage.getItem('lectures.followed') || '[]'); } catch { return []; }
+  try { return JSON.parse(sessionStorage.getItem('lectures.followed') || 'null') ?? followedHere; } catch { return followedHere; }
 }
 
+// Kept for this tab only, so a reload carries on following the run. With storage switched off the run is
+// still followed; only a reload forgets it.
 function saveWatch() {
-  sessionStorage.setItem('lectures.watch', JSON.stringify(watch));
+  store.set('lectures.watch', JSON.stringify(watch), false);
 }
 
 async function findRun(w) {
@@ -728,7 +732,8 @@ async function findRun(w) {
   if (run && watch === w) {
     w.runId = run.id;
     saveWatch();
-    sessionStorage.setItem('lectures.followed', JSON.stringify([...followed(), run.id].slice(-20)));
+    followedHere = [...followed(), run.id].slice(-20);
+    store.set('lectures.followed', JSON.stringify(followedHere), false);
   }
   return run;
 }
@@ -769,7 +774,7 @@ function drawRun(w, run, jobs, detail) {
     <ul class="steps">${lines}</ul>${detail || ''}
     ${w.done ? '<div class="row" style="margin-top: 10px"><button class="btn-quiet bordered" type="button" id="run-close">Close</button></div>' : ''}`;
   const close = $('run-close');
-  if (close) close.onclick = () => { box.hidden = true; watch = null; sessionStorage.removeItem('lectures.watch'); };
+  if (close) close.onclick = () => { box.hidden = true; watch = null; store.drop('lectures.watch'); };
 }
 
 async function failureNotes(jobs) {
