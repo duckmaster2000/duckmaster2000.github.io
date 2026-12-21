@@ -12,6 +12,20 @@
   var STORE_KEY = 'prep.workspace.v1';
   var UI_KEY = 'prep.ui.v1';
   var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim', problem: 'Problem' };
+  // An open folder shows its items in six squares, one per type, each opening a list of its own (ui.layout
+  // 'squares'), or all in one list, in the order the teacher gave them ('list').
+  var SECTIONS = [
+    { type: 'manim', name: 'Manim', one: 'lecture', many: 'lectures', add: 'Add a Manim lecture' },
+    { type: 'youtube', name: 'YouTube', one: 'video', many: 'videos', add: 'Add a YouTube video' },
+    { type: 'video', name: 'Recordings', one: 'recording', many: 'recordings', add: 'Add a recording' },
+    { type: 'link', name: 'Web pages', one: 'page', many: 'pages', add: 'Add a web page' },
+    { type: 'problem', name: 'Problems', one: 'problem', many: 'problems', add: 'Add a problem' },
+    { type: 'slide', name: 'Slides', one: 'slide', many: 'slides', add: 'Add a slide' }
+  ];
+  function sectionOf(type) {
+    for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].type === type) return SECTIONS[i];
+    return null;
+  }
   // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
   var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
   var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
@@ -338,12 +352,13 @@
   function snapshot() { return { ws: JSON.stringify(ws), ui: JSON.stringify(ui), openId: openId }; }
 
   function loadUI() {
-    var fallback = { mode: 'presenter', selected: null, last: {} };
+    var fallback = { mode: 'presenter', layout: 'squares', selected: null, last: {} };
     try {
       var saved = JSON.parse(localStorage.getItem(UI_KEY) || 'null');
       if (!saved || typeof saved !== 'object') return fallback;
       return {
         mode: saved.mode === 'developer' ? 'developer' : 'presenter',
+        layout: saved.layout === 'list' ? 'list' : 'squares',
         selected: typeof saved.selected === 'string' ? saved.selected : null,
         last: saved.last && typeof saved.last === 'object' ? saved.last : {}
       };
@@ -384,14 +399,45 @@
     return openId ? findFolder(openId) : null;
   }
 
-  // Inside the open folder, make sure one of its items is selected: the one seen last, else the first.
+  // With the squares, the type whose square is open (its items show beside the viewer), or null while the
+  // squares show. It lives in the browser history too, so Back returns to the squares.
+  var openSection = null;
+
+  function bySquares() { return ui.layout !== 'list'; }
+
+  function sectionItems(folder, type) {
+    return folder.items.filter(function (it) { return it.type === type; });
+  }
+
+  // A folder's items in the order Previous and Next go through them: square by square, or the list's order.
+  function sequence(folder) {
+    if (!bySquares()) return folder.items;
+    return SECTIONS.reduce(function (all, sec) { return all.concat(sectionItems(folder, sec.type)); }, []);
+  }
+
+  // The items listed beside the viewer: an open square's, or the whole folder's; null while the squares show.
+  function shownItems() {
+    var f = openFolder();
+    if (!f) return null;
+    if (!bySquares()) return f.items;
+    return openSection ? sectionItems(f, openSection) : null;
+  }
+
+  // Among the items shown, make sure one is selected: the one seen last in this folder, else the first.
   function ensureSelection() {
     var f = openFolder();
-    if (!f) { openId = null; return; }
-    var has = function (id) { return f.items.some(function (it) { return it.id === id; }); };
+    if (!f) { openId = null; openSection = null; return; }
+    if (!bySquares()) openSection = null;
+    var shown = shownItems();
+    if (!shown) return;
+    var has = function (id) { return shown.some(function (it) { return it.id === id; }); };
     if (ui.selected && has(ui.selected)) return;
     var last = ui.last[f.id];
-    ui.selected = last && has(last) ? last : (f.items.length ? f.items[0].id : null);
+    ui.selected = last && has(last) ? last : (shown.length ? shown[0].id : null);
+  }
+
+  function sectionCount(sec, n) {
+    return n ? n + ' ' + (n === 1 ? sec.one : sec.many) : 'Empty';
   }
 
   function itemCount(folder) {
@@ -459,7 +505,7 @@
     ws.folders.forEach(function (folder, fi) {
       var n = folder.items.length;
       var count = itemCount(folder);
-      box.append(el('div', { class: 'folder-card' },
+      box.append(el('div', { class: 'folder-card', 'data-id': folder.id, 'data-drag': dev },
         el('button', {
           type: 'button',
           class: 'folder-open',
@@ -468,7 +514,7 @@
         },
           el('span', { class: 'folder-card-name', text: folder.name }),
           el('span', { class: 'folder-card-count', text: count }),
-          n && el('span', { class: 'folder-card-items', 'aria-hidden': 'true' },
+          n > 0 && el('span', { class: 'folder-card-items', 'aria-hidden': 'true' },
             folder.items.slice(0, 3).map(function (it) { return el('span', { text: it.title }); }),
             n > 3 && el('span', { class: 'more', text: 'and ' + (n - 3) + ' more' })
           )
@@ -490,30 +536,50 @@
 
   function renderFolderView(folder) {
     var dev = isDev();
+    var squares = bySquares();
+    var sec = squares && openSection ? sectionOf(openSection) : null;
+    var shown = shownItems();
     var bar = $('#folder-bar');
     bar.replaceChildren(
-      el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
+      sec
+        ? el('button', { type: 'button', class: 'back-link', onclick: closeSection, title: 'Back to the squares (Esc)' }, '← ' + folder.name)
+        : el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
       el('div', { class: 'folder-title-row' },
-        el('h2', { class: 'folder-title', text: folder.name, tabindex: '-1' }),
-        el('span', { class: 'folder-title-count', text: itemCount(folder) }),
-        dev && el('span', { class: 'folder-actions' },
-          el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openFolderDialog(folder.id); } }, 'Rename or delete'),
-          el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { openItemDialog(null, folder.id); } }, 'Add to this folder')
+        el('h2', { class: 'folder-title', text: sec ? sec.name : folder.name, tabindex: '-1' }),
+        el('span', { class: 'folder-title-count', text: sec ? sectionCount(sec, shown.length) : itemCount(folder) }),
+        el('span', { class: 'folder-actions' },
+          dev && !sec && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openFolderDialog(folder.id); } }, 'Rename or delete'),
+          dev && el('button', {
+            type: 'button', class: 'btn-quiet bordered',
+            onclick: function () { openItemDialog(null, folder.id, sec ? sec.type : null); }
+          }, sec ? sec.add : 'Add to this folder'),
+          el('span', { class: 'mode-switch', role: 'group', 'aria-label': 'Show the items' },
+            el('button', { type: 'button', 'aria-pressed': String(squares), onclick: function () { setLayout('squares'); } }, 'By type'),
+            el('button', { type: 'button', 'aria-pressed': String(!squares), onclick: function () { setLayout('list'); } }, 'One list')
+          )
         )
       )
     );
 
+    var squaresBox = $('#folder-squares');
+    squaresBox.hidden = !(squares && !sec);
+    $('#folder-lessons').hidden = !squaresBox.hidden;
+    if (!squaresBox.hidden) { renderSquares(folder); return; }
+
     var box = $('#lesson-outline');
     box.replaceChildren();
-    var items = folder.items;
-    if (!items.length) {
-      box.append(el('p', { class: 'items-empty', text: dev ? 'Empty. Use “Add to this folder”.' : 'This folder is empty.' }));
+    if (!shown.length) {
+      box.append(el('p', {
+        class: 'items-empty',
+        text: !dev ? (sec ? 'Nothing here yet.' : 'This folder is empty.')
+          : 'Empty. Use “' + (sec ? sec.add : 'Add to this folder') + '”.'
+      }));
       return;
     }
     var list = el('ol', { class: 'items' });
-    items.forEach(function (item, i) {
+    shown.forEach(function (item, i) {
       var selected = item.id === ui.selected;
-      list.append(el('li', { class: 'item' + (selected ? ' is-selected' : '') },
+      list.append(el('li', { class: 'item' + (selected ? ' is-selected' : ''), 'data-id': item.id, 'data-drag': dev },
         el('button', {
           type: 'button',
           class: 'item-link',
@@ -525,37 +591,99 @@
         dev && el('span', { class: 'tools' },
           toolButton('Edit', 'Edit “' + item.title + '”', function () { openItemDialog(item.id); }),
           toolButton('↑', 'Move up', function () { moveItem(item.id, -1); }, i === 0),
-          toolButton('↓', 'Move down', function () { moveItem(item.id, 1); }, i === items.length - 1)
+          toolButton('↓', 'Move down', function () { moveItem(item.id, 1); }, i === shown.length - 1)
         )
       ));
     });
     box.append(list);
+    if (dev) sortable(list, false, function (ids) { reorderItems(folder, ids); });
   }
 
-  // Open a folder. push: add a history entry, so the browser's Back button returns to the cards.
-  function showFolder(folderId, push) {
+  // The six squares of an open folder, one per type, in the order of SECTIONS.
+  function renderSquares(folder) {
+    var box = $('#folder-squares');
+    var dev = isDev();
+    box.replaceChildren();
+    SECTIONS.forEach(function (sec) {
+      var items = sectionItems(folder, sec.type);
+      var n = items.length;
+      var count = sectionCount(sec, n);
+      box.append(el('div', { class: 'folder-card square' + (n ? '' : ' is-empty') },
+        el('button', {
+          type: 'button',
+          class: 'folder-open',
+          'aria-label': sec.name + ', ' + count,
+          onclick: function () { showFolder(folder.id, true, sec.type); }
+        },
+          el('span', { class: 'folder-card-name', text: sec.name }),
+          el('span', { class: 'folder-card-count', text: count }),
+          n > 0 && el('span', { class: 'folder-card-items', 'aria-hidden': 'true' },
+            items.slice(0, 3).map(function (it) { return el('span', { text: it.title }); }),
+            n > 3 && el('span', { class: 'more', text: 'and ' + (n - 3) + ' more' })
+          )
+        ),
+        dev && el('span', { class: 'tools' },
+          toolButton('+', sec.add + ' to “' + folder.name + '”', function () { openItemDialog(null, folder.id, sec.type); })
+        )
+      ));
+    });
+  }
+
+  function focusSquare(type) {
+    var i = SECTIONS.indexOf(sectionOf(type));
+    var square = document.querySelector('#folder-squares .square:nth-child(' + (i + 1) + ') .folder-open');
+    if (square) square.focus({ preventScroll: true });
+  }
+
+  // Open a folder, and with the squares one of its squares (section: a type) or none (the squares show).
+  // push: add a history entry, so the browser's Back button returns to the cards, or from a square to the
+  // squares (prepSectionPushed marks that entry).
+  function showFolder(folderId, push, section) {
     if (!findFolder(folderId)) return;
-    var wasOpen = !!openId;
+    var wasOpen = !!openId, wasFolder = openId, wasSection = openSection;
+    var current = history.state || {};
     openId = folderId;
+    openSection = bySquares() && sectionOf(section) ? section : null;
     ensureSelection();
-    var state = Object.assign({}, history.state, { prepFolder: folderId });
+    var pushSquare = !!(push && wasOpen && wasFolder === folderId && !wasSection && openSection);
+    var state = Object.assign({}, current, { prepFolder: folderId });
+    delete state.prepSection;
+    delete state.prepSectionPushed;
+    if (openSection) {
+      state.prepSection = openSection;
+      // another square of the same folder replaces this entry: Back still returns to the squares
+      if (pushSquare || (wasFolder === folderId && wasSection && current.prepSectionPushed)) state.prepSectionPushed = true;
+    }
     try {
-      if (push && !wasOpen) history.pushState(state, '');
+      if (push && (!wasOpen || pushSquare)) history.pushState(state, '');
       else history.replaceState(state, '');
     } catch (e) { /* history unavailable: the folder still opens */ }
     renderOutline();
     renderViewer();
-    if (!wasOpen) {
+    if (!wasOpen || (openSection && !wasSection)) {
       window.scrollTo(0, 0);
       var back = $('#folder-bar .back-link');
       if (back) back.focus({ preventScroll: true });
+    } else if (wasSection && !openSection && wasFolder === folderId) {
+      focusSquare(wasSection);
     }
+  }
+
+  // From a square back to the squares: through the history when the square was opened from them.
+  function closeSection() {
+    if (history.state && history.state.prepSectionPushed) {
+      history.back();
+      return;
+    }
+    showFolder(openId, false, null);
   }
 
   // Back to the cards: through the history when the folder was opened from them.
   function closeFolder() {
-    if (history.state && history.state.prepFolder) {
-      history.back();
+    var state = history.state;
+    if (state && state.prepFolder) {
+      if (state.prepSectionPushed) history.go(-2);
+      else history.back();
       return;
     }
     showGrid();
@@ -564,6 +692,7 @@
   function showGrid() {
     var was = openId;
     openId = null;
+    openSection = null;
     renderOutline();
     renderViewer();
     var card = was && document.querySelector('#folder-grid .folder-card:nth-child(' + (ws.folders.findIndex(function (f) { return f.id === was; }) + 1) + ') .folder-open');
@@ -573,10 +702,13 @@
   window.addEventListener('popstate', function (e) {
     var id = e.state && e.state.prepFolder;
     if (id && findFolder(id)) {
+      var wasFolder = openId, wasSection = openSection;
       openId = id;
+      openSection = bySquares() && sectionOf(e.state.prepSection) ? e.state.prepSection : null;
       ensureSelection();
       renderOutline();
       renderViewer();
+      if (wasFolder === id && wasSection && !openSection) focusSquare(wasSection);
     } else if (openId) {
       showGrid();
     }
@@ -597,17 +729,26 @@
 
     ensureSelection();
     var folder = openFolder();
-    if (!folder) return;               // the folder cards are showing
-    var items = folder.items;
+    var items = shownItems();
+    if (!folder || !items) return;     // the folder cards, or a folder's squares, are showing
+    var sec = bySquares() ? sectionOf(openSection) : null;
     var index = -1;
     for (var i = 0; i < items.length; i++) if (items[i].id === ui.selected) index = i;
 
     if (index === -1) {
-      box.append(el('div', { class: 'viewer-empty' },
-        el('p', { text: 'Nothing in this folder yet.' }),
-        el('p', { class: 'quiet-note' }, isDev()
-          ? 'Add a slide, a YouTube video, a recording, a web page, a Manim lecture or a problem with “Add to this folder”.'
-          : 'Switch to Developer mode to add slides and videos.')
+      box.append(el('div', { class: 'viewer-empty' }, sec
+        ? [
+          el('p', { text: 'No ' + sec.many + ' in “' + folder.name + '” yet.' }),
+          el('p', { class: 'quiet-note' }, isDev()
+            ? 'Add one with “' + sec.add + '”.'
+            : 'Switch to Developer mode to add one.')
+        ]
+        : [
+          el('p', { text: 'Nothing in this folder yet.' }),
+          el('p', { class: 'quiet-note' }, isDev()
+            ? 'Add a slide, a YouTube video, a recording, a web page, a Manim lecture or a problem with “Add to this folder”.'
+            : 'Switch to Developer mode to add slides and videos.')
+        ]
       ));
       return;
     }
@@ -640,11 +781,11 @@
         el('button', {
           type: 'button', class: 'btn-quiet', disabled: !prev, onclick: function () { step(-1); },
           title: prev && prev.folder !== folder ? 'Last item of “' + prev.folder.name + '”' : null
-        }, prev && prev.folder !== folder ? '← Previous folder' : '← Previous'),
+        }, stepLabel(prev, -1)),
         el('button', {
           type: 'button', class: 'btn-quiet', disabled: !next, onclick: function () { step(1); },
           title: next && next.folder !== folder ? 'First item of “' + next.folder.name + '”' : null
-        }, next && next.folder !== folder ? 'Next folder →' : 'Next →'),
+        }, stepLabel(next, 1)),
         el('span', { class: 'spacer' }),
         isDev() && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openItemDialog(item.id); } }, 'Edit'),
         el('button', { type: 'button', class: 'btn-quiet', onclick: toggleFullscreen, title: 'Full screen (F)' },
@@ -653,6 +794,14 @@
       item.type === 'manim' && practiceBox(item)
     ]);
     fitSlides();
+  }
+
+  // What Previous (-1) and Next (1) say: where they go when it is another folder, or another square.
+  function stepLabel(n, dir) {
+    var other = n && n.folder !== openFolder() ? 'folder'
+      : n && bySquares() && n.item.type !== openSection ? sectionOf(n.item.type).name : '';
+    if (dir < 0) return other === 'folder' ? '← Previous folder' : other ? '← ' + other : '← Previous';
+    return other === 'folder' ? 'Next folder →' : other ? other + ' →' : 'Next →';
   }
 
   // A Manim lecture's practice problems, under the player: js/lesson-problems.js fills the box.  A lesson can have
@@ -874,7 +1023,10 @@
     ui.selected = itemId;
     ui.last[at.folder.id] = itemId;
     saveUI();
-    if (openId !== at.folder.id) { showFolder(at.folder.id, true); return; }
+    if (openId !== at.folder.id || (bySquares() && openSection !== at.item.type)) {
+      showFolder(at.folder.id, true, at.item.type);
+      return;
+    }
     renderOutline();
     renderViewer();
     // On narrow screens the viewer sits above the list: bring it into view.
@@ -883,29 +1035,40 @@
     }
   }
 
-  // Where Previous (-1) or Next (1) goes: the neighbouring item, or past either end of the folder, the
-  // nearest item of the next folder that has any.
+  // Where Previous (-1) or Next (1) goes: the neighbouring item (with the squares, past the end of a square the
+  // nearest item of the next square that has any), or past either end of the folder, the nearest item of the
+  // next folder that has any.
   function neighbour(dir) {
     var f = openFolder();
-    if (!f) return null;
-    var i = f.items.findIndex(function (it) { return it.id === ui.selected; });
-    var j = i + dir;
-    if (i !== -1 && j >= 0 && j < f.items.length) return { folder: f, item: f.items[j] };
+    if (!f || !shownItems()) return null;
+    var seq = sequence(f);
+    var i = seq.findIndex(function (it) { return it.id === ui.selected; });
+    if (i !== -1) {
+      if (i + dir >= 0 && i + dir < seq.length) return { folder: f, item: seq[i + dir] };
+    } else if (bySquares() && openSection) {
+      // an empty square: the items of the squares after it (or before it)
+      var at = SECTIONS.indexOf(sectionOf(openSection));
+      var rank = function (it) { return SECTIONS.indexOf(sectionOf(it.type)); };
+      var near = dir > 0
+        ? seq.filter(function (it) { return rank(it) > at; })[0]
+        : seq.filter(function (it) { return rank(it) < at; }).pop();
+      if (near) return { folder: f, item: near };
+    }
     var fi = ws.folders.indexOf(f) + dir;
     while (fi >= 0 && fi < ws.folders.length && !ws.folders[fi].items.length) fi += dir;
     if (fi < 0 || fi >= ws.folders.length) return null;
-    var g = ws.folders[fi];
-    return { folder: g, item: dir > 0 ? g.items[0] : g.items[g.items.length - 1] };
+    var g = sequence(ws.folders[fi]);
+    return { folder: ws.folders[fi], item: dir > 0 ? g[0] : g[g.length - 1] };
   }
 
   function step(dir) {
     var n = neighbour(dir);
     if (!n) return;
-    if (n.folder.id !== openId) {
+    if (n.folder.id !== openId || (bySquares() && n.item.type !== openSection)) {
       ui.selected = n.item.id;
       ui.last[n.folder.id] = n.item.id;
       saveUI();
-      showFolder(n.folder.id, false);
+      showFolder(n.folder.id, false, n.item.type);
     } else {
       select(n.item.id, false);
     }
@@ -914,25 +1077,177 @@
   function moveFolder(index, dir) {
     var j = index + dir;
     if (j < 0 || j >= ws.folders.length) return;
-    var f = ws.folders.splice(index, 1)[0];
-    ws.folders.splice(j, 0, f);
+    var ids = ws.folders.map(function (f) { return f.id; });
+    ids.splice(j, 0, ids.splice(index, 1)[0]);
+    reorderFolders(ids);
+  }
+
+  // The folders in a new order: ids, every folder's, from a drag or the ← → buttons.
+  function reorderFolders(ids) {
+    var next = ids.map(findFolder).filter(Boolean);
+    if (next.length !== ws.folders.length) return;
+    ws.folders = next;
     save();
     renderOutline();
     renderViewer();
   }
 
-  // Up and down within its folder. (To move an item to another folder, edit it.)
+  // Up and down among the items shown: a square's, or the whole list. (To move an item to another folder, edit it.)
   function moveItem(itemId, dir) {
     var at = findItem(itemId);
     if (!at) return;
-    var items = at.folder.items;
-    var j = at.ii + dir;
-    if (j < 0 || j >= items.length) return;
-    items.splice(at.ii, 1);
-    items.splice(j, 0, at.item);
+    var ids = (shownItems() || at.folder.items).map(function (it) { return it.id; });
+    var i = ids.indexOf(itemId);
+    var j = i + dir;
+    if (i === -1 || j < 0 || j >= ids.length) return;
+    ids.splice(j, 0, ids.splice(i, 1)[0]);
+    reorderItems(at.folder, ids);
+  }
+
+  // Some or all of a folder's items in a new order (ids). They take the places the same items held, so
+  // reordering one square's items leaves the other types where they were in the list.
+  function reorderItems(folder, ids) {
+    var byId = {};
+    var places = [];
+    folder.items.forEach(function (it, k) {
+      if (ids.indexOf(it.id) !== -1) { byId[it.id] = it; places.push(k); }
+    });
+    if (places.length !== ids.length) return;
+    ids.forEach(function (id, k) { folder.items[places[k]] = byId[id]; });
     save();
     renderOutline();
     renderViewer();
+  }
+
+  /* Dragging folders and items into a new order (Developer mode). A mouse drags at once; a finger first holds
+     still for a moment, so a swipe still scrolls the page. Esc puts it back. The arrow buttons do the same. */
+  // The click that comes with the release ending a drag opens nothing. A browser sends it right after the
+  // pointerup, in the same task, so a timeout set at the release clears this after it.
+  var swallowClick = false;
+  document.addEventListener('click', function (e) {
+    if (!swallowClick) return;
+    swallowClick = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+  window.addEventListener('pointerup', function () {
+    if (swallowClick) setTimeout(function () { swallowClick = false; }, 0);
+  }, true);
+
+  // list: the element whose [data-drag] children are dragged; grid: rows of cards (else one column);
+  // onDrop(ids): their data-id values in the new order.
+  function sortable(list, grid, onDrop) {
+    list.addEventListener('pointerdown', function (e) {
+      if (!isDev() || e.button !== 0 || !e.isPrimary) return;
+      var row = e.target.closest('[data-drag]');
+      if (!row || row.parentNode !== list || e.target.closest('.tools')) return;
+      var pointer = e.pointerId;
+      var touch = e.pointerType !== 'mouse';
+      var x0 = e.clientX, y0 = e.clientY, x = x0, y = y0, dx = 0, dy = 0;
+      var armed = !touch, dragging = false, ghost = null, frame = 0;
+      var rows = function () {
+        return Array.prototype.filter.call(list.children, function (c) { return c.hasAttribute('data-drag'); });
+      };
+      var idsNow = function () { return rows().map(function (r) { return r.getAttribute('data-id'); }); };
+      var before = idsNow();
+      var hold = touch ? setTimeout(function () { armed = true; row.classList.add('is-held'); }, 300) : 0;
+
+      function begin() {
+        dragging = true;
+        var r = row.getBoundingClientRect();
+        dx = x0 - r.left;
+        dy = y0 - r.top;
+        ghost = row.cloneNode(true);
+        ghost.removeAttribute('data-drag');
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.classList.remove('is-held');
+        ghost.classList.add('drag-ghost');
+        ghost.style.width = r.width + 'px';
+        ghost.style.height = r.height + 'px';
+        document.body.append(ghost);
+        row.classList.add('is-dragging');
+        document.documentElement.classList.add('is-sorting');
+        frame = requestAnimationFrame(autoScroll);
+      }
+      // Put the dragged one before or after the one under the pointer.
+      function follow() {
+        ghost.style.transform = 'translate(' + (x - dx) + 'px, ' + (y - dy) + 'px)';
+        var others = rows().filter(function (r) { return r !== row; });
+        for (var i = 0; i < others.length; i++) {
+          var r = others[i].getBoundingClientRect();
+          if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+          var after = grid ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
+          var ref = after ? others[i].nextSibling : others[i];
+          if (ref !== row && row.nextSibling !== ref) list.insertBefore(row, ref);
+          return;
+        }
+      }
+      // Near the top or bottom edge, scroll: the list's own box when it scrolls, else the page.
+      function autoScroll() {
+        var box = list.closest('.lesson-outline');
+        var scrolls = box && box.scrollHeight > box.clientHeight + 1 && getComputedStyle(box).overflowY !== 'visible';
+        var top = scrolls ? box.getBoundingClientRect().top : 0;
+        var bottom = scrolls ? box.getBoundingClientRect().bottom : window.innerHeight;
+        var edge = 44, speed = 0;
+        if (y < top + edge) speed = -Math.ceil((top + edge - y) / 4);
+        else if (y > bottom - edge) speed = Math.ceil((y - bottom + edge) / 4);
+        if (speed) {
+          if (scrolls) box.scrollTop += speed; else window.scrollBy(0, speed);
+          follow();
+        }
+        frame = requestAnimationFrame(autoScroll);
+      }
+      function move(ev) {
+        if (ev.pointerId !== pointer) return;
+        x = ev.clientX;
+        y = ev.clientY;
+        if (!dragging) {
+          var far = Math.abs(x - x0) > 6 || Math.abs(y - y0) > 6;
+          if (!armed) { if (far) finish(false); return; }    // a swipe before the hold: the page scrolls
+          if (!far && !touch) return;
+          begin();
+        }
+        ev.preventDefault();
+        follow();
+      }
+      function stopScroll(ev) { if (armed) ev.preventDefault(); }
+      function stopMenu(ev) { if (touch) ev.preventDefault(); }
+      function key(ev) {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        finish(true);
+      }
+      function up(ev) {
+        if (ev.pointerId !== pointer) return;
+        finish(ev.type === 'pointercancel');
+        if (swallowClick) setTimeout(function () { swallowClick = false; }, 0);
+      }
+      function finish(cancel) {
+        clearTimeout(hold);
+        cancelAnimationFrame(frame);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        window.removeEventListener('touchmove', stopScroll);
+        window.removeEventListener('contextmenu', stopMenu);
+        window.removeEventListener('keydown', key, true);
+        row.classList.remove('is-held', 'is-dragging');
+        document.documentElement.classList.remove('is-sorting');
+        if (ghost) ghost.remove();
+        if (!dragging) return;
+        swallowClick = true;                 // cleared after the release (above), whether a click comes or not
+        var after = idsNow();
+        if (after.join() === before.join()) return;
+        onDrop(cancel ? before : after);      // cancelled: drawn again in the old order
+      }
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+      window.addEventListener('touchmove', stopScroll, { passive: false });
+      window.addEventListener('contextmenu', stopMenu);
+      window.addEventListener('keydown', key, true);
+    });
   }
 
   function moveMaterial(materialId, dir) {
@@ -945,6 +1260,25 @@
     var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
     save();
     renderMaterials();
+  }
+
+  // The squares or one list. Leaving an open square for the list goes back through the history entry the square
+  // added, so Back doesn't stay on the same folder.
+  function setLayout(layout) {
+    if (ui.layout === layout) return;
+    ui.layout = layout;
+    saveUI();
+    var state = history.state;
+    if (state && state.prepSection) {
+      if (state.prepSectionPushed) { history.back(); return; }   // popstate shows the folder again
+      state = Object.assign({}, state);
+      delete state.prepSection;
+      try { history.replaceState(state, ''); } catch (e) { /* not important */ }
+    }
+    openSection = null;
+    ensureSelection();
+    renderOutline();
+    renderViewer();
   }
 
   function setMode(mode) {
@@ -1021,7 +1355,8 @@
     $('#new-folder-row').hidden = !wantsNew;
   }
 
-  function openItemDialog(itemId, folderId) {
+  // type: the type to start with for a new item (from a square's +), else the open square's, else Slide.
+  function openItemDialog(itemId, folderId, presetType) {
     var at = itemId ? findItem(itemId) : null;
     var item = at ? at.item : null;
     editingItemId = item ? item.id : null;
@@ -1031,7 +1366,9 @@
     $('#item-dialog-title').textContent = item ? 'Edit item' : 'Add a slide or video';
     $('#item-delete').hidden = !item;
 
-    var type = item ? item.type : 'slide';
+    var type = item ? item.type
+      : TYPES.hasOwnProperty(presetType) ? presetType
+        : bySquares() && openSection ? openSection : 'slide';
     itemForm.querySelectorAll('input[name=type]').forEach(function (r) { r.checked = r.value === type; });
 
     var chosenFolder = at ? at.folder.id
@@ -1360,7 +1697,7 @@
       saveUI();
       setBusy(itemForm, false);
       closeDialog(itemDialog);
-      if (openId !== folder.id) showFolder(folder.id, true);
+      if (openId !== folder.id || (bySquares() && openSection !== item.type)) showFolder(folder.id, true, item.type);
       else { renderOutline(); renderViewer(); }
       toast(oldItem ? 'Saved.' : 'Added to “' + folder.name + '”.');
     }, function (err) {
@@ -1374,9 +1711,10 @@
     if (!at) return;
     if (!window.confirm('Delete “' + at.item.title + '”? This can’t be undone.')) return;
     var before = snapshot();
-    var siblings = at.folder.items;
-    var after = siblings[at.ii + 1] || siblings[at.ii - 1] || null;
-    siblings.splice(at.ii, 1);
+    var shown = at.folder.id === openId && shownItems() || at.folder.items;
+    var k = shown.indexOf(at.item);
+    var after = k === -1 ? null : shown[k + 1] || shown[k - 1] || null;
+    at.folder.items.splice(at.ii, 1);
     if (ui.selected === at.item.id) ui.selected = after ? after.id : null;
     if (ui.last[at.folder.id] === at.item.id) delete ui.last[at.folder.id];
     var kept = saveOrUndo(before);
@@ -1607,6 +1945,7 @@
     ui.selected = null;
     ui.last = {};
     openId = null;
+    openSection = null;
     var kept = saveOrUndo(before);
     if (!kept) return;
     saveUI();
@@ -1655,7 +1994,11 @@
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(t.tagName))) return;
     if (!$('#tab-1').classList.contains('active')) return;
     if (!openFolder()) return;           // the folder cards: nothing to step through
-    if (e.key === 'Escape' && !isFullscreen()) { closeFolder(); e.preventDefault(); }
+    if (e.key === 'Escape' && !isFullscreen()) {
+      if (bySquares() && openSection) closeSection(); else closeFolder();
+      e.preventDefault();
+    }
+    else if (!shownItems()) return;      // the squares: nothing to step through either
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') { step(1); e.preventDefault(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { step(-1); e.preventDefault(); }
     else if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); }
@@ -1680,6 +2023,10 @@
     try { return localStorage.getItem(STORE_KEY) !== null; } catch (e) { return false; }
   }
 
-  if (history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) openId = history.state.prepFolder;
+  if (history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) {
+    openId = history.state.prepFolder;
+    if (bySquares() && sectionOf(history.state.prepSection)) openSection = history.state.prepSection;
+  }
+  sortable($('#folder-grid'), true, reorderFolders);
   renderAll();
 })();

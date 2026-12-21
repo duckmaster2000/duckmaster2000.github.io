@@ -130,6 +130,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   border-radius: 999px;
 }
 .mode-switch button {
+  white-space: nowrap;
   padding: 3px 11px;
   border-radius: 999px;
   font-size: 0.78rem;
@@ -342,6 +343,55 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   .folder-card-items { margin-top: 0; padding-top: 10px; }
 }
 
+/* An open folder's six squares, one per type: six to a row on a laptop, three on a tablet, two on a phone. */
+.squares {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (min-width: 560px) {
+  .squares { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+}
+@media (min-width: 900px) {
+  .squares { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.squares[hidden],
+.lessons[hidden] { display: none; }
+
+.square {
+  aspect-ratio: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.square .folder-open { padding: 14px 14px 12px; }
+.square .folder-card-items { margin-top: auto; padding-top: 10px; }
+.square.is-empty .folder-card-name { color: var(--muted); }
+
+/* Developer mode: folders and items are dragged into a new order (js/app.js, sortable). */
+[data-mode="developer"] [data-drag] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-drag].is-held { background: var(--bg-raised); }
+[data-drag].is-dragging { opacity: 0.35; }
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  margin: 0;
+  list-style: none;
+  pointer-events: none;
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+.drag-ghost.folder-card { border-radius: 14px; border-color: var(--line-strong); }
+.drag-ghost .tools { display: none; }
+.is-sorting,
+.is-sorting * { cursor: grabbing !important; }
+
 /* One folder open */
 .folder-bar { margin-bottom: 22px; }
 
@@ -376,6 +426,8 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 
 .folder-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-left: auto;
   align-self: center;

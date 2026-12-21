@@ -162,7 +162,7 @@
         <!-- ======================================================= -->
         <section id="tab-1" aria-labelledby="tab-btn-1" class="tab-panel active">
             <div class="dev-bar dev-only">
-                <p>Developer mode. Changes save automatically, in this browser.</p>
+                <p>Developer mode. Changes save automatically, in this browser. Drag folders and items to reorder them.</p>
                 <div class="dev-bar-actions">
                     <button type="button" id="add-folder-btn" class="btn-quiet">New folder</button>
                     <button type="button" id="add-item-btn" class="btn">Add slide or video</button>
@@ -170,10 +170,11 @@
             </div>
             <!-- Every folder as a card; clicking one opens it -->
             <div id="folder-grid" class="folder-grid"></div>
-            <!-- One folder open: its items and the one being shown -->
+            <!-- One folder open: its six squares (one per type), or its items and the one being shown -->
             <div id="folder-view" hidden>
                 <div id="folder-bar" class="folder-bar"></div>
-                <div class="lessons">
+                <div id="folder-squares" class="squares" hidden></div>
+                <div id="folder-lessons" class="lessons">
                     <nav id="lesson-outline" class="lesson-outline" aria-label="Items in this folder"></nav>
                     <article id="viewer" class="viewer"></article>
                 </div>
