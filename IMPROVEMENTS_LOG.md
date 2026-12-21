@@ -282,6 +282,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     plants a history with a good run, a run with wrong values, a run without its dataset, junk, and a repeated
     id. It checks that two runs show, that Compare draws, and that Load puts back sensible settings.
 
+39. **Model builder, opening a model file with long block ids:** blocks in a model file are named by ids, and
+    the wires say which ids they join. Ids longer than 40 characters (from a hand-made or generated file) were
+    shortened, but the wires kept the long ids. So every wire pointed at a block that wasn't there: the model
+    opened with no wires, "Opened …" still showed, the code view said to finish the model, and the next reload
+    dropped the wires for good. Wires now follow their blocks to the shortened ids. Two ids that differ only
+    after the 40th character stay two blocks. A position written as 1e400 (Infinity to a browser) put a block
+    out of reach; positions are now kept to ±100,000. A Model builder browser test opens such a file and
+    checks that every wire is drawn and saved and that the PyTorch code covers the whole model.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

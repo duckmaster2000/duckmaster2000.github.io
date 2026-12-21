@@ -166,18 +166,26 @@ function readTrain(t, into) {
 function sanitizeGraph(g) {
   if (!g || !Array.isArray(g.nodes) || !Array.isArray(g.edges)) return null;
   const nodes = [];
-  const ids = new Set();
+  const idOf = new Map();       // a block's id in g -> its id here: a long id is shortened, and its wires follow it
+  const taken = new Set();
+  const at = (v) => (Number.isFinite(+v) ? Math.max(-1e5, Math.min(1e5, Math.round(+v))) : 0);   // 1e400 reads as Infinity
   for (const n of g.nodes.slice(0, 500)) {
-    if (!n || !BLOCK[n.type] || typeof n.id !== 'string' || ids.has(n.id)) continue;
-    ids.add(n.id);
-    nodes.push({ id: n.id.slice(0, 40), type: n.type, x: Math.round(+n.x || 0), y: Math.round(+n.y || 0), params: cleanParams(n.type, n.params) });
+    if (!n || !BLOCK[n.type] || typeof n.id !== 'string' || idOf.has(n.id)) continue;
+    let id = n.id.slice(0, 40);
+    while (taken.has(id)) id = uid();
+    taken.add(id);
+    idOf.set(n.id, id);
+    nodes.push({ id, type: n.type, x: at(n.x), y: at(n.y), params: cleanParams(n.type, n.params) });
   }
   const out = { nodes, edges: [] };
   for (const e of g.edges.slice(0, 2000)) {
-    if (!e || !ids.has(e.from) || !ids.has(e.to)) continue;
-    if (out.edges.some((x) => x.from === e.from && x.to === e.to)) continue;
-    if (createsCycle(out, e.from, e.to)) continue;
-    out.edges.push({ id: typeof e.id === 'string' ? e.id.slice(0, 40) : uid('e'), from: e.from, to: e.to });
+    if (!e) continue;
+    const from = idOf.get(e.from);
+    const to = idOf.get(e.to);
+    if (from === undefined || to === undefined) continue;
+    if (out.edges.some((x) => x.from === from && x.to === to)) continue;
+    if (createsCycle(out, from, to)) continue;
+    out.edges.push({ id: typeof e.id === 'string' ? e.id.slice(0, 40) : uid('e'), from, to });
   }
   return out;
 }
