@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="js/theme.js"></script>
     <title>USAAIO Prep</title>
     <meta name="description" content="Lessons, videos and study materials for the USA Artificial Intelligence Olympiad.">
     <!-- Heading font -->
@@ -35,8 +36,8 @@
     </script>
     <style>
         body {
-            background-color: #121211;
-            color: #ece9e3;
+            background-color: var(--bg, #121211);
+            color: var(--ink, #ece9e3);
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
@@ -69,14 +70,14 @@
             height: 8px;
         }
         ::-webkit-scrollbar-track {
-            background: #121211;
+            background: var(--bg, #121211);
         }
         ::-webkit-scrollbar-thumb {
-            background: #3a3935;
+            background: var(--line-strong, #3a3935);
             border-radius: 4px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: #55534d;
+            background: var(--scroll-thumb-hover, #55534d);
         }
     </style>
     <!-- Lessons, materials, modes -->

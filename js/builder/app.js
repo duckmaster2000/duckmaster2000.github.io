@@ -1579,6 +1579,11 @@ function drawCharts() {
 }
 
 // mark: an epoch to flag with a dashed line (the best one, under early stopping).
+// A colour of the page's palette (css/builder.css), so charts follow the light or dark colours.
+function cssColor(name, fallback) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
 function lineChart(canvas, series, xMax, yMin, yMax, fmt, mark) {
   const { ctx, w, h } = setupCanvas(canvas);
   const L = 38, R = 8, T = 8, B = 20;
@@ -1586,8 +1591,8 @@ function lineChart(canvas, series, xMax, yMin, yMax, fmt, mark) {
   const Y = (y) => T + (1 - (y - yMin) / (yMax - yMin)) * (h - T - B);
   ctx.clearRect(0, 0, w, h);
   ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
-  ctx.fillStyle = '#66635c';
-  ctx.strokeStyle = '#2b2a27';
+  ctx.fillStyle = cssColor('--faint', '#66635c');
+  ctx.strokeStyle = cssColor('--line', '#2b2a27');
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
     const y = yMin + (yMax - yMin) * i / 4;
@@ -1600,11 +1605,11 @@ function lineChart(canvas, series, xMax, yMin, yMax, fmt, mark) {
   for (let x = 0; x <= xMax; x += stepX) ctx.fillText(String(x), X(x), h - B + 5);
   if (mark) {
     ctx.save();
-    ctx.strokeStyle = '#8fc78a';
+    ctx.strokeStyle = cssColor('--ok', '#8fc78a');
     ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(Math.round(X(mark)) + 0.5, T); ctx.lineTo(Math.round(X(mark)) + 0.5, h - B); ctx.stroke();
     ctx.restore();
-    ctx.fillStyle = '#8fc78a';
+    ctx.fillStyle = cssColor('--ok', '#8fc78a');
     ctx.textAlign = X(mark) > w - 40 ? 'right' : 'left'; ctx.textBaseline = 'top';
     ctx.fillText('best', X(mark) + (X(mark) > w - 40 ? -4 : 4), T + 2);
   }
@@ -1633,12 +1638,12 @@ function drawConfusion(canvas, m, classes) {
       ctx.fillStyle = i === j ? `rgba(226,166,90,${0.08 + f * 0.92})` : `rgba(229,138,120,${f * 1.6})`;
       ctx.fillRect(L + j * cell + 0.5, T + i * cell + 0.5, cell - 1, cell - 1);
       if (cell > 18 && m[i][j]) {
-        ctx.fillStyle = f > 0.5 ? '#121211' : '#c3bfb6';
+        ctx.fillStyle = f > 0.5 ? '#121211' : cssColor('--ink-2', '#c3bfb6');
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(String(m[i][j]), L + (j + 0.5) * cell, T + (i + 0.5) * cell);
       }
     }
-    ctx.fillStyle = '#8e8a81';
+    ctx.fillStyle = cssColor('--muted', '#8e8a81');
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     ctx.fillText(classes[i].slice(0, 11), L - 6, T + (i + 0.5) * cell);
   }
@@ -2284,6 +2289,8 @@ function init() {
   w.addEventListener('dblclick', (e) => { if (!e.target.closest('.node')) fitView(); });
   document.addEventListener('keydown', onKey);
   window.addEventListener('resize', () => { if (state.tab === 'train') drawCharts(); });
+  // the light / dark button (js/theme.js): charts are drawn, so draw them again in the new colours
+  window.addEventListener('themechange', () => { if (state.tab === 'train') { renderTrainResults(); renderHistory(); } });
 
   renderPalette();
   changed(true);

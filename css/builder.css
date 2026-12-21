@@ -25,6 +25,43 @@
   --node-h: 58px;
 }
 
+/* Light colours, chosen with the button in the header (js/theme.js). */
+:root[data-theme="light"] {
+  --bg: #f6f4ef;
+  --bg-raised: #ffffff;
+  --bg-sunken: #edeae3;
+  --line: #e0dbd1;
+  --line-strong: #cbc5b8;
+  --ink: #1c1a16;
+  --ink-2: #3b3832;
+  --muted: #69655b;
+  --faint: #8b867b;
+  --accent: #a8661c;
+  --accent-soft: rgba(168, 102, 28, 0.12);
+  --danger: #b0432e;
+  --ok: #3d7a34;
+  /* colours written into the rules below; dark mode uses the value after the comma there */
+  --header-bg: rgba(246, 244, 239, 0.88);
+  --btn-hover: #3b3832;
+  --card-hover: #fbfaf7;
+  --backdrop: rgba(40, 36, 30, 0.35);
+  --scroll-thumb-hover: #a39d90;
+  --bg-hover: #ebe7df;
+  --danger-soft: rgba(176, 67, 46, 0.1);
+  --pill-bg: rgba(246, 244, 239, 0.9);
+  --header-bg-solid: rgba(246, 244, 239, 0.92);
+  --danger-ink: #ffffff;
+  --danger-hover: #c4553f;
+  --grid-dot: #dcd7cc;
+  --node-hover: #b5ae9f;
+  --callout-err: #9a3a27;
+  --callout-warn: #8a5414;
+  --code-kw: #a23f8a;
+  --code-st: #3d7a34;
+  --code-nu: #a8661c;
+  --code-fn: #2f5fb0;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
@@ -47,7 +84,7 @@ h1, h2, h3, p { margin: 0; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #55534d; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover, #55534d); }
 
 /* ------------------------------------------------------------------ header */
 
@@ -59,7 +96,7 @@ h1, h2, h3, p { margin: 0; }
   gap: 16px;
   padding: 0 20px;
   border-bottom: 1px solid var(--line);
-  background: rgba(18, 18, 17, 0.92);
+  background: var(--header-bg-solid, rgba(18, 18, 17, 0.92));
 }
 .bh-brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .brand {
@@ -72,7 +109,7 @@ h1, h2, h3, p { margin: 0; }
   white-space: nowrap;
 }
 .brand-sub { font-size: 0.78rem; color: var(--faint); white-space: nowrap; }
-.bh-nav { display: flex; height: 100%; gap: 4px; }
+.bh-nav { display: flex; height: 100%; gap: 4px; margin-left: auto; }
 .bh-nav a {
   position: relative;
   display: flex;
@@ -239,7 +276,7 @@ h1, h2, h3, p { margin: 0; }
   padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(18, 18, 17, 0.9);
+  background: var(--pill-bg, rgba(18, 18, 17, 0.9));
   font-size: 0.78rem;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
@@ -263,9 +300,9 @@ h1, h2, h3, p { margin: 0; }
   white-space: nowrap;
 }
 .btn { padding: 8px 16px; font-size: 0.875rem; }
-.btn-small:hover, .btn:hover { background: #fff; }
-.btn.danger { background: var(--danger); color: #1a0f0c; }
-.btn.danger:hover { background: #f0a090; }
+.btn-small:hover, .btn:hover { background: var(--btn-hover, #fff); }
+.btn.danger { background: var(--danger); color: var(--danger-ink, #1a0f0c); }
+.btn.danger:hover { background: var(--danger-hover, #f0a090); }
 .btn.danger:disabled { background: var(--danger); }
 .btn:disabled, .btn-small:disabled { opacity: 0.4; cursor: default; background: var(--ink); }
 .btn-quiet {
@@ -314,7 +351,7 @@ h1, h2, h3, p { margin: 0; }
   flex: 1;
   overflow: hidden;
   background-color: var(--bg-sunken);
-  background-image: radial-gradient(circle, #24231f 1px, transparent 1.2px);
+  background-image: radial-gradient(circle, var(--grid-dot, #24231f) 1px, transparent 1.2px);
   background-size: 20px 20px;
   cursor: default;
   touch-action: none;
@@ -360,8 +397,11 @@ h1, h2, h3, p { margin: 0; }
   border-radius: 7px 0 0 7px;
   background: var(--c);
 }
-.node:hover { border-color: #4a4843; }
+.node:hover { border-color: var(--node-hover, #4a4843); }
 .node.sel { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), 0 6px 18px rgba(0, 0, 0, 0.45); }
+/* on light colours the dark-mode shadows look heavy */
+:root[data-theme="light"] .node { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 3px 10px rgba(0, 0, 0, 0.08); }
+:root[data-theme="light"] .node.sel { box-shadow: 0 0 0 3px var(--accent-soft), 0 4px 14px rgba(0, 0, 0, 0.12); }
 .node.dragging { cursor: grabbing; z-index: 5; }
 .node.loose { opacity: 0.6; border-style: dashed; }
 .node.error { border-color: rgba(229, 138, 120, 0.7); }
@@ -510,8 +550,8 @@ h1, h2, h3, p { margin: 0; }
   background: var(--bg-raised);
   border: 1px solid var(--line);
 }
-.callout.err { background: var(--danger-soft); border-color: rgba(229, 138, 120, 0.35); color: #f1b8ab; }
-.callout.warn { background: var(--accent-soft); border-color: rgba(226, 166, 90, 0.3); color: #efc48c; }
+.callout.err { background: var(--danger-soft); border-color: rgba(229, 138, 120, 0.35); color: var(--callout-err, #f1b8ab); }
+.callout.warn { background: var(--accent-soft); border-color: rgba(226, 166, 90, 0.3); color: var(--callout-warn, #efc48c); }
 .callout + .callout { margin-top: 8px; }
 
 .code-line {
@@ -701,7 +741,7 @@ h1, h2, h3, p { margin: 0; }
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 .sheet.wide { width: min(860px, calc(100vw - 24px)); }
-.sheet::backdrop { background: rgba(8, 8, 7, 0.7); }
+.sheet::backdrop { background: var(--backdrop, rgba(8, 8, 7, 0.7)); }
 .sheet-body { padding: 18px 20px 20px; display: flex; flex-direction: column; max-height: calc(100vh - 34px); }
 .sheet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .sheet-title { font-family: var(--serif); font-weight: 600; font-size: 1.3rem; }
@@ -724,11 +764,11 @@ h1, h2, h3, p { margin: 0; }
   color: var(--ink-2);
   tab-size: 4;
 }
-.code .kw { color: #d98fc4; }
+.code .kw { color: var(--code-kw, #d98fc4); }
 .code .cm { color: var(--faint); }
-.code .st { color: #93c47d; }
-.code .nu { color: #e2a65a; }
-.code .fn { color: #7fa7e8; }
+.code .st { color: var(--code-st, #93c47d); }
+.code .nu { color: var(--code-nu, #e2a65a); }
+.code .fn { color: var(--code-fn, #7fa7e8); }
 
 /* -------------------------------------------------------------------- toast */
 
@@ -787,6 +827,31 @@ h1, h2, h3, p { margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* The light / dark button at the end of the header (js/theme.js). */
+.theme-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+.theme-toggle:hover { color: var(--ink); background: var(--bg-raised); }
+.bh-nav + .theme-toggle { margin-left: -10px; }
+
+@media (max-width: 639px) {
+  /* the header is two rows here: the button sits at the end of the first, beside the site's name */
+  .bh { position: relative; }
+  .bh-nav + .theme-toggle { position: absolute; top: 26px; right: 12px; margin: 0; }   /* level with the site's name */
 }
 
 /* tabs that scroll sideways on a phone (js/nav.js marks the edge with more) */

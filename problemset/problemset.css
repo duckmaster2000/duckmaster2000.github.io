@@ -110,7 +110,7 @@ input[type="search"] { padding: 6px 10px; }
   background: var(--bg-raised);
   transition: border-color 0.15s, background-color 0.15s;
 }
-.folder-card:hover { border-color: var(--line-strong); background: #1e1e1c; }
+.folder-card:hover { border-color: var(--line-strong); background: var(--card-hover, #1e1e1c); }
 
 .folder-open {
   flex: 1;
@@ -554,7 +554,7 @@ input[type="search"] { padding: 6px 10px; }
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
 }
 .dialog:has(.wide) { width: min(760px, calc(100vw - 32px)); }
-.dialog::backdrop { background: rgba(8, 8, 7, 0.7); }
+.dialog::backdrop { background: var(--backdrop, rgba(8, 8, 7, 0.7)); }
 
 .dialog-body { padding: 20px 22px 18px; }
 .dialog-body h2 { font-size: 1.15rem; margin-bottom: 16px; }
@@ -721,7 +721,7 @@ input[type="search"] { padding: 6px 10px; }
   gap: 8px 16px;
   margin: -12px 0 20px;
   padding: 10px 0;
-  background: rgba(18, 18, 17, 0.94);
+  background: var(--bar-bg, rgba(18, 18, 17, 0.94));
   border-bottom: 1px solid var(--line);
 }
 .test-bar h1 { font-size: 1.05rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
