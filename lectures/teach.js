@@ -214,6 +214,11 @@ function stateOf(lec) {
 }
 
 function drawLectures() {
+  // An open Edit or Problems form stays open through a redraw (a run ending, Refresh, Render again), with what
+  // was typed in it. Details, errors and messages close: what they show may have changed.
+  const kept = [...$('lec-rows').querySelectorAll('tr.edit-row, tr.problems-row')]
+    .filter(x => !x.querySelector('.message.bad'))
+    .map(x => [x.previousElementSibling && x.previousElementSibling.dataset.slug, x]);
   if (!lectures.length) {
     $('lec-rows').innerHTML = '<tr><td colspan="4" class="help">No lectures in the repository yet.</td></tr>';
     return;
@@ -236,6 +241,10 @@ function drawLectures() {
       </td>
     </tr>`;
   }).join('');
+  for (const [slug, x] of kept) {
+    const row = [...$('lec-rows').querySelectorAll('tr[data-slug]')].find(r => r.dataset.slug === slug);
+    if (row) { row.classList.add('editing'); row.after(x); }
+  }
 }
 
 function closeExtraRows() {

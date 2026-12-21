@@ -165,6 +165,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     quiet, the reconnect took about 20 s and was counted against the step's wait. Samples showed Chrome itself
     idle during this, so a wait now adds back the time lost to a reconnect.
 
+27. **Teacher page, an open Edit or Problems form:** the lecture list is drawn again whenever a run ends,
+    Refresh is pressed or a render is started, and that closed the open form. Whatever had been typed or
+    attached but not saved was lost: for example, a teacher editing one lecture while another one finished
+    rendering. An Edit or Problems form now stays open under its lecture through a redraw, with its contents.
+    Details, error rows and the "meta.json can't be read" notice still close, since what they show may have
+    changed, and a form closes if its lecture is gone. A Teacher-page browser test types into Edit and attaches
+    a problem, presses Refresh, and checks both survive while Details closes. Test harness (outside the
+    repository): the two local test servers accepted only 5 waiting connections, and a refresh opens about 7
+    at once. This was the cause of the occasional "ERR_SOCKET_NOT_CONNECTED" and "fetch failed" in the test
+    runs. In bursts of 60 requests about half failed before and none after raising the limit to 128.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
