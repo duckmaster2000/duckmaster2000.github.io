@@ -306,6 +306,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     test blocks the clips while a lecture opens, checks the message, lets them through, and presses Next. The
     Lessons tab, which shows the same player, passes its suite at both widths.
 
+42. **Teacher page, a damaged exported lecture:** an exported lecture is one .py file holding the lecture's
+    folder. If its meta.json held `null`, choosing the file stopped with "Cannot read properties of null", and
+    the form never opened. If it held a text, uploading stopped with "Cannot create property 'scene' on
+    string". If it held a list, the uploaded meta.json lost the scene and title. If a file inside wasn't
+    valid base64, the browser's own words showed ("Failed to execute 'atob'…"). A meta.json that isn't an
+    object is now read as empty, so the form fills in from the file's own title and class, as for one with
+    no meta.json. A damaged file inside, or a payload that isn't a list of files, now says "This exported
+    lecture is damaged: its contents cannot be unpacked." A Teacher-page browser test builds such files and
+    checks the form, the meta.json that would be uploaded, and the message.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

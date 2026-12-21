@@ -3,7 +3,7 @@
 // workflow (.github/workflows/lectures.yml); this page then follows that run.
 
 import { GitHub, GitHubError } from './github.js';
-import { inspectLecture, unpackBundle, planUpload, exportLecture, exportable, readTemplate, fillTemplate, lectureClass,
+import { inspectLecture, unpackBundle, readMeta, planUpload, exportLecture, exportable, readTemplate, fillTemplate, lectureClass,
          slugify, LECTURES_DIR, SLUG_RE } from './lecture-file.js';
 import { loadBank, allTopics, LEVELS } from '../problemset/problems.js';
 
@@ -939,7 +939,7 @@ async function pick(file) {
     if (info.kind === 'bundle') {
       files = await unpackBundle(info);
       const m = files.get(`${info.originalSlug}/meta.json`);
-      if (m) { try { meta = JSON.parse(new TextDecoder().decode(m)); } catch { meta = {}; } }
+      if (m) meta = readMeta(m);
     }
     const old = (lectures.find(l => l.slug === info.slug) || {}).meta || {};
     picked = { info, files, name: file.name };

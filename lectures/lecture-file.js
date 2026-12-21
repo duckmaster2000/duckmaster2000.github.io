@@ -147,23 +147,36 @@ export function toBase64(data) {
 
 // The files of an exported lecture: Map("<slug>/lecture.py" -> bytes, ...), keyed relative to lectures/.
 export async function unpackBundle(info) {
+  const damaged = () => new LectureFileProblem('This exported lecture is damaged: its contents cannot be unpacked.');
   let json;
   try {
     const stream = new Blob([fromBase64(info.payload)]).stream().pipeThrough(new DecompressionStream('deflate'));
     json = JSON.parse(await new Response(stream).text());
   } catch {
-    throw new LectureFileProblem('This exported lecture is damaged: its contents cannot be unpacked.');
+    throw damaged();
   }
+  if (!json || typeof json !== 'object' || (json.files !== undefined && (!json.files || typeof json.files !== 'object'))) throw damaged();
   const files = new Map();
   for (const [rel, b64] of Object.entries(json.files || {})) {
     const parts = rel.split('/');
     if (rel.startsWith('/') || parts.includes('..') || parts.includes('') || rel.includes('\\')) {
       throw new LectureFileProblem('This exported lecture contains unsafe file names.');
     }
-    files.set(rel, fromBase64(b64));
+    if (typeof b64 !== 'string') throw damaged();
+    try { files.set(rel, fromBase64(b64)); } catch { throw damaged(); }   // atob's own words are no help
   }
   if (!files.size) throw new LectureFileProblem('This exported lecture is empty.');
   return files;
+}
+
+// A lecture's meta.json from an exported lecture, as an object: {} when it can't be read or isn't one.
+export function readMeta(bytes) {
+  try {
+    const meta = JSON.parse(new TextDecoder().decode(bytes));
+    return meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
+  } catch {
+    return {};
+  }
 }
 
 // The commit that adds the lecture: {changes: Map(path -> text | bytes), replace: [folders], kept: [paths]}.
@@ -185,7 +198,7 @@ export function planUpload(info, files, form, existing) {
       if (rel.startsWith(own)) {
         const sub = rel.slice(own.length);
         if (sub === 'meta.json') {
-          try { meta = JSON.parse(new TextDecoder().decode(data)); } catch { meta = {}; }
+          meta = readMeta(data);
           continue;
         }
         if (/(^|\/)__pycache__\//.test(sub) || /\.py[co]$/.test(sub)) continue;
