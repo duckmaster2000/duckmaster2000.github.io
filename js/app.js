@@ -12,8 +12,8 @@
   var STORE_KEY = 'prep.workspace.v1';
   var UI_KEY = 'prep.ui.v1';
   var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim', problem: 'Problem' };
-  // An open folder shows its items in six squares, one per type, each opening a list of its own (ui.layout
-  // 'squares'), or all in one list, in the order the teacher gave them ('list').
+  // An open folder lists its six types, each opening a list of its own items (ui.layout 'types'), or shows all
+  // its items in one list, in the order the teacher gave them ('list').
   var SECTIONS = [
     { type: 'manim', name: 'Manim', one: 'lecture', many: 'lectures', add: 'Add a Manim lecture' },
     { type: 'youtube', name: 'YouTube', one: 'video', many: 'videos', add: 'Add a YouTube video' },
@@ -29,6 +29,10 @@
   // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
   var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
   var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
+  // A folder's picture: an emoji (any short text), or an image made small and kept as a data: address, so it is
+  // saved and exported with the lessons.
+  var FOLDER_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/;
+  var MAX_FOLDER_IMAGE = 600000;                 // characters of the data: address, about 450 KB
   var MAX_IMPORT_BYTES = 25 * 1024 * 1024;       // an exported workspace is far smaller (see the import button)
   function lecturePage(slug, embed) {
     return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
@@ -68,6 +72,17 @@
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+
+  // At most max UTF-16 units, cut between characters (an emoji is never cut in half).
+  function shortText(value, max) {
+    var out = '';
+    Array.from(typeof value === 'string' ? value.trim() : '').some(function (ch) {
+      if (out.length + ch.length > max) return true;
+      out += ch;
+      return false;
+    });
+    return out;
   }
 
   function str(value, max) {
@@ -238,7 +253,13 @@
 
     list(data && data.folders).forEach(function (f) {
       if (!f || typeof f !== 'object') return;
-      var folder = { id: id(f.id), name: str(f.name, 80) || 'Untitled folder', items: [] };
+      var folder = {
+        id: id(f.id),
+        name: str(f.name, 80) || 'Untitled folder',
+        emoji: shortText(f.emoji, 16),
+        image: typeof f.image === 'string' && f.image.length <= MAX_FOLDER_IMAGE && FOLDER_IMAGE.test(f.image) ? f.image : '',
+        items: []
+      };
       list(f.items).forEach(function (raw) {
         if (!raw || typeof raw !== 'object' || !TYPES.hasOwnProperty(raw.type)) return;
         var item = {
@@ -352,13 +373,13 @@
   function snapshot() { return { ws: JSON.stringify(ws), ui: JSON.stringify(ui), openId: openId }; }
 
   function loadUI() {
-    var fallback = { mode: 'presenter', layout: 'squares', selected: null, last: {} };
+    var fallback = { mode: 'presenter', layout: 'types', selected: null, last: {} };
     try {
       var saved = JSON.parse(localStorage.getItem(UI_KEY) || 'null');
       if (!saved || typeof saved !== 'object') return fallback;
       return {
         mode: saved.mode === 'developer' ? 'developer' : 'presenter',
-        layout: saved.layout === 'list' ? 'list' : 'squares',
+        layout: saved.layout === 'list' ? 'list' : 'types',
         selected: typeof saved.selected === 'string' ? saved.selected : null,
         last: saved.last && typeof saved.last === 'object' ? saved.last : {}
       };
@@ -399,27 +420,27 @@
     return openId ? findFolder(openId) : null;
   }
 
-  // With the squares, the type whose square is open (its items show beside the viewer), or null while the
-  // squares show. It lives in the browser history too, so Back returns to the squares.
+  // By type, the type that is open (its items show beside the viewer), or null while the folder's types show.
+  // It lives in the browser history too, so Back returns to the types.
   var openSection = null;
 
-  function bySquares() { return ui.layout !== 'list'; }
+  function byType() { return ui.layout !== 'list'; }
 
   function sectionItems(folder, type) {
     return folder.items.filter(function (it) { return it.type === type; });
   }
 
-  // A folder's items in the order Previous and Next go through them: square by square, or the list's order.
+  // A folder's items in the order Previous and Next go through them: type by type, or the list's order.
   function sequence(folder) {
-    if (!bySquares()) return folder.items;
+    if (!byType()) return folder.items;
     return SECTIONS.reduce(function (all, sec) { return all.concat(sectionItems(folder, sec.type)); }, []);
   }
 
-  // The items listed beside the viewer: an open square's, or the whole folder's; null while the squares show.
+  // The items listed beside the viewer: an open type's, or the whole folder's; null while the types show.
   function shownItems() {
     var f = openFolder();
     if (!f) return null;
-    if (!bySquares()) return f.items;
+    if (!byType()) return f.items;
     return openSection ? sectionItems(f, openSection) : null;
   }
 
@@ -427,7 +448,7 @@
   function ensureSelection() {
     var f = openFolder();
     if (!f) { openId = null; openSection = null; return; }
-    if (!bySquares()) openSection = null;
+    if (!byType()) openSection = null;
     var shown = shownItems();
     if (!shown) return;
     var has = function (id) { return shown.some(function (it) { return it.id === id; }); };
@@ -503,7 +524,6 @@
     }
 
     ws.folders.forEach(function (folder, fi) {
-      var n = folder.items.length;
       var count = itemCount(folder);
       box.append(el('div', { class: 'folder-card', 'data-id': folder.id, 'data-drag': dev },
         el('button', {
@@ -512,12 +532,11 @@
           'aria-label': folder.name + ', ' + count,
           onclick: function () { showFolder(folder.id, true); }
         },
+          folder.image
+            ? el('img', { class: 'folder-card-image', src: folder.image, alt: '', draggable: 'false' })
+            : folder.emoji && el('span', { class: 'folder-card-emoji', 'aria-hidden': 'true', text: folder.emoji }),
           el('span', { class: 'folder-card-name', text: folder.name }),
-          el('span', { class: 'folder-card-count', text: count }),
-          n > 0 && el('span', { class: 'folder-card-items', 'aria-hidden': 'true' },
-            folder.items.slice(0, 3).map(function (it) { return el('span', { text: it.title }); }),
-            n > 3 && el('span', { class: 'more', text: 'and ' + (n - 3) + ' more' })
-          )
+          el('span', { class: 'folder-card-count', text: count })
         ),
         dev && el('span', { class: 'tools' },
           toolButton('+', 'Add to “' + folder.name + '”', function () { openItemDialog(null, folder.id); }),
@@ -536,13 +555,13 @@
 
   function renderFolderView(folder) {
     var dev = isDev();
-    var squares = bySquares();
-    var sec = squares && openSection ? sectionOf(openSection) : null;
+    var types = byType();
+    var sec = types && openSection ? sectionOf(openSection) : null;
     var shown = shownItems();
     var bar = $('#folder-bar');
     bar.replaceChildren(
       sec
-        ? el('button', { type: 'button', class: 'back-link', onclick: closeSection, title: 'Back to the squares (Esc)' }, '← ' + folder.name)
+        ? el('button', { type: 'button', class: 'back-link', onclick: closeSection, title: 'Back to the types (Esc)' }, '← ' + folder.name)
         : el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
       el('div', { class: 'folder-title-row' },
         el('h2', { class: 'folder-title', text: sec ? sec.name : folder.name, tabindex: '-1' }),
@@ -554,17 +573,17 @@
             onclick: function () { openItemDialog(null, folder.id, sec ? sec.type : null); }
           }, sec ? sec.add : 'Add to this folder'),
           el('span', { class: 'mode-switch', role: 'group', 'aria-label': 'Show the items' },
-            el('button', { type: 'button', 'aria-pressed': String(squares), onclick: function () { setLayout('squares'); } }, 'By type'),
-            el('button', { type: 'button', 'aria-pressed': String(!squares), onclick: function () { setLayout('list'); } }, 'One list')
+            el('button', { type: 'button', 'aria-pressed': String(types), onclick: function () { setLayout('types'); } }, 'By type'),
+            el('button', { type: 'button', 'aria-pressed': String(!types), onclick: function () { setLayout('list'); } }, 'One list')
           )
         )
       )
     );
 
-    var squaresBox = $('#folder-squares');
-    squaresBox.hidden = !(squares && !sec);
-    $('#folder-lessons').hidden = !squaresBox.hidden;
-    if (!squaresBox.hidden) { renderSquares(folder); return; }
+    var sectionsBox = $('#folder-sections');
+    sectionsBox.hidden = !(types && !sec);
+    $('#folder-lessons').hidden = !sectionsBox.hidden;
+    if (!sectionsBox.hidden) { renderSections(folder); return; }
 
     var box = $('#lesson-outline');
     box.replaceChildren();
@@ -599,28 +618,26 @@
     if (dev) sortable(list, false, function (ids) { reorderItems(folder, ids); });
   }
 
-  // The six squares of an open folder, one per type, in the order of SECTIONS.
-  function renderSquares(folder) {
-    var box = $('#folder-squares');
+  // An open folder's types as a list, one row per type in the order of SECTIONS: its name, its first titles
+  // and how many it has, and in Developer mode a + that starts a new item of that type.
+  function renderSections(folder) {
+    var box = $('#folder-sections');
     var dev = isDev();
     box.replaceChildren();
     SECTIONS.forEach(function (sec) {
       var items = sectionItems(folder, sec.type);
       var n = items.length;
       var count = sectionCount(sec, n);
-      box.append(el('div', { class: 'folder-card square' + (n ? '' : ' is-empty') },
+      box.append(el('li', { class: 'section' + (n ? '' : ' is-empty') },
         el('button', {
           type: 'button',
-          class: 'folder-open',
+          class: 'section-open',
           'aria-label': sec.name + ', ' + count,
           onclick: function () { showFolder(folder.id, true, sec.type); }
         },
-          el('span', { class: 'folder-card-name', text: sec.name }),
-          el('span', { class: 'folder-card-count', text: count }),
-          n > 0 && el('span', { class: 'folder-card-items', 'aria-hidden': 'true' },
-            items.slice(0, 3).map(function (it) { return el('span', { text: it.title }); }),
-            n > 3 && el('span', { class: 'more', text: 'and ' + (n - 3) + ' more' })
-          )
+          el('span', { class: 'section-name', text: sec.name }),
+          el('span', { class: 'section-items', 'aria-hidden': 'true', text: items.slice(0, 3).map(function (it) { return it.title; }).join(' · ') }),
+          el('span', { class: 'section-count', text: count })
         ),
         dev && el('span', { class: 'tools' },
           toolButton('+', sec.add + ' to “' + folder.name + '”', function () { openItemDialog(null, folder.id, sec.type); })
@@ -629,33 +646,33 @@
     });
   }
 
-  function focusSquare(type) {
+  function focusSection(type) {
     var i = SECTIONS.indexOf(sectionOf(type));
-    var square = document.querySelector('#folder-squares .square:nth-child(' + (i + 1) + ') .folder-open');
-    if (square) square.focus({ preventScroll: true });
+    var row = document.querySelector('#folder-sections .section:nth-child(' + (i + 1) + ') .section-open');
+    if (row) row.focus({ preventScroll: true });
   }
 
-  // Open a folder, and with the squares one of its squares (section: a type) or none (the squares show).
-  // push: add a history entry, so the browser's Back button returns to the cards, or from a square to the
-  // squares (prepSectionPushed marks that entry).
+  // Open a folder, and by type one of its types (section) or none (the folder's types show).
+  // push: add a history entry, so the browser's Back button returns to the cards, or from a type to the
+  // types (prepSectionPushed marks that entry).
   function showFolder(folderId, push, section) {
     if (!findFolder(folderId)) return;
     var wasOpen = !!openId, wasFolder = openId, wasSection = openSection;
     var current = history.state || {};
     openId = folderId;
-    openSection = bySquares() && sectionOf(section) ? section : null;
+    openSection = byType() && sectionOf(section) ? section : null;
     ensureSelection();
-    var pushSquare = !!(push && wasOpen && wasFolder === folderId && !wasSection && openSection);
+    var pushSection = !!(push && wasOpen && wasFolder === folderId && !wasSection && openSection);
     var state = Object.assign({}, current, { prepFolder: folderId });
     delete state.prepSection;
     delete state.prepSectionPushed;
     if (openSection) {
       state.prepSection = openSection;
-      // another square of the same folder replaces this entry: Back still returns to the squares
-      if (pushSquare || (wasFolder === folderId && wasSection && current.prepSectionPushed)) state.prepSectionPushed = true;
+      // another type of the same folder replaces this entry: Back still returns to the types
+      if (pushSection || (wasFolder === folderId && wasSection && current.prepSectionPushed)) state.prepSectionPushed = true;
     }
     try {
-      if (push && (!wasOpen || pushSquare)) history.pushState(state, '');
+      if (push && (!wasOpen || pushSection)) history.pushState(state, '');
       else history.replaceState(state, '');
     } catch (e) { /* history unavailable: the folder still opens */ }
     renderOutline();
@@ -665,11 +682,11 @@
       var back = $('#folder-bar .back-link');
       if (back) back.focus({ preventScroll: true });
     } else if (wasSection && !openSection && wasFolder === folderId) {
-      focusSquare(wasSection);
+      focusSection(wasSection);
     }
   }
 
-  // From a square back to the squares: through the history when the square was opened from them.
+  // From a type back to the folder's types: through the history when it was opened from them.
   function closeSection() {
     if (history.state && history.state.prepSectionPushed) {
       history.back();
@@ -704,11 +721,11 @@
     if (id && findFolder(id)) {
       var wasFolder = openId, wasSection = openSection;
       openId = id;
-      openSection = bySquares() && sectionOf(e.state.prepSection) ? e.state.prepSection : null;
+      openSection = byType() && sectionOf(e.state.prepSection) ? e.state.prepSection : null;
       ensureSelection();
       renderOutline();
       renderViewer();
-      if (wasFolder === id && wasSection && !openSection) focusSquare(wasSection);
+      if (wasFolder === id && wasSection && !openSection) focusSection(wasSection);
     } else if (openId) {
       showGrid();
     }
@@ -730,8 +747,8 @@
     ensureSelection();
     var folder = openFolder();
     var items = shownItems();
-    if (!folder || !items) return;     // the folder cards, or a folder's squares, are showing
-    var sec = bySquares() ? sectionOf(openSection) : null;
+    if (!folder || !items) return;     // the folder cards, or a folder's types, are showing
+    var sec = byType() ? sectionOf(openSection) : null;
     var index = -1;
     for (var i = 0; i < items.length; i++) if (items[i].id === ui.selected) index = i;
 
@@ -796,10 +813,10 @@
     fitSlides();
   }
 
-  // What Previous (-1) and Next (1) say: where they go when it is another folder, or another square.
+  // What Previous (-1) and Next (1) say: where they go when it is another folder, or another type.
   function stepLabel(n, dir) {
     var other = n && n.folder !== openFolder() ? 'folder'
-      : n && bySquares() && n.item.type !== openSection ? sectionOf(n.item.type).name : '';
+      : n && byType() && n.item.type !== openSection ? sectionOf(n.item.type).name : '';
     if (dir < 0) return other === 'folder' ? '← Previous folder' : other ? '← ' + other : '← Previous';
     return other === 'folder' ? 'Next folder →' : other ? other + ' →' : 'Next →';
   }
@@ -1023,7 +1040,7 @@
     ui.selected = itemId;
     ui.last[at.folder.id] = itemId;
     saveUI();
-    if (openId !== at.folder.id || (bySquares() && openSection !== at.item.type)) {
+    if (openId !== at.folder.id || (byType() && openSection !== at.item.type)) {
       showFolder(at.folder.id, true, at.item.type);
       return;
     }
@@ -1035,8 +1052,8 @@
     }
   }
 
-  // Where Previous (-1) or Next (1) goes: the neighbouring item (with the squares, past the end of a square the
-  // nearest item of the next square that has any), or past either end of the folder, the nearest item of the
+  // Where Previous (-1) or Next (1) goes: the neighbouring item (by type, past the end of a type the
+  // nearest item of the next type that has any), or past either end of the folder, the nearest item of the
   // next folder that has any.
   function neighbour(dir) {
     var f = openFolder();
@@ -1045,8 +1062,8 @@
     var i = seq.findIndex(function (it) { return it.id === ui.selected; });
     if (i !== -1) {
       if (i + dir >= 0 && i + dir < seq.length) return { folder: f, item: seq[i + dir] };
-    } else if (bySquares() && openSection) {
-      // an empty square: the items of the squares after it (or before it)
+    } else if (byType() && openSection) {
+      // an empty type: the items of the types after it (or before it)
       var at = SECTIONS.indexOf(sectionOf(openSection));
       var rank = function (it) { return SECTIONS.indexOf(sectionOf(it.type)); };
       var near = dir > 0
@@ -1064,7 +1081,7 @@
   function step(dir) {
     var n = neighbour(dir);
     if (!n) return;
-    if (n.folder.id !== openId || (bySquares() && n.item.type !== openSection)) {
+    if (n.folder.id !== openId || (byType() && n.item.type !== openSection)) {
       ui.selected = n.item.id;
       ui.last[n.folder.id] = n.item.id;
       saveUI();
@@ -1092,7 +1109,7 @@
     renderViewer();
   }
 
-  // Up and down among the items shown: a square's, or the whole list. (To move an item to another folder, edit it.)
+  // Up and down among the items shown: a type's, or the whole list. (To move an item to another folder, edit it.)
   function moveItem(itemId, dir) {
     var at = findItem(itemId);
     if (!at) return;
@@ -1105,7 +1122,7 @@
   }
 
   // Some or all of a folder's items in a new order (ids). They take the places the same items held, so
-  // reordering one square's items leaves the other types where they were in the list.
+  // reordering one type's items leaves the other types where they were in the list.
   function reorderItems(folder, ids) {
     var byId = {};
     var places = [];
@@ -1262,7 +1279,7 @@
     renderMaterials();
   }
 
-  // The squares or one list. Leaving an open square for the list goes back through the history entry the square
+  // By type or one list. Leaving an open type for the list goes back through the history entry the type
   // added, so Back doesn't stay on the same folder.
   function setLayout(layout) {
     if (ui.layout === layout) return;
@@ -1355,7 +1372,7 @@
     $('#new-folder-row').hidden = !wantsNew;
   }
 
-  // type: the type to start with for a new item (from a square's +), else the open square's, else Slide.
+  // type: the type to start with for a new item (from a type's +), else the open type's, else Slide.
   function openItemDialog(itemId, folderId, presetType) {
     var at = itemId ? findItem(itemId) : null;
     var item = at ? at.item : null;
@@ -1368,7 +1385,7 @@
 
     var type = item ? item.type
       : TYPES.hasOwnProperty(presetType) ? presetType
-        : bySquares() && openSection ? openSection : 'slide';
+        : byType() && openSection ? openSection : 'slide';
     itemForm.querySelectorAll('input[name=type]').forEach(function (r) { r.checked = r.value === type; });
 
     var chosenFolder = at ? at.folder.id
@@ -1697,7 +1714,7 @@
       saveUI();
       setBusy(itemForm, false);
       closeDialog(itemDialog);
-      if (openId !== folder.id || (bySquares() && openSection !== item.type)) showFolder(folder.id, true, item.type);
+      if (openId !== folder.id || (byType() && openSection !== item.type)) showFolder(folder.id, true, item.type);
       else { renderOutline(); renderViewer(); }
       toast(oldItem ? 'Saved.' : 'Added to “' + folder.name + '”.');
     }, function (err) {
@@ -1733,27 +1750,116 @@
   var folderForm = $('#folder-form');
   var editingFolderId = null;
 
+  var folderImageRemoved = false;   // "Remove image" was pressed in the open dialog
+  var folderPreviewUrl = null;
+
+  // The image shown in the dialog: the folder's, the one just chosen (src), or none.
+  function showFolderImage(src) {
+    if (folderPreviewUrl && src !== folderPreviewUrl) { URL.revokeObjectURL(folderPreviewUrl); folderPreviewUrl = null; }
+    $('#folder-image-current').hidden = !src;
+    $('#folder-image-current img').src = src || '';
+  }
+
   function openFolderDialog(folderId) {
     var folder = folderId ? findFolder(folderId) : null;
     editingFolderId = folder ? folder.id : null;
+    folderImageRemoved = false;
     folderForm.reset();
+    setBusy(folderForm, false);
     $('#folder-dialog-title').textContent = folder ? 'Edit folder' : 'New folder';
     $('#folder-delete').hidden = !folder;
     field(folderForm, 'name').value = folder ? folder.name : '';
+    field(folderForm, 'emoji').value = folder ? folder.emoji : '';
+    showFolderImage(folder && folder.image);
     openDialog(folderDialog);
+  }
+
+  field(folderForm, 'image').addEventListener('change', function () {
+    var file = this.files[0];
+    if (!file) return;
+    folderImageRemoved = false;
+    folderPreviewUrl = URL.createObjectURL(file);
+    showFolderImage(folderPreviewUrl);
+  });
+
+  $('#folder-image-remove').addEventListener('click', function () {
+    folderImageRemoved = true;
+    field(folderForm, 'image').value = '';
+    showFolderImage(null);
+  });
+
+  // An image file made small enough to keep with the lessons: at most 480 pixels on its longer side, as WebP
+  // where the browser can write it (else PNG, or JPEG when PNG is too large). Resolves to a data: address.
+  function shrinkImage(file) {
+    if (!/^image\//.test(file.type)) return Promise.reject(new Error('Choose an image file (PNG, JPEG, WebP or GIF).'));
+    if (file.size > MAX_IMPORT_BYTES) return Promise.reject(new Error('That image is too large (' + formatBytes(file.size) + '). Choose one under 25 MB.'));
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); return; }
+        var scale = Math.min(1, 480 / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        var out = canvas.toDataURL('image/webp', 0.85);
+        if (out.indexOf('data:image/webp') !== 0) {
+          out = canvas.toDataURL('image/png');
+          if (out.length > MAX_FOLDER_IMAGE) out = canvas.toDataURL('image/jpeg', 0.85);
+        }
+        if (out.length > MAX_FOLDER_IMAGE || !FOLDER_IMAGE.test(out)) {
+          reject(new Error('That image is too detailed to keep in this browser. Try a simpler or smaller one.'));
+          return;
+        }
+        resolve(out);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('That image couldn’t be read. Try a PNG or JPEG.'));
+      };
+      img.src = url;
+    });
   }
 
   folderForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var name = field(folderForm, 'name').value.trim();
     if (!name) { showError(folderForm, 'Give the folder a name.'); return; }
-    var folder = editingFolderId ? findFolder(editingFolderId) : null;
-    if (folder) folder.name = name.slice(0, 80);
-    else ws.folders.push({ id: uid(), name: name.slice(0, 80), items: [] });
-    save();
-    closeDialog(folderDialog);
-    renderOutline();
-    renderViewer();
+    var emoji = shortText(field(folderForm, 'emoji').value, 16);
+    var file = field(folderForm, 'image').files[0];
+    var editing = editingFolderId;
+    showError(folderForm, '');
+    setBusy(folderForm, true);
+    (file ? shrinkImage(file) : Promise.resolve(null)).then(function (image) {
+      setBusy(folderForm, false);
+      var backup = JSON.stringify(ws);
+      var folder = editing ? findFolder(editing) : null;
+      if (!folder) {
+        folder = { id: uid(), name: '', emoji: '', image: '', items: [] };
+        ws.folders.push(folder);
+      }
+      folder.name = name.slice(0, 80);
+      folder.emoji = emoji;
+      if (image) folder.image = image;
+      else if (folderImageRemoved) folder.image = '';
+      if (!save() && storageWorks) {
+        ws = JSON.parse(backup);    // not kept: undone, so what shows is what is saved
+        showError(folderForm, image
+          ? 'There isn’t room in this browser’s storage for this image. Try a smaller one.'
+          : 'Could not save your changes in this browser.');
+        return;
+      }
+      showFolderImage(null);
+      closeDialog(folderDialog);
+      renderOutline();
+      renderViewer();
+    }, function (err) {
+      setBusy(folderForm, false);
+      showError(folderForm, err.message);
+    });
   });
 
   $('#folder-delete').addEventListener('click', function () {
@@ -1995,10 +2101,10 @@
     if (!$('#tab-1').classList.contains('active')) return;
     if (!openFolder()) return;           // the folder cards: nothing to step through
     if (e.key === 'Escape' && !isFullscreen()) {
-      if (bySquares() && openSection) closeSection(); else closeFolder();
+      if (byType() && openSection) closeSection(); else closeFolder();
       e.preventDefault();
     }
-    else if (!shownItems()) return;      // the squares: nothing to step through either
+    else if (!shownItems()) return;      // the folder's types: nothing to step through either
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') { step(1); e.preventDefault(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { step(-1); e.preventDefault(); }
     else if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); }
@@ -2025,7 +2131,7 @@
 
   if (history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) {
     openId = history.state.prepFolder;
-    if (bySquares() && sectionOf(history.state.prepSection)) openSection = history.state.prepSection;
+    if (byType() && sectionOf(history.state.prepSection)) openSection = history.state.prepSection;
   }
   sortable($('#folder-grid'), true, reorderFolders);
   renderAll();

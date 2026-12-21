@@ -288,35 +288,22 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   color: var(--muted);
 }
 
-.folder-card-items {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-top: auto;
-  padding-top: 14px;
+.folder-card-emoji {
+  font-size: 2rem;
+  line-height: 1;
+  margin-bottom: 12px;
 }
-.folder-card-items > span {
-  position: relative;
-  padding-left: 11px;
-  font-size: 0.82rem;
-  line-height: 1.4;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.folder-card-image {
+  display: block;
+  width: calc(100% + 36px);
+  max-width: none;          /* Tailwind's base styles cap images at 100% */
+  height: 112px;
+  margin: -18px -18px 14px;
+  object-fit: cover;
+  border-radius: 13px 13px 0 0;
+  background: var(--bg-sunken);
+  -webkit-user-drag: none;
 }
-.folder-card-items > span::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.62em;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--line-strong);
-}
-.folder-card-items > .more { color: var(--faint); }
-.folder-card-items > .more::before { display: none; }
 
 .folder-card .tools { top: 10px; right: 10px; transform: none; }
 
@@ -340,32 +327,84 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   .folder-card,
   .folder-new { min-height: 0; }
   .folder-new { padding: 18px; }
-  .folder-card-items { margin-top: 0; padding-top: 10px; }
 }
 
-/* An open folder's six squares, one per type: six to a row on a laptop, three on a tablet, two on a phone. */
-.squares {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-@media (min-width: 560px) {
-  .squares { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-}
-@media (min-width: 900px) {
-  .squares { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
-.squares[hidden],
-.lessons[hidden] { display: none; }
-
-.square {
-  aspect-ratio: 1;
-  min-height: 0;
+/* An open folder's six types, as a list: one row each, its name, its first titles and how many. */
+.sections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-raised);
   overflow: hidden;
 }
-.square .folder-open { padding: 14px 14px 12px; }
-.square .folder-card-items { margin-top: auto; padding-top: 10px; }
-.square.is-empty .folder-card-name { color: var(--muted); }
+.sections[hidden],
+.lessons[hidden] { display: none; }
+
+.section {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  transition: background-color 0.15s;
+}
+.section:first-child { border-top: 0; }
+.section:hover { background: var(--card-hover, #1e1e1c); }
+
+.section-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 13px 18px;
+  text-align: left;
+}
+.section-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.section-name {
+  flex: none;
+  width: 7.5rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.section.is-empty .section-name { color: var(--muted); }
+
+.section-items {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.section-count {
+  flex: none;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* the + to add an item of a type: always shown in its row, not floating */
+.section .tools {
+  position: static;
+  transform: none;
+  flex: none;
+  margin-right: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (max-width: 639px) {
+  .section-open { gap: 12px; padding: 12px 14px; }
+  .section-name { width: 6.2rem; }
+}
 
 /* Developer mode: folders and items are dragged into a new order (js/app.js, sortable). */
 [data-mode="developer"] [data-drag] {
@@ -1009,6 +1048,20 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   width: 100%;
   font-size: 0.85rem;
   color: var(--ink-2);
+}
+.folder-image-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.folder-image-current img {
+  width: 84px;
+  height: 52px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
 }
 .field input[type="file"]::file-selector-button {
   margin-right: 10px;
