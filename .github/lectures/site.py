@@ -720,7 +720,10 @@ def class_folders(bank):
         used.add(fid)
         ids = []
         for pid in f.get("problems") if isinstance(f.get("problems"), list) else []:
-            if pid not in bank:
+            if not isinstance(pid, str):   # e.g. {"id": ...}, as in a lecture's meta.json
+                annotate("warning", f"problemset/folders.json: {name}",
+                         f'{json.dumps(pid)} was left out: a folder lists problem ids, like "softmax-from-logits".')
+            elif pid not in bank:
                 annotate("warning", f"problemset/folders.json: {name}", f'The problem "{pid}" is not in problems/.')
             elif pid not in ids:
                 ids.append(pid)

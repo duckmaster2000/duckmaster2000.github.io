@@ -227,6 +227,20 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(bank["folders"], [])
         self.assertEqual(len(bank["problems"]), 2)
 
+    def test_a_class_folder_entry_that_is_not_an_id_is_left_out(self):
+        self.add_problem("two-plus-two")
+        self.add_problem("three-plus-three")
+        (self.repo / "problemset").mkdir(exist_ok=True)
+        (self.repo / "problemset" / "folders.json").write_text(json.dumps({"folders": [
+            {"name": "Week 1", "problems": [{"id": "two-plus-two"}, ["x"], 3, None, "three-plus-three"]},
+        ]}))
+        self.fake_render(DEMO, self.plan()[DEMO])
+        p, _ = self.run_site("publish", ref="refs/heads/main")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('{"id": "two-plus-two"} was left out: a folder lists problem ids', p.stdout)
+        bank = json.loads((self.repo / "_site" / "problems" / "bank.json").read_text())
+        self.assertEqual(bank["folders"], [{"id": "week-1", "name": "Week 1", "problems": ["three-plus-three"]}])
+
     def test_the_real_class_folders_name_real_problems(self):
         folders = json.loads((REAL_REPO / "problemset" / "folders.json").read_text())["folders"]
         for f in folders:

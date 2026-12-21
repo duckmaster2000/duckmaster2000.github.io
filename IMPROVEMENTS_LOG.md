@@ -183,6 +183,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     sign-in form. A Problemset browser test makes GitHub refuse the token mid-session, tries to add a problem
     to a lecture, and checks the message and that nothing was committed. (This finishes what change 9 left out.)
 
+29. **Website build, class folders:** an entry in problemset/folders.json that wasn't a problem id stopped the
+    whole website build with "TypeError: unhashable type". For example, `{"id": "..."}` copied from the format of
+    a lecture's meta.json. Such an entry is now left out with a warning that says what a folder lists, and the
+    rest of the folder is kept. (The Problemset page's own check of the folders already ignored such entries.)
+    A build test covers an object, a list, a number and null. The built bank.json for the real repository is
+    unchanged. No page changed, so the browser suites were not rerun.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
