@@ -335,6 +335,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     only once. Browser tests in both suites block the manifests, check the fallback, let them through, and
     check that the titles and sections come back without a reload.
 
+45. **Problemset, the browser's problem check and the build's:** the two are meant to accept the same
+    problems. The browser looked a problem's type and source up in a plain object, so names every JavaScript
+    object has ("constructor", "toString", "hasOwnProperty") counted as valid there, while the build rejected
+    them. A teacher could publish such a problem from the Problemset tab, and the build then left it off the
+    site. The browser now accepts only the real types and sources. The website-build test that compares the
+    two checks now also tries these names. It checks that the browser drops what the build drops for them,
+    not only that it keeps what the build keeps. It can't check that second direction for every case,
+    because the browser rightly accepts problems without a number (your own) and can't tell 1.0 from 1.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

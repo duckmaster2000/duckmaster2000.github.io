@@ -72,7 +72,7 @@ export function problemError(p, id = p && p.id) {
   for (const k of ['title', 'statement']) if (typeof p[k] !== 'string' || !p[k].trim()) return `“${k}” must be some text`;
   if (!Array.isArray(p.topics) || !p.topics.length || !p.topics.every(t => typeof t === 'string' && t.trim())) return 'give at least one topic';
   if (![1, 2, 3, 4, 5].includes(p.difficulty)) return 'difficulty must be a whole number from 1 to 5';
-  if (!TYPES[p.type]) return `type must be one of ${Object.keys(TYPES).join(', ')}`;
+  if (!Object.hasOwn(TYPES, p.type)) return `type must be one of ${Object.keys(TYPES).join(', ')}`;
   const a = p.answer;
   if (!a || typeof a !== 'object' || !Array.isArray(a.parts ?? [])) return 'the answer must have a list of parts';
   const parts = a.parts ?? [];
@@ -99,7 +99,7 @@ export function problemError(p, id = p && p.id) {
   if ('text' in a && typeof a.text !== 'string') return 'the model answer must be text';
   if (!Array.isArray(p.hints ?? []) || !(p.hints ?? []).every(h => typeof h === 'string' && h.trim())) return 'hints must be a list of texts';
   if (typeof (p.explanation ?? '') !== 'string') return 'the explanation must be text';
-  if (!SOURCES[p.source]) return `source must be one of ${Object.keys(SOURCES).join(', ')}`;
+  if (!Object.hasOwn(SOURCES, p.source)) return `source must be one of ${Object.keys(SOURCES).join(', ')}`;
   if (!['approved', 'unreviewed'].includes(p.status)) return 'status must be approved or unreviewed';
   return null;
 }

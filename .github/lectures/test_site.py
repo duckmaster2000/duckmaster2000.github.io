@@ -291,6 +291,13 @@ class SiteTest(unittest.TestCase):
         vary(num, ["title"], "", "  ")
         for k in ("status", "hints", "explanation", "source"):
             vary(num, [k], delete=True)
+        # names every JavaScript object has: the browser must not take them for a type or a source either, or a
+        # teacher could publish a problem that the build then leaves off the site
+        both_drop = len(cases)
+        vary(num, ["type"], "constructor", "toString", "__proto__")
+        vary(num, ["source"], "constructor", "hasOwnProperty")
+        vary(num, ["answer", "parts", part(num, "number"), "kind"], "constructor")
+        both_drop = range(both_drop, len(cases))
         texts = [json.dumps(p) for p in cases]
         script = ("globalThis.window = {};"
                   f"const P = await import({json.dumps((REAL_REPO / 'problemset' / 'problems.js').as_uri())});"
@@ -299,10 +306,13 @@ class SiteTest(unittest.TestCase):
         r = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(texts), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         in_browser = json.loads(r.stdout.strip().splitlines()[-1])
-        for text, js in zip(texts, in_browser):
+        for k, (text, js) in enumerate(zip(texts, in_browser)):
             p = json.loads(text)
             if site.problem_error(p, p["id"]) is None:
                 self.assertIsNone(js, f"the build keeps this problem but the browser drops it ({js}): {text[:200]}")
+            elif k in both_drop:
+                self.assertIsNotNone(js, f"the browser keeps this problem but the build drops it "
+                                         f"({site.problem_error(p, p['id'])}): {text[:200]}")
 
     def test_every_problem_in_the_real_bank_is_valid(self):
         import importlib.util
