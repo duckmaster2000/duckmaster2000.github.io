@@ -377,7 +377,7 @@ async function player() {
   $('viewer').hidden = false;
   if (embed) fitFrame();
   wire();
-  rest(Number(params.get('slide')) || 0);
+  rest(Math.floor(Number(params.get('slide'))) || 0);   // a whole slide: "10.7" would name a clip that does not exist
 }
 
 if (slug) {

@@ -42,6 +42,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
    Previous and Next links (not while typing an answer, with a modifier key held, or with a dialog open). No
    visible change; the links only gained a `data-step` attribute. Not done: telling visitors the keys exist
    would need new text on the page (an idea for later).
+8. **Lecture player:** a link with a fractional slide number (`&slide=10.7`, from a hand-edited link) asked for a
+   clip named `9.7.mp4`, which does not exist, so the player showed its load error. The number is now rounded
+   down to a whole slide. The player test covers it. (While checking, one player run timed out once in an earlier
+   step and passed when run again.)
 
 ## Ideas for bigger or visible changes (not made)
 
