@@ -176,6 +176,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     at once. This was the cause of the occasional "ERR_SOCKET_NOT_CONNECTED" and "fetch failed" in the test
     runs. In bursts of 60 requests about half failed before and none after raising the limit to 128.
 
+28. **Problemset and Lessons tabs, a sign-in that stopped working:** these tabs use the Teacher page's GitHub
+    sign-in. When GitHub stopped accepting it (expired or revoked), every teacher action there said only "GitHub
+    did not accept the token…", with nothing on this page to fix it. The message now ends "Sign in again on the
+    Teacher page, then reload this page." The Teacher page itself is unchanged: it already goes back to its
+    sign-in form. A Problemset browser test makes GitHub refuse the token mid-session, tries to add a problem
+    to a lecture, and checks the message and that nothing was committed. (This finishes what change 9 left out.)
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

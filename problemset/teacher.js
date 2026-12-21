@@ -22,6 +22,7 @@ export function findTeacher() {
       if (!token || !m) return null;
       const api = LOCAL ? (stored('lectures.api') || 'https://api.github.com') : 'https://api.github.com';
       const gh = new GitHub({ token, owner: m[1], repo: m[2], api });
+      gh.signInAgain = 'Sign in again on the Teacher page, then reload this page.';
       try {
         const r = await gh.repository();
         return r.permissions && r.permissions.push ? { gh, repo: `${m[1]}/${m[2]}` } : null;

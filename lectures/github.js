@@ -55,7 +55,11 @@ export class GitHub {
     let data = null;
     try { data = await r.json(); } catch { /* empty or not JSON */ }
     if (r.status === 401 && this.onUnauthorized) this.onUnauthorized();   // the token expired or was revoked
-    if (!r.ok) throw new GitHubError(explain(r.status, data, r.headers), r.status);
+    if (!r.ok) {
+      const said = explain(r.status, data, r.headers);
+      // a page that borrows another page's sign-in says where to sign in again
+      throw new GitHubError(r.status === 401 && this.signInAgain ? `${said} ${this.signInAgain}` : said, r.status);
+    }
     return data;
   }
 
