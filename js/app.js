@@ -15,6 +15,7 @@
   // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
   var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
   var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
+  var MAX_IMPORT_BYTES = 25 * 1024 * 1024;       // an exported workspace is far smaller (see the import button)
   function lecturePage(slug, embed) {
     return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
   }
@@ -1425,13 +1426,26 @@
     var file = input.files && input.files[0];
     input.value = '';
     if (!file) return;
+    // An export is the workspace as saved in localStorage, so a few MB at most: a much larger file (a video
+    // chosen by mistake) is refused before it is read into memory.
+    if (file.size > MAX_IMPORT_BYTES) {
+      showError(workspaceForm, 'That file is too large to be an exported workspace (' + formatBytes(file.size) + ').');
+      return;
+    }
     file.text().then(function (text) {
-      var parsed = JSON.parse(text);
-      var data = parsed && parsed.workspace ? parsed.workspace : parsed;
-      if (!data || typeof data !== 'object' || (!Array.isArray(data.folders) && !Array.isArray(data.materials))) {
-        throw new Error('not a workspace');
+      var incoming;
+      try {
+        var parsed = JSON.parse(text);
+        var data = parsed && parsed.workspace ? parsed.workspace : parsed;
+        if (!data || typeof data !== 'object' || (!Array.isArray(data.folders) && !Array.isArray(data.materials))) {
+          throw new Error('not a workspace');
+        }
+        incoming = normalize(data);
+      } catch (e) {
+        showError(workspaceForm, 'That file isn’t an exported workspace.');
+        return;
       }
-      var incoming = normalize(data);
+      // from here on the file is good: a failure below is not the file's fault, so it is not blamed on it
       var count = incoming.folders.reduce(function (n, f) { return n + f.items.length; }, 0);
       var ok = window.confirm(
         'Replace everything here with “' + incoming.name + '” (' + incoming.folders.length + ' folders, ' +
@@ -1448,8 +1462,8 @@
       closeDialog(workspaceDialog);
       renderAll();
       toast('Imported.');
-    }).catch(function () {
-      showError(workspaceForm, 'That file isn’t an exported workspace.');
+    }, function () {
+      showError(workspaceForm, 'That file couldn’t be read.');
     });
   });
 

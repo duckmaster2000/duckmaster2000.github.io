@@ -28,6 +28,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
    or that the download stopped part way, and to check the connection and try again. A new browser test
    (download failures, at 1280 and 390) covers both. The Lessons suite timed out once at both widths, waiting for
    a lecture video, right after two site rebuilds; it passed at both widths when run again.
+5. **Lessons tab, Import:** the chosen file was read whole before anything was checked, so picking a video by
+   mistake could freeze the tab; files over 25 MB are now refused at once (an export is the workspace from
+   localStorage, a few MB at most). And any failure, even one after the visitor had confirmed, was reported as
+   "That file isn't an exported workspace"; now only a bad file is, and a file that cannot be read says so.
+   The folders browser suite now tests Import: a file that is not an export, one far too large, and a real one.
 
 ## Ideas for bigger or visible changes (not made)
 
