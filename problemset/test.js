@@ -45,6 +45,36 @@ function forget(key) {
   try { localStorage.removeItem(key); } catch { /* off */ }
 }
 
+// The test left running, as saved. A copy that can't be used (damaged, or from another version of the page) is
+// mended where it can be and otherwise ignored, so it never stops the page from opening.
+function savedRun() {
+  const r = read(CURRENT, null);
+  if (!r || typeof r !== 'object' || typeof r.key !== 'string' || !Array.isArray(r.ids) || !r.ids.length
+      || !r.ids.every(id => typeof id === 'string')) return null;
+  const only = (o, ok) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).filter(([k, v]) => ok(v, k)));
+  // a written answer is text, an answer in parts a list of them
+  const fits = (v, id) => bank.has(id) && ((bank.get(id).answer.parts || []).length ? Array.isArray(v) : typeof v === 'string');
+  const when = v => (Number.isFinite(v) && v >= 0 ? v : 0);
+  return {
+    ...r,
+    title: typeof r.title === 'string' ? r.title : '',
+    time: when(r.time),
+    started: when(r.started) || Date.now(),
+    finished: when(r.finished),
+    current: Number.isInteger(r.current) && r.current >= 0 && r.current < r.ids.length ? r.current : 0,
+    answers: only(r.answers, fits),
+    spent: only(r.spent, v => Number.isFinite(v) && v >= 0),
+    marks: only(r.marks, v => [0, 0.5, 1].includes(v)),
+    flagged: Array.isArray(r.flagged) ? r.flagged.filter(x => typeof x === 'string') : [],
+  };
+}
+
+// Finished tests, oldest first; anything in the list that isn't one is left out.
+function pastTests() {
+  const h = read(HISTORY, []);
+  return Array.isArray(h) ? h.filter(t => t && typeof t === 'object' && Array.isArray(t.ids)) : [];
+}
+
 function ownFolders() {
   const ws = read('prep.problemset.v1', {});
   return (Array.isArray(ws.folders) ? ws.folders : []).filter(f => f && typeof f.name === 'string' && Array.isArray(f.problems));
@@ -226,7 +256,7 @@ function make() {
     $('made').innerHTML = '';
     return;
   }
-  const recent = new Set(v.fresh ? read(HISTORY, []).slice(-RECENT_TESTS).flatMap(t => t.ids || []) : []);
+  const recent = new Set(v.fresh ? pastTests().slice(-RECENT_TESTS).flatMap(t => t.ids || []) : []);
   const ids = pick(candidates, { count: v.by === 'count' ? v.count : 0, minutes: v.by === 'time' ? v.minutes : 0, recent });
   if (!ids.length) {
     say('No problem fits in that time. Give the test more minutes.');
@@ -246,7 +276,7 @@ function previewHTML(t, note = '') {
   const est = minutesOf(t.ids);
   const topics = new Map();
   for (const id of t.ids) for (const x of bank.get(id).topics) topics.set(x, (topics.get(x) || 0) + 1);
-  const resume = read(CURRENT, null);
+  const resume = savedRun();
   const same = resume && !resume.finished && resume.key === keyOf(t);
   const url = new URL(testURL(t), location.href).href;
   return `<section class="preview-box" aria-live="polite">
@@ -273,7 +303,7 @@ const keyOf = t => `${t.title}|${t.time}|${t.ids.join(',')}`;
 
 // --------------------------------------------------------------------------------------- taking it
 function start(t, fresh) {
-  const saved = read(CURRENT, null);
+  const saved = savedRun();
   if (!fresh && saved && !saved.finished && saved.key === keyOf(t)) {
     run = saved;
   } else {
@@ -395,7 +425,7 @@ function finish(timeUp) {
   write(CURRENT, run);
   clearInterval(tick);
   keepSaving(false);
-  const hist = read(HISTORY, []);
+  const hist = pastTests();
   hist.push({ at: new Date().toISOString(), title: run.title, ids: run.ids, score: score().got, total: run.ids.length });
   write(HISTORY, hist.slice(-30));
   for (const id of run.ids) {
@@ -661,7 +691,7 @@ function wire() {
     else if (act === 'mark') {
       run.marks[b.dataset.id] = Number(b.dataset.v);
       write(CURRENT, run);
-      const hist = read(HISTORY, []);
+      const hist = pastTests();
       const last = hist[hist.length - 1];
       if (last && last.ids.join() === run.ids.join()) { last.score = score().got; write(HISTORY, hist); }
       progress.set(b.dataset.id, Number(b.dataset.v) === 1 ? 'solved' : 'tried');
@@ -714,7 +744,7 @@ async function main() {
   classFolders = data.folders;
   wire();
   // A test left running (the tab was closed or reloaded) carries on, if this is its address.
-  const saved = read(CURRENT, null);
+  const saved = savedRun();
   const q = new URLSearchParams(location.search);
   if (saved && q.has('set') && !q.get('print') && saved.key === keyOf(fixed(q)) && saved.ids.every(id => bank.has(id))) {
     run = saved;

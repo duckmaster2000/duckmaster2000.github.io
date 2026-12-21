@@ -240,6 +240,18 @@ not be fixed. This file stays in the repository; the website build leaves it out
     that the copy is kept aside and survives the next save, and that a copy saved by the page sets nothing
     aside.
 
+35. **Mock tests, a damaged saved test:** a test in progress is saved in the browser and picked up again when
+    its link is opened. Only the saved copy's name and problem list were checked. If anything else in it was
+    damaged, the page threw an error and stayed blank every time that test's link was opened, until the
+    browser's storage was cleared. The causes are a problem number past the end, or an answer, mark, time or
+    flag of the wrong type, such as a copy left by another version of the page. The saved copy is now mended
+    on reading. A wrong problem number goes back to the first. Answers are kept only if they fit their
+    problem (text for a written answer, a list for one in parts). Marks, times and flags of the wrong type
+    are dropped. Damaged entries in the list of finished tests are left out too. A Problemset browser test
+    plants such a copy and history, and checks that the test opens, keeps the usable answer, finishes and is
+    added to the history. While writing it I found that leaving the test page saves the test (change 17), so
+    a copy must be planted from another page. The first version of the test missed this.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
