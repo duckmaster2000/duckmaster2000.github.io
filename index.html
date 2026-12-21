@@ -321,6 +321,19 @@
                 <span class="field-label">Name</span>
                 <input name="name" type="text" maxlength="80" autocomplete="off" autofocus>
             </label>
+            <label class="field">
+                <span class="field-label">Emoji <em>optional</em></span>
+                <input name="emoji" type="text" maxlength="16" autocomplete="off" placeholder="Type or paste an emoji">
+            </label>
+            <div class="field">
+                <label for="folder-image" class="field-label">Image <em>optional</em></label>
+                <input id="folder-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/*">
+                <div id="folder-image-current" class="folder-image-current" hidden>
+                    <img alt="">
+                    <button type="button" id="folder-image-remove" class="btn-quiet">Remove image</button>
+                </div>
+                <small class="field-hint">Shown on the folder’s card instead of the emoji. It’s made smaller and kept in this browser with your lessons.</small>
+            </div>
             <p class="form-error" role="alert" hidden></p>
             <div class="sheet-actions">
                 <button type="button" id="folder-delete" class="btn-quiet danger" hidden>Delete</button>

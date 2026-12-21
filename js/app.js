@@ -29,6 +29,10 @@
   // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
   var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
   var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
+  // A folder's picture: an emoji (any short text), or an image made small and kept as a data: address, so it is
+  // saved and exported with the lessons.
+  var FOLDER_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/;
+  var MAX_FOLDER_IMAGE = 600000;                 // characters of the data: address, about 450 KB
   var MAX_IMPORT_BYTES = 25 * 1024 * 1024;       // an exported workspace is far smaller (see the import button)
   function lecturePage(slug, embed) {
     return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
@@ -68,6 +72,17 @@
   function uid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+
+  // At most max UTF-16 units, cut between characters (an emoji is never cut in half).
+  function shortText(value, max) {
+    var out = '';
+    Array.from(typeof value === 'string' ? value.trim() : '').some(function (ch) {
+      if (out.length + ch.length > max) return true;
+      out += ch;
+      return false;
+    });
+    return out;
   }
 
   function str(value, max) {
@@ -238,7 +253,13 @@
 
     list(data && data.folders).forEach(function (f) {
       if (!f || typeof f !== 'object') return;
-      var folder = { id: id(f.id), name: str(f.name, 80) || 'Untitled folder', items: [] };
+      var folder = {
+        id: id(f.id),
+        name: str(f.name, 80) || 'Untitled folder',
+        emoji: shortText(f.emoji, 16),
+        image: typeof f.image === 'string' && f.image.length <= MAX_FOLDER_IMAGE && FOLDER_IMAGE.test(f.image) ? f.image : '',
+        items: []
+      };
       list(f.items).forEach(function (raw) {
         if (!raw || typeof raw !== 'object' || !TYPES.hasOwnProperty(raw.type)) return;
         var item = {
@@ -503,7 +524,6 @@
     }
 
     ws.folders.forEach(function (folder, fi) {
-      var n = folder.items.length;
       var count = itemCount(folder);
       box.append(el('div', { class: 'folder-card', 'data-id': folder.id, 'data-drag': dev },
         el('button', {
@@ -512,12 +532,11 @@
           'aria-label': folder.name + ', ' + count,
           onclick: function () { showFolder(folder.id, true); }
         },
+          folder.image
+            ? el('img', { class: 'folder-card-image', src: folder.image, alt: '', draggable: 'false' })
+            : folder.emoji && el('span', { class: 'folder-card-emoji', 'aria-hidden': 'true', text: folder.emoji }),
           el('span', { class: 'folder-card-name', text: folder.name }),
-          el('span', { class: 'folder-card-count', text: count }),
-          n > 0 && el('span', { class: 'folder-card-items', 'aria-hidden': 'true' },
-            folder.items.slice(0, 3).map(function (it) { return el('span', { text: it.title }); }),
-            n > 3 && el('span', { class: 'more', text: 'and ' + (n - 3) + ' more' })
-          )
+          el('span', { class: 'folder-card-count', text: count })
         ),
         dev && el('span', { class: 'tools' },
           toolButton('+', 'Add to “' + folder.name + '”', function () { openItemDialog(null, folder.id); }),
@@ -1731,27 +1750,116 @@
   var folderForm = $('#folder-form');
   var editingFolderId = null;
 
+  var folderImageRemoved = false;   // "Remove image" was pressed in the open dialog
+  var folderPreviewUrl = null;
+
+  // The image shown in the dialog: the folder's, the one just chosen (src), or none.
+  function showFolderImage(src) {
+    if (folderPreviewUrl && src !== folderPreviewUrl) { URL.revokeObjectURL(folderPreviewUrl); folderPreviewUrl = null; }
+    $('#folder-image-current').hidden = !src;
+    $('#folder-image-current img').src = src || '';
+  }
+
   function openFolderDialog(folderId) {
     var folder = folderId ? findFolder(folderId) : null;
     editingFolderId = folder ? folder.id : null;
+    folderImageRemoved = false;
     folderForm.reset();
+    setBusy(folderForm, false);
     $('#folder-dialog-title').textContent = folder ? 'Edit folder' : 'New folder';
     $('#folder-delete').hidden = !folder;
     field(folderForm, 'name').value = folder ? folder.name : '';
+    field(folderForm, 'emoji').value = folder ? folder.emoji : '';
+    showFolderImage(folder && folder.image);
     openDialog(folderDialog);
+  }
+
+  field(folderForm, 'image').addEventListener('change', function () {
+    var file = this.files[0];
+    if (!file) return;
+    folderImageRemoved = false;
+    folderPreviewUrl = URL.createObjectURL(file);
+    showFolderImage(folderPreviewUrl);
+  });
+
+  $('#folder-image-remove').addEventListener('click', function () {
+    folderImageRemoved = true;
+    field(folderForm, 'image').value = '';
+    showFolderImage(null);
+  });
+
+  // An image file made small enough to keep with the lessons: at most 480 pixels on its longer side, as WebP
+  // where the browser can write it (else PNG, or JPEG when PNG is too large). Resolves to a data: address.
+  function shrinkImage(file) {
+    if (!/^image\//.test(file.type)) return Promise.reject(new Error('Choose an image file (PNG, JPEG, WebP or GIF).'));
+    if (file.size > MAX_IMPORT_BYTES) return Promise.reject(new Error('That image is too large (' + formatBytes(file.size) + '). Choose one under 25 MB.'));
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); return; }
+        var scale = Math.min(1, 480 / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        var out = canvas.toDataURL('image/webp', 0.85);
+        if (out.indexOf('data:image/webp') !== 0) {
+          out = canvas.toDataURL('image/png');
+          if (out.length > MAX_FOLDER_IMAGE) out = canvas.toDataURL('image/jpeg', 0.85);
+        }
+        if (out.length > MAX_FOLDER_IMAGE || !FOLDER_IMAGE.test(out)) {
+          reject(new Error('That image is too detailed to keep in this browser. Try a simpler or smaller one.'));
+          return;
+        }
+        resolve(out);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('That image couldn’t be read. Try a PNG or JPEG.'));
+      };
+      img.src = url;
+    });
   }
 
   folderForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var name = field(folderForm, 'name').value.trim();
     if (!name) { showError(folderForm, 'Give the folder a name.'); return; }
-    var folder = editingFolderId ? findFolder(editingFolderId) : null;
-    if (folder) folder.name = name.slice(0, 80);
-    else ws.folders.push({ id: uid(), name: name.slice(0, 80), items: [] });
-    save();
-    closeDialog(folderDialog);
-    renderOutline();
-    renderViewer();
+    var emoji = shortText(field(folderForm, 'emoji').value, 16);
+    var file = field(folderForm, 'image').files[0];
+    var editing = editingFolderId;
+    showError(folderForm, '');
+    setBusy(folderForm, true);
+    (file ? shrinkImage(file) : Promise.resolve(null)).then(function (image) {
+      setBusy(folderForm, false);
+      var backup = JSON.stringify(ws);
+      var folder = editing ? findFolder(editing) : null;
+      if (!folder) {
+        folder = { id: uid(), name: '', emoji: '', image: '', items: [] };
+        ws.folders.push(folder);
+      }
+      folder.name = name.slice(0, 80);
+      folder.emoji = emoji;
+      if (image) folder.image = image;
+      else if (folderImageRemoved) folder.image = '';
+      if (!save() && storageWorks) {
+        ws = JSON.parse(backup);    // not kept: undone, so what shows is what is saved
+        showError(folderForm, image
+          ? 'There isn’t room in this browser’s storage for this image. Try a smaller one.'
+          : 'Could not save your changes in this browser.');
+        return;
+      }
+      showFolderImage(null);
+      closeDialog(folderDialog);
+      renderOutline();
+      renderViewer();
+    }, function (err) {
+      setBusy(folderForm, false);
+      showError(folderForm, err.message);
+    });
   });
 
   $('#folder-delete').addEventListener('click', function () {

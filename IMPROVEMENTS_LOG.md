@@ -434,6 +434,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     type with its name, its first titles and how many it has, and the + to add one in Developer mode always in the
     row. Everything else (opening a type, Back, Previous and Next, One list, dragging) works as before. The squares
     suite is now the types suite (15 steps, 1280 and 390), checking the rows' order, titles and that they stack.
+57. **Lessons, folder cards with an emoji or an image (asked for):** the cards no longer list their first titles ("But
+    what is a neural network…", "and 2 more"); they show the folder's name and count, and a picture if it has one. The
+    folder dialog has an Emoji field and an Image upload: the image is made at most 480 pixels on its longer side (WebP,
+    else PNG or JPEG), kept as a data: address with the folder, so it is saved and exported with the lessons, and
+    shown across the top of the card in place of the emoji; "Remove image" goes back to the emoji. Files that aren't
+    images, broken images, images too detailed to keep, and a full storage are refused with a reason and change
+    nothing. Saved copies with any other kind of picture address are cleaned up. New Chrome suite (9 steps, 1280 and
+    390).
 
 ## Ideas for bigger or visible changes (not made)
 

@@ -288,35 +288,22 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   color: var(--muted);
 }
 
-.folder-card-items {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-top: auto;
-  padding-top: 14px;
+.folder-card-emoji {
+  font-size: 2rem;
+  line-height: 1;
+  margin-bottom: 12px;
 }
-.folder-card-items > span {
-  position: relative;
-  padding-left: 11px;
-  font-size: 0.82rem;
-  line-height: 1.4;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.folder-card-image {
+  display: block;
+  width: calc(100% + 36px);
+  max-width: none;          /* Tailwind's base styles cap images at 100% */
+  height: 112px;
+  margin: -18px -18px 14px;
+  object-fit: cover;
+  border-radius: 13px 13px 0 0;
+  background: var(--bg-sunken);
+  -webkit-user-drag: none;
 }
-.folder-card-items > span::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.62em;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--line-strong);
-}
-.folder-card-items > .more { color: var(--faint); }
-.folder-card-items > .more::before { display: none; }
 
 .folder-card .tools { top: 10px; right: 10px; transform: none; }
 
@@ -340,7 +327,6 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   .folder-card,
   .folder-new { min-height: 0; }
   .folder-new { padding: 18px; }
-  .folder-card-items { margin-top: 0; padding-top: 10px; }
 }
 
 /* An open folder's six types, as a list: one row each, its name, its first titles and how many. */
@@ -1062,6 +1048,20 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   width: 100%;
   font-size: 0.85rem;
   color: var(--ink-2);
+}
+.folder-image-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.folder-image-current img {
+  width: 84px;
+  height: 52px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
 }
 .field input[type="file"]::file-selector-button {
   margin-right: 10px;
