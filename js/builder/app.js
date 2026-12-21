@@ -10,6 +10,7 @@ import { analyze, tidy, uid, incoming, outgoing, createsCycle } from './graph.js
 import { toPyTorch } from './codegen.js';
 import { TEMPLATES } from './templates.js';
 import { readCode, compareModels } from './pycheck.js';
+import { toTrainingScript } from './scriptgen.js';
 import { BUILT_IN, loadBuiltIn, imagesFromFiles, parseCsv, tableFromCsv, drawSample } from './data.js';
 import { Trainer, OPTIMIZERS, LOSSES, lossOptions, checkModel, ensureBackend } from './train.js';
 
@@ -1188,7 +1189,7 @@ function renderUploadSection() {
       el('div', { class: 'p-row', style: { marginTop: '12px' } },
         el('button', { type: 'button', class: 'btn-small', text: 'Use this data', onclick: () => {
           try {
-            const ds = tableFromCsv(csv, +labelSel.value, { testPct: uploadOpts.testPct, name });
+            const ds = tableFromCsv(csv, +labelSel.value, { testPct: uploadOpts.testPct, name, fileName: pendingCsv.fileName });
             uploads.push(ds);
             pendingCsv = null;
             pickDataset(ds.id);
@@ -1276,7 +1277,7 @@ async function useCsvFile(file) {
   if (file.size > 150e6) { toast('That CSV is over 150 MB. Use a smaller file.'); return; }
   try {
     const csv = parseCsv(await file.text());
-    pendingCsv = { csv, name: file.name.replace(/\.csv$/i, '') };
+    pendingCsv = { csv, name: file.name.replace(/\.csv$/i, ''), fileName: file.name };
     renderData();
   } catch (err) {
     toast(err.message);
@@ -1335,7 +1336,11 @@ function renderTrain() {
         : el('button', { type: 'button', class: 'btn', id: 'train-btn', text: trainView ? 'Train again' : 'Train', onclick: startTraining }),
       !running && trainView && trainView.done === 'stopped' && trainer.trainModel
         ? el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Test the model as it is', onclick: testNow })
-        : null),
+        : null,
+      el('button', {
+        type: 'button', class: 'btn-quiet bordered', text: 'Python script', title: 'The whole process as Python code, to run in Google Colab',
+        onclick: () => showCode('script'),
+      })),
     el('p', { class: 'status-line', id: 'train-status' }),
     el('div', { id: 'train-results' }),
     el('div', { id: 'train-history' }),
@@ -1922,7 +1927,7 @@ function renderCodePane() {
     el('div', { class: 'editor p-section' }, gutter, area),
     el('div', { class: 'p-row', style: { marginTop: '10px' } },
       el('button', { type: 'button', class: 'btn', text: 'Check', onclick: checkPractice }),
-      el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Show the answer', onclick: showCode }),
+      el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Show the answer', onclick: () => showCode('model') }),
       el('button', { type: 'button', class: 'btn-quiet', text: 'Start over', onclick: () => {
         if (practiceCode !== STARTER_CODE && !confirm('Replace your code with the empty starter?')) return;
         practiceCode = STARTER_CODE; lastCheck = null; savePracticeCode(); renderCodePane();
@@ -2020,14 +2025,76 @@ function highlight(code) {
     });
 }
 
-function showCode() {
-  const code = toPyTorch(state.graph, an, { datasetShape: datasetShape(), showShapes: state.showShapes, training: trainingCode() });
+// mode: 'model' (the model, loss and optimizer) or 'script' (the whole process, to run in Colab).
+let codeMode = 'model';
+function showCode(mode) {
+  if (mode === 'model' || mode === 'script') codeMode = mode;
+  const script = codeMode === 'script';
+  let code;
+  let note = '';
+  let file = 'model.py';
+  if (!script) {
+    code = toPyTorch(state.graph, an, { datasetShape: datasetShape(), showShapes: state.showShapes, training: trainingCode() });
+  } else {
+    const cfg = scriptConfig();
+    if (cfg.error) {
+      code = '# ' + cfg.error;
+    } else {
+      code = toTrainingScript(cfg);
+      file = 'train_' + (cfg.data.kind === 'builtin' ? cfg.data.id : cfg.data.kind === 'images' ? cfg.data.name : cfg.data.file.replace(/\.csv$/i, ''))
+        .toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') + '.py';
+      note = 'Gets the data, builds this model and trains and tests it with the Train tab’s settings. Paste it into one Google Colab cell and run it.' +
+        (cfg.data.kind === 'images' ? ` It asks you to upload ${cfg.data.name}.zip, a .zip of your image folder.` : '') +
+        (cfg.data.kind === 'csv' ? ` It asks you to upload ${cfg.data.file}.` : '');
+    }
+  }
+  $('#code-title').textContent = script ? 'Python: the whole process' : 'PyTorch code';
+  $('#code-mode-model').setAttribute('aria-pressed', String(!script));
+  $('#code-mode-script').setAttribute('aria-pressed', String(script));
+  $('#code-note').textContent = note;
   $('#code-text').innerHTML = highlight(code);
-  $('#code-dialog').showModal();
+  $('#code-text').scrollTop = 0;
+  if (!$('#code-dialog').open) $('#code-dialog').showModal();
   $('#code-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(code); toast('Copied.'); } catch (e) { toast('Couldn\u2019t copy. Select the text and copy it instead.'); }
   };
-  $('#code-download').onclick = () => download('model.py', code, 'text/x-python');
+  $('#code-download').textContent = 'Download ' + file;
+  $('#code-download').onclick = () => download(file, code, 'text/x-python');
+}
+
+// Everything the training script needs: the model, the data and the Train tab's settings.
+function scriptConfig() {
+  if (!an.outputId || an.order.some((id) => an.status[id] !== 'ok')) {
+    return { error: 'Finish the model first (no red blocks and one output), then the script can train it.' };
+  }
+  const info = datasetInfo();
+  const ds = loaded[state.datasetId] || uploads.find((d) => d.id === state.datasetId) || null;
+  let data;
+  let testSize;
+  if (info && BUILT_IN.includes(info)) {
+    data = { kind: 'builtin', id: info.id, name: info.name, classes: info.classes, trainImages: state.cifarSize, normalize: state.normalize };
+    testSize = 10000;
+  } else if (ds && ds.source && ds.source.kind === 'images') {
+    data = Object.assign({}, ds.source, { kind: 'images', classes: ds.classes, normalize: state.normalize });
+    testSize = ds.test.n;
+  } else if (ds && ds.source && ds.source.kind === 'csv') {
+    data = Object.assign({}, ds.source, { classes: ds.classes });
+    testSize = ds.test.n;
+  } else {
+    return { error: 'Choose a dataset in the Data tab first.' };
+  }
+  const last = state.graph.nodes.find((n) => n.id === an.outputId);
+  return {
+    modelCode: toPyTorch(state.graph, an, { datasetShape: datasetShape(), showShapes: state.showShapes, bare: true }),
+    inShape: an.shapes[an.inputId],
+    outShape: an.shapes[an.outputId],
+    params: an.total,
+    endsInSoftmax: last.type === 'Softmax',
+    data,
+    testSize,
+    train: Object.assign({}, state.train, lossOptions(state.train)),
+    warnings: trainChecks(ds || info).filter((c) => c.level === 'error').map((c) => c.text),
+  };
 }
 
 // Loss and optimizer lines matching the Train tab, for the exported code.
@@ -2116,7 +2183,9 @@ function init() {
     fitView();
     toast('Cleared. Undo brings it back.');
   });
-  $('#code-btn').addEventListener('click', showCode);
+  $('#code-btn').addEventListener('click', () => showCode());
+  $('#code-mode-model').addEventListener('click', () => showCode('model'));
+  $('#code-mode-script').addEventListener('click', () => showCode('script'));
   $('#code-dialog').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === $('#code-dialog')) $('#code-dialog').close(); });
 
   const menu = $('#file-menu');

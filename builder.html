@@ -102,11 +102,16 @@
     <div class="sheet-body">
         <div class="sheet-row">
             <h2 id="code-title" class="sheet-title">PyTorch code</h2>
+            <div class="seg" role="group" aria-label="Which code">
+                <button type="button" id="code-mode-model" aria-pressed="true">Model</button>
+                <button type="button" id="code-mode-script" aria-pressed="false">Whole process</button>
+            </div>
             <span class="tb-spacer"></span>
             <button type="button" class="btn-quiet bordered" id="code-copy">Copy</button>
             <button type="button" class="btn-quiet bordered" id="code-download">Download .py</button>
             <button type="button" class="btn-quiet" data-close>Close</button>
         </div>
+        <p class="code-note" id="code-note"></p>
         <pre class="code" id="code-text"></pre>
     </div>
 </dialog>

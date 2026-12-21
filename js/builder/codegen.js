@@ -18,8 +18,9 @@ function paramsFor(node, datasetShape) {
 
 export function toPyTorch(graph, an, opts) {
   // showShapes: false leaves out the shape comments. training: extra lines (loss, optimizer)
-  // and helper classes they need, from the Train tab.
-  const o = Object.assign({ className: 'Net', datasetShape: null, showShapes: true, training: null }, opts);
+  // and helper classes they need, from the Train tab. bare: only the model (and any helper
+  // class it uses), with no imports or example lines, for the full training script.
+  const o = Object.assign({ className: 'Net', datasetShape: null, showShapes: true, training: null, bare: false }, opts);
   if (!an.outputId) return '# Finish the model first: ' + an.problems.join(' ');
   const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]));
   const order = an.order;
@@ -31,13 +32,13 @@ export function toPyTorch(graph, an, opts) {
   });
 
   const inShape = an.shapes[an.inputId];
-  const head = [
+  const head = o.bare ? [] : [
     'import torch',
     'import torch.nn as nn',
   ];
-  if (o.training && o.training.imports) head.push(...o.training.imports);
-  head.push('');
-  if (o.training && o.training.helpers) head.push('', ...o.training.helpers);
+  if (!o.bare && o.training && o.training.imports) head.push(...o.training.imports);
+  if (!o.bare) head.push('');
+  if (!o.bare && o.training && o.training.helpers) head.push('', ...o.training.helpers);
   if (usesReshape) {
     head.push(
       '',
@@ -124,6 +125,11 @@ export function toPyTorch(graph, an, opts) {
 
   }
 
+  if (o.bare) {
+    // No blank lines at the start: the caller places this under its own heading.
+    while (lines.length && lines[0] === '') lines.shift();
+    return lines.join('\n');
+  }
   const sample = '(' + ['8'].concat(inShape).join(', ') + ')';
   lines.push(
     '',

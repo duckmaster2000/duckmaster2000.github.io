@@ -231,6 +231,8 @@ export async function imagesFromFiles(files, opts, report) {
   const ds = {
     id: 'upload-' + Date.now(), name: opts.name || 'My images', kind: 'image', shape: [C, size, size], classes,
     train: pickRows(split.train), test: pickRows(split.test), skipped,
+    // How the images were read, so the Python script can do the same.
+    source: { kind: 'images', name: opts.name || 'my_images', size, gray: C === 1, testPct: opts.testPct, givenSplit: split.given },
   };
   Object.assign(ds, channelStats(ds));
   return ds;
@@ -239,7 +241,7 @@ export async function imagesFromFiles(files, opts, report) {
 // Shuffled train/test split. Keeps a split the files already have.
 function splitRows(rows, testPct, given) {
   if (rows.some((r) => given(r) === 'test') && rows.some((r) => given(r) === 'train')) {
-    return { train: rows.filter((r) => given(r) !== 'test'), test: rows.filter((r) => given(r) === 'test') };
+    return { train: rows.filter((r) => given(r) !== 'test'), test: rows.filter((r) => given(r) === 'test'), given: true };
   }
   const shuffled = rows.slice();
   for (let i = shuffled.length - 1; i > 0; i--) {
@@ -283,7 +285,7 @@ export function parseCsv(text) {
   while (header.length < width) header.push(`column ${header.length + 1}`);
   const body = hasHeader ? rows.slice(1) : rows;
   const guess = header.findIndex((h) => /^(label|labels|class|target|y|species|digit)$/i.test(h.trim()));
-  return { header, rows: body, labelGuess: guess >= 0 ? guess : header.length - 1 };
+  return { header, rows: body, labelGuess: guess >= 0 ? guess : header.length - 1, hasHeader, delim };
 }
 
 export function tableFromCsv(csv, labelCol, opts) {
@@ -326,6 +328,12 @@ export function tableFromCsv(csv, labelCol, opts) {
     id: 'upload-' + Date.now(), name: opts.name || 'My table', kind: 'table', shape: [F], classes,
     features: numeric.map((i) => header[i]), label: header[labelCol], dropped,
     train: build(split.train), test: build(split.test), mean: null, std: null,
+    // How the file was read, so the Python script can do the same.
+    source: {
+      kind: 'csv', file: opts.fileName || (opts.name || 'my_table') + '.csv', labelCol, label: header[labelCol],
+      featureCols: numeric, features: numeric.map((i) => header[i]), dropped,
+      hasHeader: !!csv.hasHeader, delim: csv.delim || ',', testPct: opts.testPct,
+    },
   };
 }
 
