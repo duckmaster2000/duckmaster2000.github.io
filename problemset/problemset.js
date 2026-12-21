@@ -45,18 +45,29 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
 };
 
+// What can't be read is left out, but not lost: before the next save writes over it, the saved text is kept
+// aside under WS_KEY + '.unreadable' (a damaged copy, or a problem that a newer version of the page checks more
+// strictly), as the Lessons tab does with its workspace.
 function loadWorkspace() {
+  const text = store.get(WS_KEY);
   let raw = null;
-  try { raw = JSON.parse(store.get(WS_KEY) || 'null'); } catch { /* start empty */ }
+  let dropped = false;
+  try { raw = JSON.parse(text || 'null'); } catch { dropped = true; }
   const out = { folders: [], mine: {} };
-  if (!raw || typeof raw !== 'object') return out;
-  for (const [id, p] of Object.entries(raw.mine || {})) {
-    if (id.startsWith('my-') && p && p.number === undefined && !problemError(p, id)) out.mine[id] = p;
+  if (raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) { dropped = true; raw = null; }
+  if (raw) {
+    for (const [id, p] of Object.entries(raw.mine && typeof raw.mine === 'object' ? raw.mine : {})) {
+      if (id.startsWith('my-') && p && p.number === undefined && !problemError(p, id)) out.mine[id] = p;
+      else dropped = true;
+    }
+    for (const f of Array.isArray(raw.folders) ? raw.folders : []) {
+      if (!f || typeof f.id !== 'string' || !/^[a-z0-9-]{1,80}$/.test(f.id) || typeof f.name !== 'string') { dropped = true; continue; }
+      const problems = Array.isArray(f.problems) ? f.problems : [];
+      if (problems.some(x => typeof x !== 'string')) dropped = true;
+      out.folders.push({ id: f.id, name: f.name.slice(0, 80), problems: problems.filter(x => typeof x === 'string') });
+    }
   }
-  for (const f of Array.isArray(raw.folders) ? raw.folders : []) {
-    if (!f || typeof f.id !== 'string' || !/^[a-z0-9-]{1,80}$/.test(f.id) || typeof f.name !== 'string') continue;
-    out.folders.push({ id: f.id, name: f.name.slice(0, 80), problems: (Array.isArray(f.problems) ? f.problems : []).filter(x => typeof x === 'string') });
-  }
+  if (dropped) store.set(WS_KEY + '.unreadable', text);
   return out;
 }
 

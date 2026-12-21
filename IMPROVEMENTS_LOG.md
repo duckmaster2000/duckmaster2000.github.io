@@ -221,6 +221,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     same limits. A Model-builder browser test serves a sign-in page and a damaged gzip, checks the message for
     MNIST and CIFAR-10, and checks that the real MNIST and CIFAR-10 files still load.
 
+33. **Problemset, your own problems and folders kept in the browser:** when the saved copy couldn't be read
+    (damaged), or one of your problems failed a check (for example after a site update made a check
+    stricter), the page left it out without a word. The next change you saved then erased it for good. The
+    saved text is now kept aside under `prep.problemset.v1.unreadable` before anything can write over it,
+    as the Lessons tab already does with its workspace. Nothing on the page looks different. A Problemset
+    browser test plants a copy with a problem that fails a check, a folder that can't be read and a damaged
+    copy. It checks that the copy is kept aside and survives the next save, and that a copy which reads in
+    full sets nothing aside. Not done: a way to see or bring back what was set aside (that needs new UI; see
+    the ideas below).
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
@@ -230,3 +240,6 @@ not be fixed. This file stays in the repository; the website build leaves it out
   committing it would fix both, but must be checked carefully so nothing looks different.
 - The browser test suites (Lessons, folders, player, Teacher page, Problemset) live outside the repository.
   Moving them into it, with a small script to run them, would let anyone run them before a merge.
+- The Lessons tab and the Problemset tab now keep saved data they can't read aside (`prep.workspace.v1.unreadable`,
+  `prep.problemset.v1.unreadable`), but nothing shows it. A small notice ("Some saved items couldn't be read; a
+  copy was kept"), with a way to download that copy, would let someone recover it without the browser's tools.
