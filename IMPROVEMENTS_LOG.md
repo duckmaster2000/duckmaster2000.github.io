@@ -72,6 +72,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     the bank, so a class could get 8 problems instead of the 10 the teacher picked, with no explanation. The
     test's intro now adds one sentence saying how many problems are left out. Repeated or empty ids in the link are
     not counted as missing. A Problemset browser test covers both cases.
+13. **Model builder, Open model:** any file was read whole into memory, so a dataset picked by mistake could
+    freeze the tab. A file that couldn't be read was also called "not a model saved from here". Files over 10 MB
+    (a saved model is a few KB) are now refused before reading, and a read failure says the file couldn't be
+    read. The builder's browser test now opens a too-large file, a broken file and a real saved model.
 
 ## Ideas for bigger or visible changes (not made)
 

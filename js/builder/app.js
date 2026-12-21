@@ -2133,8 +2133,12 @@ function init() {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
+    // A saved model is a few KB: a much larger file (a dataset chosen by mistake) is refused before it is read.
+    if (f.size > 10e6) { toast(`That file is too large to be a model saved from here (${Math.round(f.size / 1e6)} MB).`); return; }
+    let text;
+    try { text = await f.text(); } catch (err) { toast(`${f.name} couldn\u2019t be read.`); return; }
     try {
-      const raw = JSON.parse(await f.text());
+      const raw = JSON.parse(text);
       const g = sanitizeGraph(raw.graph || raw);
       if (!g || !g.nodes.length) throw new Error('empty');
       checkpoint();
