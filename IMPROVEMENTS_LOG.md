@@ -113,6 +113,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     saying the file can't be read and to fix it on GitHub; GitHub's own errors still pass through unchanged.
     The problem checks now cover changeLecture with broken, list and null files, a good file, and an offline
     error.
+21. **Teacher page, a meta.json that can't be read:** Edit and Problems build the new meta.json from what they
+    read, so on such a lecture they started from nothing. Saving wrote a file without the lecture's "scene" (or
+    with only its problems), and the lecture still couldn't be built. Both now explain instead, with a link to
+    edit meta.json on GitHub, and offer nothing to save. A Teacher-page browser test plants a broken meta.json
+    and checks that Edit and Problems explain and that nothing is committed. (This replaces an idea logged with
+    change 20.)
+    Still not fixed (test harness, not the site): in the full Teacher-page suite, the step that uploads the
+    15 MB exported lecture sometimes stalls for more than 20 seconds. Profiled on its own in the same browser,
+    that upload takes 0.4 s and the page always answers within 10 ms, so the cause is outside the page. It
+    passes on a rerun.
 
 ## Ideas for bigger or visible changes (not made)
 
@@ -121,8 +131,5 @@ not be fixed. This file stays in the repository; the website build leaves it out
 - The Lessons tab loads Tailwind from `cdn.tailwindcss.com`, which warns in the console that it is not meant for
   production, and makes the page depend on that site being up. Building the CSS once with the Tailwind CLI and
   committing it would fix both, but must be checked carefully so nothing looks different.
-- Teacher page, Edit on a lecture whose meta.json can't be read: the form starts empty, and saving writes a
-  meta.json without the lecture's "scene", so the lecture still can't be built. It should either refuse, or
-  ask for the class name too.
 - The browser test suites (Lessons, folders, player, Teacher page, Problemset) live outside the repository.
   Moving them into it, with a small script to run them, would let anyone run them before a merge.

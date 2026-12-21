@@ -179,7 +179,7 @@ async function loadLectures() {
       return { slug, meta };
     } catch (e) {
       if (e instanceof GitHubError) throw e;
-      return { slug, meta: {}, problem: 'Its meta.json cannot be read.' };
+      return { slug, meta: {}, problem: 'Its meta.json cannot be read.', unreadable: true };
     }
   }));
   lectures.sort((a, b) => String(a.meta.title || a.slug).localeCompare(String(b.meta.title || b.slug)));
@@ -257,10 +257,22 @@ function showError(row, lec) {
 const shows = (row, kind) => row.classList.contains('editing') && row.nextElementSibling
   && row.nextElementSibling.classList.contains(kind);
 
+// Edit and Problems save the whole meta.json from what was read: with an unreadable one that would replace it
+// with an incomplete file (no "scene"), so they explain instead.
+function refuseUnreadable(row, lec, kind) {
+  row.classList.add('editing');
+  const extra = document.createElement('tr');
+  extra.className = `extra ${kind}`;
+  const url = `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/edit/${BRANCH}/${LECTURES_DIR}/${lec.slug}/meta.json`;
+  extra.innerHTML = `<td colspan="4" class="edit-cell"><div class="edit-box"><p class="message bad" style="margin: 0">Its meta.json can’t be read, so saving here would replace it with an incomplete one. <a href="${esc(url)}" target="_blank" rel="noopener">Fix meta.json on GitHub</a>, then press Refresh.</p></div></td>`;
+  row.after(extra);
+}
+
 function showEdit(row, lec) {
   const open = shows(row, 'edit-row');
   closeExtraRows();
   if (open) return;
+  if (lec.unreadable) { refuseUnreadable(row, lec, 'edit-row'); return; }
   const m = lec.meta;
   row.classList.add('editing');
   const extra = document.createElement('tr');
@@ -338,6 +350,7 @@ async function showProblems(row, lec) {
   const open = shows(row, 'problems-row');
   closeExtraRows();
   if (open) return;
+  if (lec.unreadable) { refuseUnreadable(row, lec, 'problems-row'); return; }
   row.classList.add('editing');
   const extra = document.createElement('tr');
   extra.className = 'extra problems-row';
