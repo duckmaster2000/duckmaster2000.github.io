@@ -67,21 +67,31 @@ async function fetchBytes(url, onBytes) {
   return out;
 }
 
-async function gunzip(bytes) {
+// What arrived is not the file asked for: a Wi-Fi sign-in page answers every address with its own page, and a
+// damaged copy can come from a cache on the way.
+const notTheFile = (url) => new Error(`Couldn't read ${url}: what arrived isn't the dataset file (a Wi-Fi sign-in page or a damaged download can do this). Reload the page and try again.`);
+
+async function gunzip(bytes, url) {
   // Some servers already decompress .gz files on the way; then there's nothing to do.
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
   if (typeof DecompressionStream === 'undefined') throw new Error('This browser can\u2019t unpack the dataset. Try a recent Chrome, Edge, Firefox or Safari.');
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  try {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch (e) {
+    throw notTheFile(url);
+  }
 }
 
-function parseIdx(bytes) {
+// An IDX file of unsigned bytes with `dims` dimensions, whose data is exactly as long as its shape says.
+function parseIdx(bytes, url, dims) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const magic = v.getUint32(0);
-  const dims = magic & 0xff;
+  if (bytes.length < 4 + 4 * dims || v.getUint32(0) !== (0x0800 | dims)) throw notTheFile(url);
   const shape = [];
   for (let i = 0; i < dims; i++) shape.push(v.getUint32(4 + 4 * i));
-  return { shape, data: bytes.subarray(4 + 4 * dims) };
+  const data = bytes.subarray(4 + 4 * dims);
+  if (data.length !== shape.reduce((a, b) => a * b, 1)) throw notTheFile(url);
+  return { shape, data };
 }
 
 // Several downloads reporting into one progress bar.
@@ -99,13 +109,18 @@ async function loadIdx(base, report) {
   const files = ['train-images-idx3-ubyte.gz', 'train-labels-idx1-ubyte.gz', 't10k-images-idx3-ubyte.gz', 't10k-labels-idx1-ubyte.gz'];
   const part = progressSplitter(report, files.length);
   const raw = await Promise.all(files.map((f, i) => fetchBytes(base + f, part(i))));
-  const [xi, yi, xt, yt] = await Promise.all(raw.map(gunzip));
-  const trainX = parseIdx(xi);
-  const testX = parseIdx(xt);
+  const [xi, yi, xt, yt] = await Promise.all(raw.map((b, i) => gunzip(b, base + files[i])));
+  const trainX = parseIdx(xi, base + files[0], 3);
+  const trainY = parseIdx(yi, base + files[1], 1);
+  const testX = parseIdx(xt, base + files[2], 3);
+  const testY = parseIdx(yt, base + files[3], 1);
+  // one label per image
+  if (trainY.shape[0] !== trainX.shape[0]) throw notTheFile(base + files[1]);
+  if (testY.shape[0] !== testX.shape[0]) throw notTheFile(base + files[3]);
   return {
     kind: 'image',
-    train: { x: trainX.data, y: parseIdx(yi).data, n: trainX.shape[0] },
-    test: { x: testX.data, y: parseIdx(yt).data, n: testX.shape[0] },
+    train: { x: trainX.data, y: trainY.data, n: trainX.shape[0] },
+    test: { x: testX.data, y: testY.data, n: testX.shape[0] },
   };
 }
 
@@ -136,12 +151,17 @@ async function loadCifar(base, report, opts) {
   const images = await Promise.all(names.map(async (f, i) => {
     if (cifarCache[f]) { part(i)(1, 1); return cifarCache[f]; }
     const bytes = await fetchBytes(base + f, part(i));
-    return (cifarCache[f] = await decodeRows(new Blob([bytes], { type: 'image/png' })));
+    let rows;
+    try { rows = await decodeRows(new Blob([bytes], { type: 'image/png' })); } catch (e) { throw notTheFile(base + f); }
+    if (rows.length !== 10000 * 3072) throw notTheFile(base + f);   // 10,000 images of 32×32×3
+    return (cifarCache[f] = rows);
   }));
   const [trainY, testY] = await Promise.all([
     fetchBytes(base + 'train_labels.bin', part(names.length)),
     fetchBytes(base + 'test_labels.bin', part(names.length + 1)),
   ]);
+  if (trainY.length !== 50000) throw notTheFile(base + 'train_labels.bin');   // one byte per image
+  if (testY.length !== 10000) throw notTheFile(base + 'test_labels.bin');
   const D = 3072;
   const trainX = new Uint8Array(n * D);
   for (let i = 0; i < chunks; i++) trainX.set(images[i].subarray(0, Math.min(10000, n - i * 10000) * D), i * 10000 * D);

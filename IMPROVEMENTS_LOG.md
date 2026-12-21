@@ -210,6 +210,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     removes the recording. Test harness note: the lesson suite's video steps time out when the clips haven't
     been read from disk yet. Reading them first fixes it, and the old and new code then both pass.
 
+32. **Model builder, a dataset file that isn't what it should be:** if a download arrived as something else,
+    such as a Wi-Fi sign-in page (common on school and café networks) or a damaged copy, the visitor was told
+    "Offset is outside the bounds of the DataView" for MNIST, or "The source image could not be decoded" for
+    CIFAR-10. Each file is now checked: the gzip must unpack, the IDX header must say bytes with the right
+    number of dimensions, the data must be as long as the header says, there must be one label per image, and
+    the CIFAR pictures and label files must have their exact sizes. Otherwise the message is "Couldn't read
+    datasets/…: what arrived isn't the dataset file (a Wi-Fi sign-in page or a damaged download can do this).
+    Reload the page and try again." The real MNIST, Fashion-MNIST and CIFAR-10 files were checked against the
+    same limits. A Model-builder browser test serves a sign-in page and a damaged gzip, checks the message for
+    MNIST and CIFAR-10, and checks that the real MNIST and CIFAR-10 files still load.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
