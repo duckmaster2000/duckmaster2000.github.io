@@ -318,8 +318,12 @@ export function solutionHTML(p) {
 const PROGRESS = 'prep.practice.v1';
 
 export const progress = {
+  // Anything but a plain object (damaged, or written by something else) counts as no progress: a number or a
+  // text would make set() throw, and a list would lose every result when written back.
   all() {
-    try { return JSON.parse(localStorage.getItem(PROGRESS) || '{}') || {}; } catch { return {}; }
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(PROGRESS) || '{}'); } catch { /* damaged */ }
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   },
   get(id) { return this.all()[id] || null; },
   set(id, state) {

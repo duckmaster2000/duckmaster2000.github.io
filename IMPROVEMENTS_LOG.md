@@ -252,6 +252,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     added to the history. While writing it I found that leaving the test page saves the test (change 17), so
     a copy must be planted from another page. The first version of the test missed this.
 
+36. **Problemset, Lessons and mock tests, a damaged practice-progress record:** which problems a student
+    has solved is kept in the browser (`prep.practice.v1`). If that record held a number or a text instead of a
+    list of problems, every Check threw "Cannot create property … on number" and nothing was marked. If it held
+    a list, every result was silently lost when written back. Such a record now counts as no progress, so
+    checking works and progress is kept again from then on. A Problemset browser test plants a number, a text
+    and a list, answers a problem each time, and checks that it's marked solved and kept. One run of the
+    Teacher-page suite (which shares this file) logged two Google Fonts requests that timed out on the
+    internet connection. It passed cleanly on a rerun.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
