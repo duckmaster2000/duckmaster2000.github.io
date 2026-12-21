@@ -233,6 +233,63 @@ class SiteTest(unittest.TestCase):
             for pid in f["problems"]:
                 self.assertTrue((REAL_REPO / "problems" / f"{pid}.json").is_file(), pid)
 
+    @unittest.skipUnless(shutil.which("node"), "needs Node.js")
+    def test_the_browser_keeps_every_problem_the_build_keeps(self):
+        # The build checks problems in Python, the browser again in JavaScript (problemset/problems.js) and drops
+        # what it rejects: a problem the build keeps but the browser rejects would vanish from the site unseen.
+        import copy
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("site_for_parity", SITE_PY)
+        site = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(site)
+        real = [json.loads(f.read_text()) for f in sorted((REAL_REPO / "problems").glob("*.json"))]
+        num = next(p for p in real if any(x.get("kind") == "number" for x in p["answer"].get("parts", [])))
+        cho = next(p for p in real if any(x.get("kind") == "choice" for x in p["answer"].get("parts", [])))
+        txt = copy.deepcopy(num)
+        txt["answer"]["parts"].append({"label": "Word", "kind": "text", "accept": ["yes"]})
+        part = lambda p, kind: next(i for i, x in enumerate(p["answer"]["parts"]) if x["kind"] == kind)
+        cases = list(real)
+
+        def vary(base, path, *values, delete=False):
+            for v in (None,) if delete else values:
+                p = copy.deepcopy(base)
+                o = p
+                for k in path[:-1]:
+                    o = o[k]
+                if delete:
+                    o.pop(path[-1], None)
+                else:
+                    o[path[-1]] = v
+                cases.append(p)
+        vary(num, ["number"], 1.0, "5", True, 0, 1000000, None)
+        vary(num, ["difficulty"], 2.0, "2", True, 0, 6)
+        vary(num, ["topics"], [" "], ["x", 3], "x", [])
+        vary(num, ["answer", "parts", part(num, "number"), "tolerance"], -1, "0.1", True, None)
+        vary(num, ["answer", "parts", part(num, "number"), "value"], True, "3", None)
+        vary(num, ["answer", "parts", part(num, "number"), "label"], " ", None)
+        vary(cho, ["answer", "parts", part(cho, "choice"), "correct"], True, 1.0, -1, 99, "0")
+        vary(cho, ["answer", "parts", part(cho, "choice"), "options"], [" "], [3], "x")
+        vary(txt, ["answer", "parts", part(txt, "text"), "accept"], [" "], [], "x")
+        vary(num, ["hints"], None, [""], [" x"], "x")
+        vary(num, ["explanation"], None, 5)
+        vary(num, ["answer", "text"], None, 5, "")
+        vary(num, ["answer", "parts"], None)
+        vary(num, ["title"], "", "  ")
+        for k in ("status", "hints", "explanation", "source"):
+            vary(num, [k], delete=True)
+        texts = [json.dumps(p) for p in cases]
+        script = ("globalThis.window = {};"
+                  f"const P = await import({json.dumps((REAL_REPO / 'problemset' / 'problems.js').as_uri())});"
+                  "const texts = JSON.parse((await import('fs')).readFileSync(0, 'utf8'));"
+                  "console.log(JSON.stringify(texts.map(t => { const p = JSON.parse(t); return P.problemError(p, p.id); })));")
+        r = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(texts), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        in_browser = json.loads(r.stdout.strip().splitlines()[-1])
+        for text, js in zip(texts, in_browser):
+            p = json.loads(text)
+            if site.problem_error(p, p["id"]) is None:
+                self.assertIsNone(js, f"the build keeps this problem but the browser drops it ({js}): {text[:200]}")
+
     def test_every_problem_in_the_real_bank_is_valid(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("site_for_bank", SITE_PY)

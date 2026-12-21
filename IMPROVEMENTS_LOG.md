@@ -128,6 +128,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
     bank.json as is, and every visitor's browser would then reject the whole problem bank as damaged. Problem
     files are now read strictly, so such a file is left out and reported like any other invalid one. A build
     test plants a `NaN` and checks that bank.json stays valid JSON.
+23. **Website build, a guard between the two problem checks:** problems are checked twice, by the build
+    (Python) and again in the browser (JavaScript), which silently drops what it rejects. If the browser were
+    ever stricter, a problem would pass the build and then vanish from the site with no warning. A new build
+    test runs both checks on every real problem plus 50 edge cases (wrong types, missing fields, bools, floats).
+    It fails if the browser would drop anything the build keeps. They agree today: where they differ, the build
+    is the stricter one, which is safe. The test does fail when a browser-only rule is added.
 
 ## Ideas for bigger or visible changes (not made)
 
