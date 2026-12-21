@@ -102,7 +102,8 @@ function pickQuality() {
 
 function load(v, i) {
   const url = clipUrl(i);
-  if (v.dataset.url !== url) {
+  // A clip that failed (the connection dropped) is asked for again: its error never comes a second time.
+  if (v.dataset.url !== url || v.error) {
     v.dataset.url = url;
     v.src = url;
   }

@@ -298,6 +298,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     its place. If the right option itself is deleted, the menu still moves to the line that takes its place,
     as before. The Problemset browser test now deletes and adds lines around the right option, and edits it.
 
+41. **Lecture player, trying again after the connection drops:** when a slide's clip couldn't load, the player
+    said "Check the connection and try again". But trying again never worked: the player saw it already had
+    that clip's address, didn't ask for it again, and waited for an answer that never came. So with the
+    connection back, Next showed "Loading…" until the page was reloaded. The same happened to the next slide's
+    clip if it failed while being loaded ahead. A clip that failed is now asked for again. A new player browser
+    test blocks the clips while a lecture opens, checks the message, lets them through, and presses Next. The
+    Lessons tab, which shows the same player, passes its suite at both widths.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
