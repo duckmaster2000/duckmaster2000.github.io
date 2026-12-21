@@ -647,12 +647,18 @@ def problem_error(p, stem):
     return None
 
 
+def _no_constant(name):
+    # Python reads NaN and Infinity, but a browser's JSON.parse does not: one in bank.json would make the
+    # whole problem bank unreadable on the site.
+    raise ValueError(f"{name} is not allowed in JSON")
+
+
 def load_problems():
     """({id: problem}, [(file name, error)]) for problems/*.json."""
     good, bad = {}, []
     for f in sorted(PROBLEMS.glob("*.json")) if PROBLEMS.is_dir() else []:
         try:
-            p = json.loads(f.read_text(encoding="utf-8"))
+            p = json.loads(f.read_text(encoding="utf-8"), parse_constant=_no_constant)
         except (OSError, ValueError) as e:
             bad.append((f.name, f"not valid JSON: {e}"))
             continue

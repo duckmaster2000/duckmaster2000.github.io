@@ -188,6 +188,20 @@ class SiteTest(unittest.TestCase):
         # attaching problems is a meta.json change that needs no new render
         self.assertEqual(self.plan(), {})
 
+    def test_a_problem_with_nan_is_left_out_so_the_bank_stays_valid_json(self):
+        self.add_problem("two-plus-two")
+        self.add_problem("odd-value")
+        path = self.repo / "problems" / "odd-value.json"
+        path.write_text(path.read_text().rstrip().rstrip("}") + ', "notes": NaN}')
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        text = (self.repo / "_site" / "problems" / "bank.json").read_text()
+        strict = json.loads(text, parse_constant=lambda name: self.fail(f"bank.json holds {name}"))
+        self.assertEqual([p["id"] for p in strict["problems"]], ["two-plus-two"])
+        left = json.loads((self.repo / "_site" / "lectures" / "status.json").read_text())["problems"]["left_out"]
+        self.assertEqual([e["file"] for e in left], ["odd-value.json"])
+        self.assertIn("NaN is not allowed in JSON", left[0]["error"])
+
     def test_class_folders_go_into_the_bank(self):
         self.add_problem("two-plus-two")
         self.add_problem("three-plus-three")

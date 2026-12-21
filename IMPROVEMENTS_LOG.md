@@ -123,6 +123,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
     15 MB exported lecture sometimes stalls for more than 20 seconds. Profiled on its own in the same browser,
     that upload takes 0.4 s and the page always answers within 10 ms, so the cause is outside the page. It
     passes on a rerun.
+22. **Website build, problem files:** Python's JSON reader accepts `NaN` and `Infinity`, but a browser's does
+    not. A problem file with one in a field the checks don't look at (an extra "notes", say) went into
+    bank.json as is, and every visitor's browser would then reject the whole problem bank as damaged. Problem
+    files are now read strictly, so such a file is left out and reported like any other invalid one. A build
+    test plants a `NaN` and checks that bank.json stays valid JSON.
 
 ## Ideas for bigger or visible changes (not made)
 
