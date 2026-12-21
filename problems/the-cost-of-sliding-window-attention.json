@@ -1,6 +1,6 @@
 {
   "id": "the-cost-of-sliding-window-attention",
-  "number": 1082,
+  "number": 1131,
   "title": "The Cost of Sliding-Window Attention",
   "statement": "A causal transformer processes sequences of \\(T = 8192\\) tokens. In full causal attention, token \\(i\\) (counting from 1) attends to tokens \\(1, \\dots, i\\). In **sliding-window attention** with window \\(w = 512\\), token \\(i\\) attends only to the last \\(w\\) tokens up to itself: tokens \\(\\max(1, i-w+1), \\dots, i\\).\n\n**(a)** How many query–key scores does one head compute in full causal attention?\n\n**(b)** How many with the sliding window?\n\n**(c)** How many times fewer is that, to 2 decimal places?\n\n**(d)** In a stack of \\(L = 6\\) sliding-window layers, information can pass from one token to a later one through intermediate tokens. What is the largest \\(j - i\\) such that token \\(j\\)'s output in the last layer can depend on token \\(i\\)?\n\n**(e)** How does the number of scores grow with \\(T\\) for a fixed window?",
   "topics": [

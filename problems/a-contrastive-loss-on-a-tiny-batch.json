@@ -1,6 +1,6 @@
 {
   "id": "a-contrastive-loss-on-a-tiny-batch",
-  "number": 1071,
+  "number": 1120,
   "title": "A Contrastive Loss on a Tiny Batch",
   "statement": "A CLIP-style model embeds 3 images and their 3 captions as unit vectors. Their cosine similarities are \\(S_{ij} = \\text{image}_i\\cdot\\text{caption}_j\\):\n\\[S = \\begin{pmatrix}0.8 & 0.1 & 0.3\\\\ 0.2 & 0.6 & 0.1\\\\ 0.0 & 0.5 & 0.4\\end{pmatrix}.\\]\nWith temperature \\(\\tau = 0.1\\), the logits are \\(S/\\tau\\). The image-to-caption loss is the cross-entropy of each row with the matching caption (the diagonal) as target, averaged over rows; the caption-to-image loss does the same for each column; the training loss is the average of the two.\n\n**(a)** What is the image-to-caption loss?\n\n**(b)** What is the caption-to-image loss?\n\n**(c)** What is the training loss?\n\n**(d)** What is the derivative of the image-to-caption loss with respect to \\(S_{33}\\)?\n\n**(e)** What happens to the per-row softmax as \\(\\tau \\to 0\\)?",
   "topics": [

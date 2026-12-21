@@ -1,6 +1,6 @@
 {
   "id": "perplexity-and-bits-per-character",
-  "number": 1062,
+  "number": 1111,
   "title": "Perplexity and Bits per Character",
   "statement": "A language model reads the 20-character sentence `the cat sat on a mat`, which its tokenizer splits into 4 tokens. The model gives the tokens, in order, probabilities \\(0.5,\\ 0.25,\\ 0.125,\\ 0.5\\).\n\n**(a)** What is the average cross-entropy per token, in nats (natural log)?\n\n**(b)** What is the perplexity, \\(e^{\\text{average cross-entropy}}\\)?\n\n**(c)** What is the average cross-entropy per token in bits?\n\n**(d)** How many bits per character does the model spend on the sentence?\n\n**(e)** A model that gives every token of a 50,000-token vocabulary the same probability: what is its perplexity?\n\n**(f)** Two models with different tokenizers are compared. Which number is fair to compare?",
   "topics": [

@@ -1,6 +1,6 @@
 {
   "id": "rotary-position-embeddings",
-  "number": 1087,
+  "number": 1136,
   "title": "Rotary Position Embeddings",
   "statement": "Rotary position embeddings (RoPE) encode position by rotating queries and keys. In two dimensions, with\n\\[R(\\phi) = \\begin{pmatrix}\\cos\\phi & -\\sin\\phi\\\\ \\sin\\phi & \\cos\\phi\\end{pmatrix},\\]\na query \\(q\\) at position \\(m\\) becomes \\(q_m = R(m\\theta)\\,q\\) and a key \\(k\\) at position \\(n\\) becomes \\(k_n = R(n\\theta)\\,k\\).\n\n**(a)** Show that the attention score \\(q_m^{\\top}k_n\\) depends on the positions only through \\(n - m\\).\n\n**(b)** Take \\(q = (1, 0)\\), \\(k = (0, 1)\\), \\(\\theta = \\pi/6\\), \\(m = 3\\), \\(n = 5\\). What is \\(q_m^\\top k_n\\)?\n\n**(c)** Keep \\(\\theta = \\pi/6\\). What is the smallest \\(P > 0\\) such that, for **every** \\(q\\) and \\(k\\), positions with offset \\(n - m + P\\) get exactly the same score as positions with offset \\(n - m\\)?\n\n**(d)** In \\(d\\) dimensions, RoPE rotates the \\(d/2\\) coordinate pairs by different angles \\(\\theta_i = 10000^{-2i/d}\\), \\(i = 0, \\dots, d/2 - 1\\). With \\(d = 8\\), what is the period \\(2\\pi/\\theta_i\\), in positions, of the slowest pair?\n\n**(e)** Why does RoPE use many frequencies rather than one?",
   "topics": [

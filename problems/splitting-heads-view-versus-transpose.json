@@ -1,6 +1,6 @@
 {
   "id": "splitting-heads-view-versus-transpose",
-  "number": 1081,
+  "number": 1130,
   "title": "Splitting Heads: view Versus transpose",
   "statement": "Multi-head attention splits each token's \\(H\\cdot d_h\\) features into \\(H\\) heads of size \\(d_h\\). Two ways to get a tensor of shape \\((B, H, T, d_h)\\):\n\n```python\nimport torch\nB, T, H, dh = 1, 2, 2, 3\nx = torch.arange(B * T * H * dh).float().reshape(B, T, H * dh)\nright = x.view(B, T, H, dh).transpose(1, 2)\nwrong = x.view(B, H, T, dh)\nprint(right[0, 1].tolist())\nprint(wrong[0, 1].tolist())\nprint(right.is_contiguous())\n```\n\n**(a)** What is `x[0]`? Give its rows one after the other, as one list of numbers.\n\n**(b)** What does the first `print` show? Give the numbers in order.\n\n**(c)** What does the second `print` show? Give the numbers in order.\n\n**(d)** What does the third `print` show?\n\n**(e)** After attention, the heads are merged back to shape \\((B, T, H\\cdot d_h)\\). Which line does it correctly?",
   "topics": [

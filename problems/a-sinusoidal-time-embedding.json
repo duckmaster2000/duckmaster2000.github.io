@@ -1,6 +1,6 @@
 {
   "id": "a-sinusoidal-time-embedding",
-  "number": 1072,
+  "number": 1121,
   "title": "A Sinusoidal Time Embedding",
   "statement": "A model receives an integer time step \\(t\\) (a position in a sequence, or a noise level) and embeds it as a vector of even size \\(D\\). With \\(h = D/2\\) and frequencies \\(\\omega_k = 10000^{-k/h}\\) for \\(k = 0, \\dots, h-1\\):\n\\[\\operatorname{emb}(t) = \\big(\\sin(\\omega_0 t), \\dots, \\sin(\\omega_{h-1} t),\\ \\cos(\\omega_0 t), \\dots, \\cos(\\omega_{h-1} t)\\big).\\]\n\n**(a)** Write an `nn.Module` called `TimeEmbedding(dim)` whose `forward` takes a tensor `t` of shape \\((B,)\\) holding integers and returns the embeddings, shape \\((B, \\text{dim})\\). Compute the frequencies once in `__init__`.\n\n**(b)** With \\(D = 8\\), give \\(\\operatorname{emb}(0)\\).\n\n**(c)** With \\(D = 8\\), give \\(\\operatorname{emb}(1)\\), to 4 decimal places.\n\n**(d)** What does `TimeEmbedding(8)(torch.arange(5)).shape` print? Give the numbers.\n\n**(e)** Your module keeps the frequencies with `self.register_buffer('freqs', freqs)`. Why a buffer?",
   "topics": [

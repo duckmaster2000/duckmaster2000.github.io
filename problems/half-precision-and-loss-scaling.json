@@ -1,6 +1,6 @@
 {
   "id": "half-precision-and-loss-scaling",
-  "number": 1065,
+  "number": 1114,
   "title": "Half Precision and Loss Scaling",
   "statement": "In 16-bit floating point (`float16`) the largest finite number is 65504, the smallest positive normal number is \\(2^{-14}\\approx 6.1\\times10^{-5}\\), and the smallest positive number at all is \\(2^{-24}\\approx 6.0\\times10^{-8}\\). Numbers are rounded to the nearest representable value.\n\n**(a)** What does `torch.tensor(1e-8, dtype=torch.float16).item()` give?\n\n**(b)** Mixed-precision training multiplies the loss by a scale \\(S\\) before the backward pass, then divides the gradients by \\(S\\) in 32-bit. What is the smallest power of two \\(S\\) for which a gradient of \\(10^{-8}\\) becomes at least \\(2^{-14}\\) after scaling?\n\n**(c)** The same model also has gradients as large as 20. What is the largest power of two \\(S\\) that keeps \\(20S\\) from overflowing?\n\n**(d)** What does `torch.tensor(2049.0, dtype=torch.float16).item()` give?\n\n**(e)** `bfloat16` is another 16-bit format. What is its main advantage over `float16` for training?",
   "topics": [

@@ -1,0 +1,56 @@
+{
+  "id": "mutable-defaults-and-aliasing",
+  "number": 1077,
+  "title": "Mutable Defaults and Aliasing",
+  "statement": "What does this print?\n\n```python\ndef add(item, bucket=[]):\n    bucket.append(item)\n    return bucket\n\nfirst = add(1)\nsecond = add(2)\nprint(second)\na = [[0, 0]] * 3\na[0][0] = 5\nprint(a)\nb = [row[:] for row in a]\nb[1][1] = 7\nprint(a[1][1], b[1][1])\n```\n\n**(a)** The first line, as a list of numbers.\n\n**(b)** The second line: give the three rows one after another.\n\n**(c)** The third line.",
+  "topics": [
+    "Python"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) second",
+        "kind": "vector",
+        "values": [
+          1,
+          2
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) a, row by row",
+        "kind": "vector",
+        "values": [
+          5,
+          0,
+          5,
+          0,
+          5,
+          0
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(c) a[1][1], b[1][1]",
+        "kind": "vector",
+        "values": [
+          0,
+          7
+        ],
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "A default argument is created once, when the function is defined.",
+    "`[[0, 0]] * 3` repeats a reference to the same inner list."
+  ],
+  "explanation": "**(a)** Both calls append to the same default list, so `second` is `[1, 2]` (and `first` is the same object). Use `bucket=None` and create the list inside the function.\n\n**(b)** All three rows are one list, so changing it shows up everywhere: `[[5, 0], [5, 0], [5, 0]]`. Use `[[0, 0] for _ in range(3)]`.\n\n**(c)** `row[:]` copies each inner list, so `b` is independent: `a[1][1]` stays 0.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

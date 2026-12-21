@@ -1,6 +1,6 @@
 {
   "id": "grouped-query-attention-and-the-kv-cache",
-  "number": 1077,
+  "number": 1126,
   "title": "Grouped-Query Attention and the KV Cache",
   "statement": "A decoder has \\(d_{\\text{model}} = 1024\\), \\(H = 16\\) query heads of size \\(d_h = 64\\), and 24 layers. Projections have no biases. In **grouped-query attention** (GQA) the query heads are split into \\(G\\) groups, and each group shares one key head and one value head, so the key and value projections each output \\(G\\cdot d_h\\) numbers. \\(G = H\\) is ordinary multi-head attention.\n\n**(a)** How many parameters do one layer's four attention projections (query, key, value, output) have with \\(G = 16\\)?\n\n**(b)** And with \\(G = 4\\)?\n\n**(c)** During generation the model keeps every layer's keys and values for every past token (the KV cache). In 16-bit floats, how many GiB (\\(2^{30}\\) bytes) does the cache take for a batch of 8 sequences of 4096 tokens, with \\(G = 4\\)?\n\n**(d)** How many times smaller is that cache than with \\(G = 16\\)?\n\n**(e)** With \\(G = 1\\) (multi-query attention), what is the shape of the key tensor of one layer for that batch, as \\((B, G, T, d_h)\\)?",
   "topics": [

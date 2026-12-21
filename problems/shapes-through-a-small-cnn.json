@@ -1,6 +1,6 @@
 {
   "id": "shapes-through-a-small-cnn",
-  "number": 1069,
+  "number": 1118,
   "title": "Shapes Through a Small CNN",
   "statement": "A classifier for \\(112\\times112\\) RGB images is built from scratch:\n\n```python\nnet = nn.Sequential(\n    nn.Conv2d(3, 16, kernel_size=5, stride=1, padding=2), nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1), nn.ReLU(),\n    nn.Conv2d(32, 64, kernel_size=3, stride=1, padding=0, dilation=2), nn.ReLU(),\n    nn.AdaptiveAvgPool2d(1), nn.Flatten(),\n    nn.Linear(64, 3),\n)\nx = torch.randn(8, 3, 112, 112)\n```\n\n**(a)** Give the shape of the output of the second `Conv2d` for this `x`, as \\((B, C, H, W)\\).\n\n**(b)** Give the shape of the output of the third `Conv2d`.\n\n**(c)** How many learnable parameters does `net` have, biases included?\n\n**(d)** One output pixel of the third `Conv2d` depends on a square patch of the input image. What is the side of that patch (the receptive field), in input pixels?\n\n**(e)** Would the network still run on a \\(96\\times96\\) image, without changes?",
   "topics": [

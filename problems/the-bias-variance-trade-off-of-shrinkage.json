@@ -1,0 +1,48 @@
+{
+  "id": "the-bias-variance-trade-off-of-shrinkage",
+  "number": 1094,
+  "title": "The Bias–Variance Trade-Off of Shrinkage",
+  "statement": "Data \\(x_1, \\dots, x_n\\) are independent with mean \\(\\mu\\) and variance \\(\\sigma^2\\). To estimate \\(\\mu\\) we use \\(\\hat\\mu_c = c\\,\\bar x\\) for a constant \\(c\\).\n\n**(a)** Show that the mean squared error is \\(\\mathbb E[(\\hat\\mu_c - \\mu)^2] = (c-1)^2\\mu^2 + c^2\\sigma^2/n\\), the squared bias plus the variance.\n\n**(b)** With \\(\\mu = 2\\), \\(\\sigma^2 = 4\\), \\(n = 4\\), what is the error of the plain mean (\\(c = 1\\))?\n\n**(c)** Which \\(c\\) minimizes the error, and what is the minimum?\n\n**(d)** In general, the best \\(c\\) is \\(\\dfrac{\\mu^2}{\\mu^2 + \\sigma^2/n}\\). What does it approach as \\(n\\) grows?",
+  "topics": [
+    "bias and variance",
+    "statistics"
+  ],
+  "difficulty": 5,
+  "round": 1,
+  "type": "formula",
+  "answer": {
+    "parts": [
+      {
+        "label": "(b) Error at c = 1",
+        "kind": "number",
+        "value": 1,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) Best c and its error",
+        "kind": "vector",
+        "values": [
+          0.8,
+          0.8
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Limit of the best c",
+        "kind": "number",
+        "value": 1,
+        "tolerance": 1e-09
+      }
+    ],
+    "text": "\\(\\hat\\mu_c - \\mu = c(\\bar x - \\mu) + (c - 1)\\mu\\). Squaring and taking expectations, the cross term vanishes because \\(\\mathbb E[\\bar x - \\mu] = 0\\):\n\\[\\mathbb E[(\\hat\\mu_c-\\mu)^2] = c^2\\,\\mathbb E[(\\bar x-\\mu)^2] + (c-1)^2\\mu^2 = c^2\\frac{\\sigma^2}{n} + (c-1)^2\\mu^2.\\]\nThe first term is the variance, the second the squared bias."
+  },
+  "hints": [
+    "\\(\\mathbb E[c\\bar x] = c\\mu\\) and \\(\\operatorname{Var}(c\\bar x) = c^2\\sigma^2/n\\).",
+    "Set the derivative \\(2(c-1)\\mu^2 + 2c\\sigma^2/n\\) to zero."
+  ],
+  "explanation": "**(b)** \\(c = 1\\) is unbiased, so the error is the variance \\(\\sigma^2/n = 1\\).\n\n**(c)** \\(4(c-1)^2 + c^2\\) is smallest at \\(c = 4/5\\), with error \\(4\\cdot0.04 + 0.64 = 0.8\\). A slightly biased estimator beats the unbiased one, because it removes more variance than the bias it adds: the idea behind regularization.\n\n**(d)** 1: with more data the variance shrinks and shrinkage stops paying.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

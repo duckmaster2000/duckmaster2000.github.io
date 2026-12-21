@@ -1,0 +1,61 @@
+{
+  "id": "naive-bayes-with-laplace-smoothing",
+  "number": 1088,
+  "title": "Naive Bayes With Laplace Smoothing",
+  "statement": "A spam filter uses a three-word vocabulary. Word counts over the training emails of each class:\n\n| | win | money | meeting | total |\n|---|--:|--:|--:|--:|\n| spam | 3 | 2 | 0 | 5 |\n| ham | 0 | 1 | 4 | 5 |\n\nThe priors are \\(P(\\text{spam}) = 0.4\\), \\(P(\\text{ham}) = 0.6\\). A new email contains the words **win** and **meeting**. Multinomial naive Bayes multiplies the prior by \\(P(\\text{word}\\mid\\text{class})\\) for each word.\n\n**(a)** Without smoothing, \\(P(\\text{word}\\mid\\text{class}) = \\text{count}/\\text{total}\\). What are the unnormalized scores of spam and of ham?\n\n**(b)** With Laplace smoothing, \\(P(\\text{word}\\mid\\text{class}) = (\\text{count} + 1)/(\\text{total} + 3)\\). What is \\(P(\\text{spam}\\mid\\text{email})\\)?\n\n**(c)** Which class wins?\n\n**(d)** What does \"naive\" refer to?",
+  "topics": [
+    "naive Bayes",
+    "probability"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Unsmoothed scores, spam then ham",
+        "kind": "vector",
+        "values": [
+          0,
+          0
+        ],
+        "tolerance": 1e-12
+      },
+      {
+        "label": "(b) P(spam | email)",
+        "kind": "number",
+        "value": 0.347826,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Winner",
+        "kind": "choice",
+        "options": [
+          "spam",
+          "ham"
+        ],
+        "correct": 1
+      },
+      {
+        "label": "(d) Naive",
+        "kind": "choice",
+        "options": [
+          "Every word is assumed equally likely",
+          "Words are assumed independent of each other given the class",
+          "The model ignores word counts",
+          "The priors are assumed equal"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "Unsmoothed, \\(P(\\text{meeting}\\mid\\text{spam}) = 0\\) and \\(P(\\text{win}\\mid\\text{ham}) = 0\\).",
+    "Smoothed: spam gets \\(0.4\\cdot\\tfrac48\\cdot\\tfrac18\\)."
+  ],
+  "explanation": "**(a)** Spam needs \\(P(\\text{meeting}\\mid\\text{spam}) = 0\\), and ham needs \\(P(\\text{win}\\mid\\text{ham}) = 0\\): both scores are 0, and the classifier cannot decide. One unseen word wipes out all other evidence.\n\n**(b)** Spam: \\(0.4\\cdot\\tfrac48\\cdot\\tfrac18 = 0.025\\). Ham: \\(0.6\\cdot\\tfrac18\\cdot\\tfrac58 = 0.046875\\). \\(P(\\text{spam}\\mid\\text{email}) = 0.025/0.071875 = 0.3478\\).\n\n**(c)** Ham.\n\n**(d)** The model assumes the words are conditionally independent given the class, so their probabilities multiply. It is rarely true, yet works well for text. (In practice, add the logarithms instead of multiplying, to avoid underflow.)",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

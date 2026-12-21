@@ -1,0 +1,68 @@
+{
+  "id": "writing-formulas-in-latex",
+  "number": 1062,
+  "title": "Writing Formulas in LaTeX",
+  "statement": "Colab text cells render LaTeX between dollar signs.\n\n**(a)** Which source renders the mean squared error \\(\\frac1n\\sum_{i=1}^{n}(y_i - \\hat y_i)^2\\) correctly?\n\n**(b)** Which delimiters put a formula on a line of its own, centred?\n\n**(c)** Which source gives \\(x\\) the two-letter subscript \\(ij\\)?\n\n**(d)** Which source renders the softmax \\(\\dfrac{e^{z_i}}{\\sum_j e^{z_j}}\\) correctly?",
+  "topics": [
+    "Markdown and LaTeX"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "choice",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Mean squared error",
+        "kind": "choice",
+        "options": [
+          "`1/n \\sum{i=1}{n}(y_i-\\hat{y}_i)^2`",
+          "`\\frac 1n \\sum_{i=1}^{n}(y_i-\\hat{y}_i)2`",
+          "`\\frac{1}{n}\\sum_i=1^n(y_i-\\hat{y}_i)^2`",
+          "`\\frac{1}{n}\\sum_{i=1}^{n}(y_i-\\hat{y}_i)^2`"
+        ],
+        "correct": 3
+      },
+      {
+        "label": "(b) A displayed formula",
+        "kind": "choice",
+        "options": [
+          "`** ... **`",
+          "`$$ ... $$`",
+          "`$ ... $`",
+          "`` ` ... ` ``"
+        ],
+        "correct": 1
+      },
+      {
+        "label": "(c) Subscript ij",
+        "kind": "choice",
+        "options": [
+          "`x_(ij)`",
+          "`x_{ij}`",
+          "`x^{ij}`",
+          "`x_ij`"
+        ],
+        "correct": 1
+      },
+      {
+        "label": "(d) Softmax",
+        "kind": "choice",
+        "options": [
+          "`\\frac{e^{z_i}}{\\sum_j} e^{z_j}`",
+          "`e^{z_i} \\over \\sum_j e^{z_j} \\frac`",
+          "`\\frac{e^{z_i}}{\\sum_j e^{z_j}}`",
+          "`\\frac{e^z_i}{\\sum_j e^z_j}`"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "Braces group several characters into one argument: `^{...}`, `_{...}`, `\\frac{...}{...}`."
+  ],
+  "explanation": "**(a)** Every multi-character argument needs braces: `\\sum_{i=1}^{n}`. `\\sum_i=1^n` puts only \\(i\\) under the sum and prints \"=1\" after it; dropping `^` before the 2 prints a plain 2.\n\n**(b)** `$$ ... $$` displays the formula on its own line; single dollars keep it inside the sentence.\n\n**(c)** `x_ij` makes only \\(i\\) a subscript (\\(x_ij\\)); braces make both letters one subscript.\n\n**(d)** `e^z_i` is \\(e^z_i\\): the subscript attaches to \\(e\\), not to \\(z\\). `\\frac` takes exactly two brace groups, the numerator and the denominator.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

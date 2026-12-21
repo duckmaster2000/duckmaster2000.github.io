@@ -1,6 +1,6 @@
 {
   "id": "checking-a-pinn-residual",
-  "number": 1076,
+  "number": 1125,
   "title": "Checking a PINN Residual",
   "statement": "A physics-informed neural network for the heat equation \\(u_t = \\alpha\\,u_{xx}\\) is trained by penalizing the residual \\(r = u_t - \\alpha u_{xx}\\) at random points. Before trusting the training loop, you test the residual code on a known function, \\(u(t, x) = e^{-t}\\sin(\\pi x)\\), with \\(\\alpha = 0.1\\):\n\n```python\nimport torch\ntx = torch.tensor([[0.0, 0.5]], requires_grad=True)          # one point (t, x)\nu = torch.exp(-tx[:, 0]) * torch.sin(torch.pi * tx[:, 1])\ng = torch.autograd.grad(u.sum(), tx, create_graph=True)[0]\nu_t, u_x = g[:, 0], g[:, 1]\nu_xx = torch.autograd.grad(u_x.sum(), tx)[0][:, 1]\nprint(round((u_t - 0.1 * u_xx).item(), 4))\n```\n\n**(a)** What does the code print?\n\n**(b)** For which \\(\\alpha\\) is \\(u\\) an exact solution of the heat equation (residual zero everywhere)?\n\n**(c)** What happens if `create_graph=True` is removed from the first call?\n\n**(d)** The training loss also has initial-condition and boundary terms. With 2000 interior points, 100 initial points and 100 points on each of the two boundaries, and each term a mean of squared errors, how many points does one full-batch loss evaluate the network at?",
   "topics": [

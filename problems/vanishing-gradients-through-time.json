@@ -1,6 +1,6 @@
 {
   "id": "vanishing-gradients-through-time",
-  "number": 1084,
+  "number": 1133,
   "title": "Vanishing Gradients Through Time",
   "statement": "A recurrent network's gradient through time is a product of one Jacobian per step.\n\n**(a)** A linear RNN \\(h_t = W h_{t-1}\\) has \\(W = \\begin{pmatrix}0.9 & 0\\\\0 & 1.1\\end{pmatrix}\\). Give the diagonal of \\(\\partial h_{50}/\\partial h_0\\), to 4 significant figures.\n\n**(b)** A scalar RNN \\(h_t = \\tanh(1.5\\,h_{t-1})\\) started at \\(h_0 = 0.5\\) settles at a positive fixed point \\(h^*\\). Find \\(h^*\\).\n\n**(c)** Near the fixed point, each step multiplies the gradient \\(\\partial h_t/\\partial h_0\\) by \\(1.5\\,(1 - h^{*2})\\). What is that factor?\n\n**(d)** What is the smallest number of steps \\(n\\) after which the factor, applied \\(n\\) times, is below \\(10^{-6}\\)?\n\n**(e)** Gradient clipping by norm with threshold 5 is applied to the gradient \\(g = (30, 40)\\). What is the clipped gradient?",
   "topics": [

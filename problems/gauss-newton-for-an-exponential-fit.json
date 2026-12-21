@@ -1,6 +1,6 @@
 {
   "id": "gauss-newton-for-an-exponential-fit",
-  "number": 1085,
+  "number": 1134,
   "title": "Gauss–Newton for an Exponential Fit",
   "statement": "The model \\(y = a\\,e^{bx}\\) is fitted to the points \\((0, 2)\\), \\((1, 3)\\), \\((2, 6)\\) by least squares, minimizing \\(\\sum_i (y_i - a e^{b x_i})^2\\).\n\n**(a)** Starting from \\((a, b) = (2, 0.5)\\), take one Gauss–Newton step: with residuals \\(r_i = y_i - a e^{bx_i}\\) and the Jacobian \\(J\\) of the model with respect to \\((a, b)\\), the step \\(\\delta\\) solves \\(J^\\top J\\,\\delta = J^\\top r\\). Give the new \\((a, b)\\).\n\n**(b)** What is the sum of squared residuals before and after the step?\n\n**(c)** A shortcut fits a straight line to \\((x_i, \\ln y_i)\\) by ordinary least squares. What \\((a, b)\\) does it give?\n\n**(d)** Why is the shortcut's answer not the least-squares fit of the original problem?",
   "topics": [

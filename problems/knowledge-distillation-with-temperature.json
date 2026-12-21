@@ -1,6 +1,6 @@
 {
   "id": "knowledge-distillation-with-temperature",
-  "number": 1078,
+  "number": 1127,
   "title": "Knowledge Distillation With Temperature",
   "statement": "A small student network learns from a large teacher by matching the teacher's softened output distribution. For one input, over 3 classes:\n\\[\\text{teacher logits } (4, 2, 0),\\qquad \\text{student logits } (2, 1, 0),\\qquad \\text{temperature } T = 2.\\]\nThe soft distributions are \\(p^{t} = \\operatorname{softmax}(z^{t}/T)\\) and \\(p^{s} = \\operatorname{softmax}(z^{s}/T)\\), and the distillation loss is \\(L = T^2\\,\\mathrm{KL}(p^{t}\\,\\|\\,p^{s})\\).\n\n**(a)** Give \\(p^t\\).\n\n**(b)** Give \\(p^s\\).\n\n**(c)** What is \\(\\mathrm{KL}(p^t\\,\\|\\,p^s)\\), in nats?\n\n**(d)** What is \\(\\partial L/\\partial z^s_1\\), the derivative with respect to the student's first logit?\n\n**(e)** Why multiply by \\(T^2\\)?",
   "topics": [

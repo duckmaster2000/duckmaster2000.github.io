@@ -1,0 +1,54 @@
+{
+  "id": "counting-fits-in-cross-validation",
+  "number": 1082,
+  "title": "Counting Fits in Cross-Validation",
+  "statement": "A dataset has 1000 examples.\n\n**(a)** In 5-fold cross-validation, how many examples does each model train on?\n\n**(b)** A grid search tries 6 hyperparameter settings with 5-fold cross-validation, then refits the best setting on all the data. How many models are trained in total?\n\n**(c)** How many models does leave-one-out cross-validation train for one setting?\n\n**(d)** Where should feature scaling be fitted during cross-validation?",
+  "topics": [
+    "model selection",
+    "classical machine learning"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Training examples per fold",
+        "kind": "number",
+        "value": 800,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Models trained",
+        "kind": "number",
+        "value": 31,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Leave-one-out",
+        "kind": "number",
+        "value": 1000,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) Fitting the scaler",
+        "kind": "choice",
+        "options": [
+          "It does not matter",
+          "Once, on all 1000 examples, before splitting",
+          "Inside each fold, on that fold's training part only",
+          "On the validation part of each fold"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "Each fold holds out one fifth."
+  ],
+  "explanation": "**(a)** \\(1000\\cdot4/5 = 800\\).\n\n**(b)** \\(6\\cdot5 = 30\\) fits for the search, plus 1 refit: 31.\n\n**(c)** One per example: 1000.\n\n**(d)** Inside each fold (a scikit-learn `Pipeline` does this). Fitting on all the data first leaks information about the validation examples into training.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

@@ -76,6 +76,90 @@
       ]
     },
     {
+      "name": "Round 1 topics: Markdown and LaTeX",
+      "problems": [
+        "markdown-in-a-colab-text-cell",
+        "writing-formulas-in-latex"
+      ]
+    },
+    {
+      "name": "Round 1 topics: Math foundations",
+      "problems": [
+        "a-linear-approximation-of-the-sigmoid",
+        "sample-covariance-and-correlation",
+        "eigenvalues-and-a-matrix-power",
+        "entropy-and-kl-divergence",
+        "gradient-and-hessian-of-a-two-variable-function",
+        "maximum-likelihood-estimates",
+        "hoeffding-and-the-size-of-a-test-set",
+        "the-jacobian-of-softmax",
+        "gradient-descent-on-an-ill-conditioned-quadratic",
+        "lagrangian-duality-in-one-dimension"
+      ]
+    },
+    {
+      "name": "Round 1 topics: Python, NumPy, pandas, matplotlib",
+      "problems": [
+        "axis-arguments-in-numpy",
+        "numpy-broadcasting-shapes",
+        "matplotlib-subplots-and-axes",
+        "masks-fancy-indexing-and-views",
+        "mutable-defaults-and-aliasing",
+        "one-hot-encoding-across-train-and-test",
+        "pandas-groupby-and-missing-values",
+        "vectorizing-pairwise-distances",
+        "pandas-merge-row-counts"
+      ]
+    },
+    {
+      "name": "Round 1 topics: Machine learning",
+      "problems": [
+        "counting-fits-in-cross-validation",
+        "regression-metrics-r-squared-mae-and-rmse",
+        "logistic-regression-by-hand",
+        "one-iteration-of-k-means",
+        "k-nearest-neighbours-and-the-choice-of-k",
+        "bagging-and-majority-votes",
+        "naive-bayes-with-laplace-smoothing",
+        "pca-on-two-dimensional-data",
+        "roc-auc-by-counting-pairs",
+        "the-margin-of-a-linear-svm",
+        "adaboost-weights-after-one-round",
+        "lasso-versus-ridge-on-one-weight",
+        "the-bias-variance-trade-off-of-shrinkage"
+      ]
+    },
+    {
+      "name": "Round 1 topics: PyTorch coding",
+      "problems": [
+        "batches-per-epoch",
+        "the-order-of-a-training-step",
+        "crossentropyloss-takes-logits",
+        "parameters-of-a-module-with-a-shared-layer",
+        "tensor-dtypes-and-division",
+        "train-and-eval-modes",
+        "a-training-loop-for-linear-regression"
+      ]
+    },
+    {
+      "name": "Round 1 topics: Deep learning foundations",
+      "problems": [
+        "activation-functions-and-their-derivatives",
+        "early-stopping-from-validation-loss",
+        "a-numerically-stable-softmax",
+        "xavier-and-he-initialization"
+      ]
+    },
+    {
+      "name": "Round 1 topics: CNN basics",
+      "problems": [
+        "a-convolution-by-hand",
+        "max-pooling-and-its-gradient",
+        "one-by-one-convolutions-and-parameter-savings",
+        "translation-and-convolution"
+      ]
+    },
+    {
       "name": "Round 2 practice: Easy",
       "problems": [
         "layer-norm-versus-batch-norm",

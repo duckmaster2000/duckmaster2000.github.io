@@ -1,6 +1,6 @@
 {
   "id": "pseudo-labels-without-a-validation-set",
-  "number": 1068,
+  "number": 1117,
   "title": "Pseudo-Labels Without a Validation Set",
   "statement": "A dataset has 200 labeled and 800 unlabeled images, and no validation set. A model trained on the 200 labeled images predicts the 800 unlabeled ones; you plan to keep its confident predictions as pseudo-labels and retrain on everything.\n\nFor this analysis only, suppose you know how accurate the predictions are at each confidence level:\n\n| confidence | images | accuracy |\n|---|--:|--:|\n| 0.95 and up | 300 | 0.98 |\n| 0.90 to 0.95 | 200 | 0.93 |\n| 0.80 to 0.90 | 180 | 0.85 |\n| below 0.80 | 120 | 0.60 |\n\n**(a)** With a confidence threshold of 0.90, how many pseudo-labels are kept, and how many of them are expected to be wrong?\n\n**(b)** With that threshold, what fraction of the whole training set (true labels plus pseudo-labels) is expected to be wrongly labeled?\n\n**(c)** With a threshold of 0.80 instead, what fraction of the pseudo-labels is expected to be wrong?\n\n**(d)** Explain how you would choose the threshold, and estimate the final model's accuracy, when you do not actually know the accuracy column and have no validation set.",
   "topics": [

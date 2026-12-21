@@ -1,6 +1,6 @@
 {
   "id": "causal-self-attention-by-hand",
-  "number": 1075,
+  "number": 1124,
   "title": "Causal Self-Attention by Hand",
   "statement": "One attention head processes 3 tokens with query, key and value vectors of size \\(d = 2\\):\n\\[Q = \\begin{pmatrix}1&0\\\\0&1\\\\1&1\\end{pmatrix},\\quad K = \\begin{pmatrix}1&0\\\\0&1\\\\1&1\\end{pmatrix},\\quad V = \\begin{pmatrix}1&0\\\\0&2\\\\3&1\\end{pmatrix}\\quad\\text{(row } i \\text{ is token } i).\\]\nThe head computes \\(\\operatorname{softmax}\\big(QK^\\top/\\sqrt d + M\\big)V\\), where the causal mask \\(M\\) is \\(-\\infty\\) above the diagonal (a token may not look at later tokens) and 0 elsewhere.\n\n**(a)** What is the output for token 1?\n\n**(b)** What are token 2's attention weights over tokens 1 and 2?\n\n**(c)** What are token 3's attention weights over tokens 1, 2 and 3?\n\n**(d)** What is the output for token 3?\n\n**(e)** Without the mask, would token 1's output change?",
   "topics": [

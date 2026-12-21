@@ -1,6 +1,6 @@
 {
   "id": "choosing-a-split-by-gini-impurity",
-  "number": 1064,
+  "number": 1113,
   "title": "Choosing a Split by Gini Impurity",
   "statement": "A decision tree splits ten training points on one feature \\(x\\):\n\n| \\(x\\) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n| label | 0 | 0 | 1 | 0 | 0 | 1 | 1 | 1 | 0 | 1 |\n\nSplits have the form \\(x < t\\) versus \\(x > t\\), with \\(t\\) halfway between neighbouring values. The Gini impurity of a node with class fractions \\(p_0, p_1\\) is \\(1 - p_0^2 - p_1^2\\), and a split is scored by the impurity of its two children, weighted by their sizes.\n\n**(a)** What is the Gini impurity of the root?\n\n**(b)** Which threshold \\(t\\) gives the lowest weighted Gini impurity?\n\n**(c)** What is that weighted impurity?\n\n**(d)** What is the information gain of the same split, using entropy in bits?\n\n**(e)** Which threshold is second best by weighted Gini?",
   "topics": [

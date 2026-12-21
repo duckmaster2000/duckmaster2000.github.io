@@ -1,6 +1,6 @@
 {
   "id": "reinforce-and-the-best-baseline",
-  "number": 1093,
+  "number": 1142,
   "title": "REINFORCE and the Best Baseline",
   "statement": "A policy chooses between two actions with \\(\\pi_\\theta(a_1) = \\sigma(\\theta)\\) and \\(\\pi_\\theta(a_2) = 1 - \\sigma(\\theta)\\), where \\(\\sigma\\) is the logistic function. The rewards are fixed: \\(r(a_1) = 10\\), \\(r(a_2) = 8\\). Currently \\(\\pi_\\theta(a_1) = 0.8\\).\n\nREINFORCE estimates \\(\\nabla_\\theta J\\), where \\(J = \\mathbb E[r]\\), from one sampled action \\(a\\) by\n\\[\\hat g = \\big(r(a) - b\\big)\\,\\nabla_\\theta\\log\\pi_\\theta(a)\\]\nfor a constant baseline \\(b\\).\n\n**(a)** What is the true gradient \\(\\nabla_\\theta J\\)?\n\n**(b)** What is the variance of \\(\\hat g\\) with \\(b = 0\\)?\n\n**(c)** With \\(b\\) equal to the expected reward?\n\n**(d)** Show that \\(\\hat g\\) is unbiased for any constant \\(b\\), and that the variance is smallest at \\(b^* = \\dfrac{\\mathbb E[(\\nabla_\\theta\\log\\pi)^2\\,r]}{\\mathbb E[(\\nabla_\\theta\\log\\pi)^2]}\\). What is \\(b^*\\) here?\n\n**(e)** What is the variance at \\(b^*\\)?",
   "topics": [

@@ -1,6 +1,6 @@
 {
   "id": "byte-pair-encoding-by-hand",
-  "number": 1074,
+  "number": 1123,
   "title": "Byte-Pair Encoding by Hand",
   "statement": "Byte-pair encoding (BPE) builds a tokenizer from a corpus: start with single characters, then repeatedly merge the most frequent adjacent pair of tokens into a new token, counting each word as often as it occurs. Train it on this corpus, with no merges across words:\n\n| word | sea | seen | eats | tea | tense |\n|---|--:|--:|--:|--:|--:|\n| count | 4 | 6 | 4 | 4 | 4 |\n\n(At every step below the most frequent pair is unique.)\n\n**(a)** Which pair is merged first? Write the new token, like `ab`.\n\n**(b)** How many times does that pair occur in the corpus?\n\n**(c)** After 4 merges, how is the word `tense` split? Write the tokens separated by spaces.\n\n**(d)** The learned merges are applied in order to a new word, `teens`. How is it split?\n\n**(e)** How many tokens are in the vocabulary after the 4 merges?",
   "topics": [

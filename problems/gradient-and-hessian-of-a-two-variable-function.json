@@ -1,0 +1,65 @@
+{
+  "id": "gradient-and-hessian-of-a-two-variable-function",
+  "number": 1067,
+  "title": "Gradient and Hessian of a Two-Variable Function",
+  "statement": "Let \\(f(x, y) = x^2y + 3xy^2 - y\\).\n\n**(a)** Give the gradient \\(\\nabla f\\) at \\((1, 2)\\).\n\n**(b)** Give the Hessian at \\((1, 2)\\), row by row.\n\n**(c)** At \\((1, 2)\\), is the Hessian positive definite, negative definite or indefinite?\n\n**(d)** Starting at \\((1, 2)\\), one gradient-descent step with learning rate 0.01 lands where?",
+  "topics": [
+    "calculus",
+    "optimization"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Gradient",
+        "kind": "vector",
+        "values": [
+          16,
+          12
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Hessian, row by row",
+        "kind": "vector",
+        "values": [
+          4,
+          14,
+          14,
+          6
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) The Hessian is",
+        "kind": "choice",
+        "options": [
+          "Positive definite",
+          "Negative definite",
+          "Indefinite"
+        ],
+        "correct": 2
+      },
+      {
+        "label": "(d) After one step",
+        "kind": "vector",
+        "values": [
+          0.84,
+          1.88
+        ],
+        "tolerance": 1e-09
+      }
+    ]
+  },
+  "hints": [
+    "\\(f_x = 2xy + 3y^2\\), \\(f_y = x^2 + 6xy - 1\\).",
+    "A symmetric 2×2 matrix with negative determinant has eigenvalues of opposite signs."
+  ],
+  "explanation": "**(a)** \\(f_x = 2xy + 3y^2 = 4 + 12 = 16\\); \\(f_y = x^2 + 6xy - 1 = 1 + 12 - 1 = 12\\).\n\n**(b)** \\(f_{xx} = 2y = 4\\), \\(f_{xy} = 2x + 6y = 14\\), \\(f_{yy} = 6x = 6\\).\n\n**(c)** \\(\\det = 24 - 196 < 0\\): one positive and one negative eigenvalue, so indefinite. The function curves up in one direction and down in another there.\n\n**(d)** \\((1, 2) - 0.01\\,(16, 12) = (0.84, 1.88)\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

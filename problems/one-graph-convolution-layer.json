@@ -1,6 +1,6 @@
 {
   "id": "one-graph-convolution-layer",
-  "number": 1079,
+  "number": 1128,
   "title": "One Graph Convolution Layer",
   "statement": "A graph has three nodes in a path, \\(1 - 2 - 3\\). A graph convolution (GCN) layer computes\n\\[H' = \\operatorname{ReLU}\\big(\\hat A\\,H\\,W\\big),\\qquad \\hat A = \\tilde D^{-1/2}(A + I)\\tilde D^{-1/2},\\]\nwhere \\(A\\) is the adjacency matrix and \\(\\tilde D\\) is the diagonal matrix of row sums of \\(A + I\\). The node features and weights are\n\\[H = \\begin{pmatrix}1&0\\\\0&1\\\\2&1\\end{pmatrix},\\qquad W = \\begin{pmatrix}1&-1\\\\0&2\\end{pmatrix}.\\]\n\n**(a)** What is the entry \\(\\hat A_{12}\\)?\n\n**(b)** What is \\(\\hat A_{22}\\)?\n\n**(c)** What is the output feature vector of node 2?\n\n**(d)** After two such layers, can node 1's output depend on node 3's input features?\n\n**(e)** How many learnable parameters does a GCN layer mapping 64 features to 32 have, with a bias? Does it depend on the number of nodes?",
   "topics": [

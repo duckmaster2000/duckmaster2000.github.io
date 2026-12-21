@@ -1,6 +1,6 @@
 {
   "id": "layer-norm-versus-batch-norm",
-  "number": 1061,
+  "number": 1110,
   "title": "LayerNorm Versus BatchNorm",
   "statement": "A batch of two samples, each with three features, goes through a normalization layer. Take \\(\\varepsilon = 0\\), use the population variance (divide by the count), and leave the learnable scale and shift at their initial values \\(\\gamma = 1\\), \\(\\beta = 0\\).\n\n\\[X=\\begin{pmatrix}1&2&3\\\\2&4&6\\end{pmatrix}\\qquad\\text{(one row per sample)}\\]\n\n**(a)** Apply LayerNorm, which normalizes each row over its three features. Give the output for the second row.\n\n**(b)** Apply BatchNorm in training mode, which normalizes each column over the batch. Give the output for the third column, top to bottom.\n\n**(c)** The second row is exactly twice the first. What does that do to the LayerNorm outputs?\n\n**(d)** How many learnable parameters does `nn.LayerNorm(512)` have?\n\n**(e)** Which layer gives the same output for a sample whatever else is in the batch, even with a batch of one?",
   "topics": [

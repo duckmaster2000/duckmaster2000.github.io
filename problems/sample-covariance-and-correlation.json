@@ -1,0 +1,49 @@
+{
+  "id": "sample-covariance-and-correlation",
+  "number": 1064,
+  "title": "Sample Covariance and Correlation",
+  "statement": "Four paired measurements: \\(x = (1, 2, 3, 4)\\) and \\(y = (2, 4, 5, 9)\\). Use sample statistics that divide by \\(n - 1\\).\n\n**(a)** What is the sample variance of \\(x\\)?\n\n**(b)** What is the sample covariance of \\(x\\) and \\(y\\)?\n\n**(c)** What is the correlation coefficient?\n\n**(d)** If every \\(y\\) is converted to other units by \\(y' = 10y + 3\\), what is the correlation of \\(x\\) and \\(y'\\)?",
+  "topics": [
+    "statistics"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Var(x)",
+        "kind": "number",
+        "value": 1.6666666666666667,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) Cov(x, y)",
+        "kind": "number",
+        "value": 3.6666666666666665,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Correlation",
+        "kind": "number",
+        "value": 0.964764,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Correlation after rescaling",
+        "kind": "number",
+        "value": 0.964764,
+        "tolerance": 0.0001
+      }
+    ]
+  },
+  "hints": [
+    "The means are 2.5 and 5.",
+    "Correlation is \\(\\operatorname{Cov}(x,y)/(s_xs_y)\\)."
+  ],
+  "explanation": "Deviations: \\(x - 2.5 = (-1.5, -0.5, 0.5, 1.5)\\), \\(y - 5 = (-3, -1, 0, 4)\\).\n\n**(a)** \\((2.25 + 0.25 + 0.25 + 2.25)/3 = 5/3\\).\n\n**(b)** \\((4.5 + 0.5 + 0 + 6)/3 = 11/3\\).\n\n**(c)** \\(\\operatorname{Var}(y) = 26/3\\), so \\(r = \\frac{11/3}{\\sqrt{5/3}\\sqrt{26/3}} = 11/\\sqrt{130} = 0.9648\\).\n\n**(d)** Unchanged: a positive scale and a shift change the covariance and the standard deviation by the same factor.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

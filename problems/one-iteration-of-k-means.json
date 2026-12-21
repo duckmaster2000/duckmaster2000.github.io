@@ -1,0 +1,67 @@
+{
+  "id": "one-iteration-of-k-means",
+  "number": 1085,
+  "title": "One Iteration of k-Means",
+  "statement": "Six points: \\((1,1), (2,1), (4,3), (5,4), (1,2), (6,5)\\). k-means with \\(k = 2\\) starts from the centroids \\(c_1 = (1, 1)\\) and \\(c_2 = (5, 4)\\).\n\n**(a)** How many points are assigned to \\(c_1\\)?\n\n**(b)** Give the updated \\(c_1\\).\n\n**(c)** Give the updated \\(c_2\\).\n\n**(d)** What is the inertia (sum of squared distances to the assigned updated centroid) after the update?\n\n**(e)** Is k-means guaranteed to find the clustering with the lowest inertia?",
+  "topics": [
+    "clustering",
+    "classical machine learning"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Points assigned to c₁",
+        "kind": "number",
+        "value": 3,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) New c₁",
+        "kind": "vector",
+        "values": [
+          1.3333333333333333,
+          1.3333333333333333
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) New c₂",
+        "kind": "vector",
+        "values": [
+          5,
+          4
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Inertia",
+        "kind": "number",
+        "value": 5.333333333333333,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(e) Global optimum?",
+        "kind": "choice",
+        "options": [
+          "Yes, always",
+          "No: it can stop at a local optimum that depends on the starting centroids",
+          "Only if the points are on a line",
+          "Yes, if k = 2"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "Assign each point to the nearer centroid, then move each centroid to the mean of its points.",
+    "Cluster 1 is \\((1,1), (2,1), (1,2)\\)."
+  ],
+  "explanation": "**(a)** \\((1,1), (2,1), (1,2)\\) are nearer \\(c_1\\); \\((4,3), (5,4), (6,5)\\) nearer \\(c_2\\).\n\n**(b)** \\(((1+2+1)/3, (1+1+2)/3) = (4/3, 4/3)\\).\n\n**(c)** \\(((4+5+6)/3, (3+4+5)/3) = (5, 4)\\).\n\n**(d)** Cluster 1, around \\((\\tfrac43, \\tfrac43)\\): \\(\\tfrac29 + \\tfrac59 + \\tfrac59 = \\tfrac43\\). Cluster 2, around \\((5, 4)\\): \\(2 + 0 + 2 = 4\\). Total \\(\\tfrac{16}3 \\approx 5.33\\).\n\n**(e)** No. Each step lowers the inertia, so it stops, but possibly at a local optimum; run it from several starts (as `n_init` does) and keep the best.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

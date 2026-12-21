@@ -1,0 +1,56 @@
+{
+  "id": "gradient-descent-on-an-ill-conditioned-quadratic",
+  "number": 1071,
+  "title": "Gradient Descent on an Ill-Conditioned Quadratic",
+  "statement": "Gradient descent minimizes \\(f(x, y) = \\tfrac12(x^2 + 10y^2)\\) with a fixed learning rate \\(\\eta\\).\n\n**(a)** From \\((1, 1)\\) with \\(\\eta = 0.1\\), where is the first step?\n\n**(b)** Gradient descent converges from every start exactly when \\(\\eta\\) is below what value?\n\n**(c)** With \\(\\eta = 0.25\\), starting at \\(y = 1\\), what is \\(y\\) after 2 steps?\n\n**(d)** Which \\(\\eta\\) makes the slowest coordinate converge fastest, and what is its factor per step?",
+  "topics": [
+    "optimization",
+    "convex optimization"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) After one step",
+        "kind": "vector",
+        "values": [
+          0.9,
+          0
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Largest stable η",
+        "kind": "number",
+        "value": 0.2,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) y after 2 steps",
+        "kind": "number",
+        "value": 2.25,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Best η and its factor",
+        "kind": "vector",
+        "values": [
+          0.18181818181818182,
+          0.8181818181818182
+        ],
+        "tolerance": 0.0001
+      }
+    ]
+  },
+  "hints": [
+    "Each coordinate is updated on its own: \\(x \\leftarrow (1-\\eta)x\\), \\(y \\leftarrow (1-10\\eta)y\\).",
+    "Converging needs \\(|1 - \\eta\\lambda| < 1\\) for both \\(\\lambda = 1\\) and \\(\\lambda = 10\\)."
+  ],
+  "explanation": "**(a)** \\(x \\leftarrow 0.9\\cdot1\\), \\(y \\leftarrow (1 - 1)\\cdot1 = 0\\): \\((0.9, 0)\\).\n\n**(b)** \\(|1 - 10\\eta| < 1\\) needs \\(\\eta < 0.2\\) (and the \\(x\\) condition, \\(\\eta < 2\\), is weaker).\n\n**(c)** \\(1 - 2.5 = -1.5\\) per step: \\(y = (-1.5)^2 = 2.25\\). It oscillates and grows: divergence.\n\n**(d)** Balance \\(|1 - \\eta|\\) and \\(|1 - 10\\eta|\\): \\(1 - \\eta = 10\\eta - 1\\) gives \\(\\eta = 2/11\\), factor \\(9/11 \\approx 0.818\\), that is \\((\\kappa - 1)/(\\kappa + 1)\\) with condition number \\(\\kappa = 10\\). Badly conditioned problems are slow for gradient descent, which is one reason for feature scaling, momentum and adaptive optimizers.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

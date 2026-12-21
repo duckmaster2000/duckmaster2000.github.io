@@ -1,0 +1,50 @@
+{
+  "id": "maximum-likelihood-estimates",
+  "number": 1068,
+  "title": "Maximum-Likelihood Estimates",
+  "statement": "**(a)** A coin lands heads 7 times in 10 independent tosses. What is the maximum-likelihood estimate of the probability of heads?\n\n**(b)** The values \\(2, 4, 4, 4, 5, 5, 7, 9\\) are modeled as independent draws from \\(\\mathcal N(\\mu, \\sigma^2)\\). What is the maximum-likelihood estimate of \\(\\mu\\)?\n\n**(c)** And of \\(\\sigma^2\\)?\n\n**(d)** The usual unbiased estimate of \\(\\sigma^2\\) divides by \\(n - 1\\) instead. What is it here?",
+  "topics": [
+    "probability",
+    "statistics"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) p̂",
+        "kind": "number",
+        "value": 0.7,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) μ̂",
+        "kind": "number",
+        "value": 5,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) σ̂² (maximum likelihood)",
+        "kind": "number",
+        "value": 4,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Unbiased estimate",
+        "kind": "number",
+        "value": 4.571428571428571,
+        "tolerance": 0.0001
+      }
+    ]
+  },
+  "hints": [
+    "Maximize the log-likelihood \\(7\\ln p + 3\\ln(1-p)\\).",
+    "The squared deviations from the mean add up to 32."
+  ],
+  "explanation": "**(a)** \\(\\frac{d}{dp}[7\\ln p + 3\\ln(1-p)] = 7/p - 3/(1-p) = 0\\) at \\(p = 0.7\\).\n\n**(b)** The sample mean: \\(40/8 = 5\\).\n\n**(c)** The mean squared deviation: deviations \\(-3, -1, -1, -1, 0, 0, 2, 4\\) give \\(32/8 = 4\\).\n\n**(d)** \\(32/7 \\approx 4.571\\). The maximum-likelihood estimate is biased low, because the deviations are measured from the sample's own mean.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

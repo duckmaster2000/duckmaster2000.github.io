@@ -1,0 +1,61 @@
+{
+  "id": "one-hot-encoding-across-train-and-test",
+  "number": 1078,
+  "title": "One-Hot Encoding Across Train and Test",
+  "statement": "What does this print?\n\n```python\nimport pandas as pd\ntrain = pd.DataFrame({\"color\": [\"red\", \"blue\", \"red\", \"green\"]})\ntest = pd.DataFrame({\"color\": [\"blue\", \"purple\"]})\ntr = pd.get_dummies(train[\"color\"])\nte = pd.get_dummies(test[\"color\"])\nprint(tr.shape, te.shape)\nte2 = te.reindex(columns=tr.columns, fill_value=0)\nprint(te2.astype(int).values.tolist())\n```\n\n**(a)** The two shapes, as four numbers.\n\n**(b)** The rows of `te2`, one after another.\n\n**(c)** What is the right way to avoid the mismatch in (a)?",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) tr.shape and te.shape",
+        "kind": "vector",
+        "values": [
+          4,
+          3,
+          2,
+          2
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) te2, row by row",
+        "kind": "vector",
+        "values": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Avoiding the mismatch",
+        "kind": "choice",
+        "options": [
+          "Sort the test rows by colour",
+          "Fit the encoding on the training data and apply that same set of columns to the test data",
+          "Drop every category that appears only in the test set from the training set",
+          "Encode train and test together, including the test labels"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "`get_dummies` makes one column per category it sees, in alphabetical order.",
+    "`reindex` adds missing columns with `fill_value` and drops extra ones."
+  ],
+  "explanation": "**(a)** Train has blue, green, red: \\((4, 3)\\). Test has blue, purple: \\((2, 2)\\). A model trained on 3 columns cannot take these.\n\n**(b)** Columns (blue, green, red): `blue` is \\((1, 0, 0)\\); `purple` was never seen in training, so it becomes all zeros.\n\n**(c)** Learn the categories from training data only (as `OneHotEncoder(handle_unknown=\"ignore\")` in scikit-learn does) and apply them to any later data.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

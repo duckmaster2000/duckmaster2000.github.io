@@ -1,6 +1,6 @@
 {
   "id": "warmup-and-cosine-decay",
-  "number": 1070,
+  "number": 1119,
   "title": "Warmup and Cosine Decay",
   "statement": "A model trains for 10,000 steps with this learning-rate schedule (step \\(s\\) counts from 0):\n\n- **Warmup**, \\(0 \\le s \\le 1000\\): \\(\\eta(s) = \\eta_{\\max}\\cdot s/1000\\).\n- **Cosine decay**, \\(1000 < s \\le 10000\\): \\(\\eta(s) = \\eta_{\\min} + \\tfrac12(\\eta_{\\max}-\\eta_{\\min})\\big(1 + \\cos(\\pi\\,\\tfrac{s-1000}{9000})\\big)\\).\n\nwith \\(\\eta_{\\max} = 3\\times10^{-4}\\) and \\(\\eta_{\\min} = 3\\times10^{-5}\\).\n\n**(a)** What is the learning rate at step 250?\n\n**(b)** At step 5500?\n\n**(c)** At step 7000?\n\n**(d)** At step 10000?\n\n**(e)** Why warm up at all with Adam?",
   "topics": [

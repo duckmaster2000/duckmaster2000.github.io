@@ -1,6 +1,6 @@
 {
   "id": "weight-decay-in-adam-l2-versus-adamw",
-  "number": 1090,
+  "number": 1139,
   "title": "Weight Decay in Adam: L2 Versus AdamW",
   "statement": "Two ways to add weight decay \\(\\lambda = 0.1\\) to Adam (learning rate \\(\\eta = 0.01\\), \\(\\beta_1 = 0.9\\), \\(\\beta_2 = 0.999\\), with bias correction; ignore \\(\\epsilon\\)):\n\n- **L2 in the loss** (`torch.optim.Adam(..., weight_decay=0.1)`): the gradient becomes \\(g + \\lambda w\\), and Adam proceeds as usual.\n- **Decoupled, AdamW** (`torch.optim.AdamW(..., weight_decay=0.1)`): first \\(w \\leftarrow w\\,(1 - \\eta\\lambda)\\), then the usual Adam step with the gradient \\(g\\).\n\nA weight starts at \\(w = 1\\), and this is the first step.\n\n**(a)** With a data gradient \\(g = 0.5\\), what is \\(w\\) after one step with L2 in the loss?\n\n**(b)** With AdamW?\n\n**(c)** Now a weight with \\(g = 0\\) (its data loss does not depend on it). What is \\(w\\) after one step with L2 in the loss?\n\n**(d)** With AdamW?\n\n**(e)** Which describes the difference?",
   "topics": [

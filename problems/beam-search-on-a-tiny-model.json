@@ -1,6 +1,6 @@
 {
   "id": "beam-search-on-a-tiny-model",
-  "number": 1073,
+  "number": 1122,
   "title": "Beam Search on a Tiny Model",
   "statement": "A model generates exactly two tokens from the vocabulary \\(\\{A, B\\}\\). Its probabilities are:\n\n| | first token | second token after A | second token after B |\n|---|--:|--:|--:|\n| \\(P(A)\\) | 0.6 | 0.55 | 0.9 |\n| \\(P(B)\\) | 0.4 | 0.45 | 0.1 |\n\n**(a)** Greedy decoding picks the most likely token at each step. What is the probability of the sequence it returns?\n\n**(b)** Which two-token sequence is the most probable? Write it like `AA`.\n\n**(c)** What is its probability?\n\n**(d)** Does beam search with beam width 2 find it?\n\n**(e)** For a real model with a vocabulary of 50,000 and outputs of 20 tokens, how many sequences would an exhaustive search compare? Give \\(\\log_{10}\\) of the number.\n\n**(f)** Beam search with width 4 on that model scores at most \\(4 \\times 50000\\) continuations per step. At most how many in all, over the 20 steps?",
   "topics": [

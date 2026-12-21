@@ -1,6 +1,6 @@
 {
   "id": "relative-scoring-of-an-open-ended-task",
-  "number": 1063,
+  "number": 1112,
   "title": "Relative Scoring of an Open-Ended Task",
   "statement": "Open-ended Round 2 tasks are scored relative to a baseline and the best submission:\n\\[\\text{points} = P\\cdot\\operatorname{clip}\\!\\left(\\frac{s-s_{\\text{base}}}{s_{\\text{best}}-s_{\\text{base}}},\\,0,\\,1\\right),\\]\nwhere \\(s\\) is your metric, and the same formula holds when lower is better (the fraction is still the share of the gap from baseline to best that you closed).\n\nA three-class classifier gives this confusion matrix on the hidden test set (rows: true class, columns: predicted class):\n\n| | pred A | pred B | pred C |\n|---|--:|--:|--:|\n| **A** | 40 | 5 | 5 |\n| **B** | 10 | 30 | 0 |\n| **C** | 2 | 3 | 5 |\n\n**(a)** What is the accuracy?\n\n**(b)** What is the macro F1 (the plain average of the three per-class F1 scores)?\n\n**(c)** The task is worth \\(P = 40\\) points, the baseline macro F1 is 0.40 and the best submission's is 0.90. How many points does this submission earn?\n\n**(d)** A regression task worth 50 points is scored by RMSE (lower is better). The baseline RMSE is 2.40 and the best is 0.60. How many points does an RMSE of 1.05 earn?\n\n**(e)** On the same regression task, how many points does an RMSE of 2.70 earn?",
   "topics": [

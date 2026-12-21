@@ -1,6 +1,6 @@
 {
   "id": "mean-pooling-over-padded-sequences",
-  "number": 1067,
+  "number": 1116,
   "title": "Mean Pooling Over Padded Sequences",
   "statement": "Two sequences of different lengths are padded with zeros to a batch of shape \\((B, T, D) = (2, 3, 2)\\) and turned into one vector each by mean pooling:\n\n```python\nimport torch\nx = torch.tensor([[[1., 2.], [3., 4.], [0., 0.]],\n                  [[5., 6.], [0., 0.], [0., 0.]]])\nlengths = torch.tensor([2, 1])\nmask = torch.arange(3)[None, :] < lengths[:, None]\nnaive = x.mean(dim=1)\npooled = (x * mask[..., None]).sum(1) / mask.sum(1, keepdim=True)\nprint(mask.int().tolist())\nprint(naive.tolist())\nprint(pooled.tolist())\n```\n\n**(a)** What is the first printed row of `mask`, as numbers?\n\n**(b)** What is `naive[1]`?\n\n**(c)** What is `pooled[1]`?\n\n**(d)** What is `pooled[0]`?\n\n**(e)** What goes wrong if a sequence in the batch has length 0, and what is the usual fix?",
   "topics": [

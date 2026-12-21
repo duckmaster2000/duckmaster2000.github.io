@@ -1,0 +1,57 @@
+{
+  "id": "the-order-of-a-training-step",
+  "number": 1096,
+  "title": "The Order of a Training Step",
+  "statement": "A PyTorch training loop for one batch uses these five lines:\n\n- `loss.backward()`\n- `optimizer.step()`\n- `optimizer.zero_grad()`\n- `out = model(x)`\n- `loss = loss_fn(out, y)`\n\n**(a)** Which order is correct?\n\n**(b)** What happens if `optimizer.zero_grad()` is left out of the loop?\n\n**(c)** For evaluation, which two calls are needed?",
+  "topics": [
+    "PyTorch training"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "choice",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Order",
+        "kind": "choice",
+        "options": [
+          "zero_grad, model(x), step, loss_fn, backward",
+          "zero_grad, model(x), loss_fn, backward, step",
+          "model(x), backward, loss_fn, zero_grad, step",
+          "model(x), loss_fn, step, backward, zero_grad"
+        ],
+        "correct": 1
+      },
+      {
+        "label": "(b) Without zero_grad",
+        "kind": "choice",
+        "options": [
+          "The weights stop changing",
+          "PyTorch raises an error at the second backward",
+          "The gradients are reset anyway by step()",
+          "Gradients from every batch add up in .grad, so each step uses the sum of all past gradients"
+        ],
+        "correct": 3
+      },
+      {
+        "label": "(c) For evaluation",
+        "kind": "choice",
+        "options": [
+          "model.eval() and optimizer.zero_grad()",
+          "model.train() and torch.no_grad()",
+          "torch.no_grad() alone",
+          "model.eval() and torch.no_grad()"
+        ],
+        "correct": 3
+      }
+    ]
+  },
+  "hints": [
+    "`step()` uses the gradients that `backward()` stored."
+  ],
+  "explanation": "**(a)** Clear the old gradients, compute the output and the loss, backpropagate, then update.\n\n**(b)** `backward()` adds to `.grad`. Without clearing it, the gradients accumulate across batches (useful on purpose for gradient accumulation, a bug otherwise).\n\n**(c)** `model.eval()` switches dropout off and makes batch norm use its running statistics; `torch.no_grad()` stops building the graph, saving memory and time. Neither does the other's job.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

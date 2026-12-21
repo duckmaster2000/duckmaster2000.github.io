@@ -1,6 +1,6 @@
 {
   "id": "the-optimal-gan-discriminator",
-  "number": 1088,
+  "number": 1137,
   "title": "The Optimal GAN Discriminator",
   "statement": "A GAN trains a discriminator \\(D\\) to maximize\n\\[V(D, G) = \\mathbb E_{x\\sim p_{\\text{data}}}[\\log D(x)] + \\mathbb E_{x\\sim p_g}[\\log(1 - D(x))].\\]\nHere the data are uniform on \\([0, 2]\\) and the generator's samples are uniform on \\([1, 3]\\).\n\n**(a)** For a fixed generator, the best discriminator is \\(D^*(x) = \\dfrac{p_{\\text{data}}(x)}{p_{\\text{data}}(x) + p_g(x)}\\). Show why. What is \\(D^*(1.5)\\)?\n\n**(b)** What is the Jensen–Shannon divergence between the two distributions, in nats?\n\n**(c)** What is \\(V(D^*, G)\\)?\n\n**(d)** What is \\(V(D^*, G)\\) when the generator is perfect (\\(p_g = p_{\\text{data}}\\))?\n\n**(e)** Early in training \\(D\\) easily rejects fakes, \\(D(G(z)) \\approx 0\\). Why do generators usually maximize \\(\\log D(G(z))\\) instead of minimizing \\(\\log(1 - D(G(z)))\\)?",
   "topics": [

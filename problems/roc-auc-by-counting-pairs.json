@@ -1,0 +1,57 @@
+{
+  "id": "roc-auc-by-counting-pairs",
+  "number": 1090,
+  "title": "ROC AUC by Counting Pairs",
+  "statement": "A classifier scores eight test examples:\n\n| score | 0.9 | 0.8 | 0.7 | 0.6 | 0.55 | 0.4 | 0.3 | 0.2 |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|\n| label | 1 | 1 | 0 | 1 | 0 | 1 | 0 | 0 |\n\n**(a)** The AUC is the fraction of (positive, negative) pairs in which the positive scores higher. How many such pairs are there?\n\n**(b)** What is the AUC?\n\n**(c)** With the threshold 0.5 (predict 1 when the score is above it), what are the true-positive rate and the false-positive rate?\n\n**(d)** If every score is squared, does the AUC change?",
+  "topics": [
+    "evaluation metrics"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Pairs",
+        "kind": "number",
+        "value": 16,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) AUC",
+        "kind": "number",
+        "value": 0.8125,
+        "tolerance": 1e-06
+      },
+      {
+        "label": "(c) TPR and FPR at 0.5",
+        "kind": "vector",
+        "values": [
+          0.75,
+          0.5
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Squaring the scores",
+        "kind": "choice",
+        "options": [
+          "Yes: it goes up",
+          "Only if some scores are negative",
+          "Yes: it goes down",
+          "No: AUC depends only on the order of the scores"
+        ],
+        "correct": 3
+      }
+    ]
+  },
+  "hints": [
+    "4 positives × 4 negatives.",
+    "For each positive, count the negatives below it: 4, 4, 3, 2."
+  ],
+  "explanation": "**(a)** \\(4\\cdot4 = 16\\).\n\n**(b)** Positives at 0.9 and 0.8 beat all 4 negatives; 0.6 beats 3 (all but 0.7); 0.4 beats 2 (0.3 and 0.2). \\(13/16 = 0.8125\\).\n\n**(c)** Above 0.5: positives 0.9, 0.8, 0.6 (3 of 4) and negatives 0.7, 0.55 (2 of 4): TPR 0.75, FPR 0.5.\n\n**(d)** No: squaring positive scores keeps their order, and AUC only depends on the ranking, not on calibration.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}
