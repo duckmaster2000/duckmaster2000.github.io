@@ -300,6 +300,22 @@ class SiteTest(unittest.TestCase):
                 self.assertIn("Delete it from the release", p.stderr)
                 self.assertNotIn("Traceback", p.stderr)
 
+    def test_a_damaged_lecture_record_in_state_renders_that_lecture_again(self):
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        path = self.release / "state.json"
+        good = path.read_text()
+        for record in ('"rendered"', '{"ok": "yes"}', '{"failed": [1]}'):
+            with self.subTest(record=record):
+                state = json.loads(good)
+                state["lectures"][DEMO] = json.loads(record)
+                path.write_text(json.dumps(state))
+                p, o = self.run_site("plan")
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                self.assertIn(f"state.json had damaged records for {DEMO}; it renders again.", p.stdout)
+                self.assertIn(DEMO, [j["slug"] for j in json.loads(o["matrix"])])
+        path.write_text(good)
+
     def test_failure_is_kept_and_not_retried_until_the_code_changes(self):
         job = self.plan()[DEMO]
         self.fake_render(DEMO, job)

@@ -177,6 +177,15 @@ def load_state(rel):
         # Every later run would stop here with a traceback; say what to do instead.
         raise SystemExit(f"state.json in the {TAG} release is damaged ({e}). Delete it from the release and run "
                          f"the workflow again: every lecture then renders once more and a new state.json is made.")
+    # A lecture whose record has the wrong shape is forgotten, so it renders again and gets a good record.
+    bad = []
+    for slug, entry in list(state["lectures"].items()):
+        if not isinstance(entry, dict) or any(k in entry and not isinstance(entry[k], dict) for k in ("ok", "failed")):
+            del state["lectures"][slug]
+            bad.append(slug)
+    if bad:
+        annotate("warning", "state.json", f"state.json had damaged records for {', '.join(sorted(bad))}; "
+                                          f"{'it renders' if len(bad) == 1 else 'they render'} again.")
     return state
 
 

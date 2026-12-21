@@ -87,6 +87,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     release and run again, which renders every lecture once more. A build test covers broken JSON, a list, and
     a "lectures" value that isn't an object. Not done: a state.json whose individual lecture entries have the
     wrong shape is still not checked.
+16. **Website build, state.json records:** this finishes what change 15 left undone. A lecture's record in
+    state.json that isn't an object, or whose "ok" or "failed" part isn't one, used to crash every run. Such a
+    record is now dropped with a warning on the run's page naming the lecture, which then renders again and gets
+    a good record. A build test covers three kinds of damaged record.
 
 ## Ideas for bigger or visible changes (not made)
 
