@@ -16,9 +16,14 @@ export class GitHubError extends Error {
 function explain(status, data, headers) {
   const said = (data && data.message) || '';
   if (status === 401) return 'GitHub did not accept the token. It may have expired, been revoked or been mistyped.';
-  if ((status === 403 || status === 429) && headers.get('x-ratelimit-remaining') === '0') {
+  // the hourly limit (none left until x-ratelimit-reset), or GitHub asking to slow down for a while (its
+  // "secondary" limit: a retry-after in seconds, or only the message); neither is the token's fault
+  const used = headers.get('x-ratelimit-remaining') === '0';
+  const after = Number(headers.get('retry-after'));
+  if ((status === 403 || status === 429) && (used || after > 0 || /rate limit/i.test(said))) {
     const reset = Number(headers.get('x-ratelimit-reset')) * 1000;
-    const mins = reset ? Math.max(1, Math.ceil((reset - Date.now()) / 60000)) : 0;
+    const wait = after > 0 ? after * 1000 : used && reset ? reset - Date.now() : 0;
+    const mins = wait ? Math.max(1, Math.ceil(wait / 60000)) : 0;
     return `GitHub's limit on requests was reached. Try again${mins ? ` in ${mins} min` : ' later'}.`;
   }
   if (status === 403) {

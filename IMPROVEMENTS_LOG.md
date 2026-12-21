@@ -381,6 +381,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     usual choice. Problemset suite: a new step plants five damaged copies and checks that the form opens with the
     usual choices and still makes a test (it fails on the old code). Nothing left undone.
 
+50. **Teacher page and Problemset, GitHub asking to slow down:** when many requests go to GitHub in a short time
+    (an upload of many files, say), GitHub can refuse for a while with its "secondary rate limit", which comes with a
+    wait in a `retry-after` header or only in its message. The pages read that as a token without rights and said
+    "The token is not allowed to do this … It needs to be able to change the repository's contents", sending the
+    teacher off to remake a token that was fine. Now it reads "GitHub's limit on requests was reached. Try again in
+    N min." (or "later" when GitHub gives no wait), as the hourly limit already did; a real refusal still says what
+    the token needs. Teacher page suite: a new step checks four answers (fails on the old code). Nothing left undone.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
