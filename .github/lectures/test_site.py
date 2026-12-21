@@ -274,5 +274,71 @@ class SiteTest(unittest.TestCase):
         self.assertIn("deliberate mistake", status["broken_one"]["error"])
 
 
+class StampTest(unittest.TestCase):
+    """Pages name their scripts and stylesheets with ?v=<fingerprint>, so a new page never runs an old script."""
+
+    def setUp(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("site_under_test", SITE_PY)
+        self.site = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.site)
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        files = {
+            "index.html": '<link rel="stylesheet" href="css/app.css"><script src="js/app.js"></script>'
+                          '<script src="https://cdn.example.com/x.js"></script><a href="builder.html">b</a>'
+                          '<script src="js/missing.js"></script>',
+            "css/app.css": "body {}",
+            "js/app.js": "var a = 1;",
+            "lectures/index.html": '<link rel="stylesheet" href="lectures.css"><script type="module" src="teach.js"></script>'
+                                   '<a href="../js/app.js">same file</a>',
+            "lectures/lectures.css": "p {}",
+            "lectures/teach.js": "import { x } from './github.js';\nimport { y } from \"./lib/file.js\";\n",
+            "lectures/github.js": "import { y } from './lib/file.js';\nexport const x = 1;",
+            "lectures/lib/file.js": "export const y = 2;",
+        }
+        for name, text in files.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text)
+
+    def read(self, name):
+        return (self.root / name).read_text()
+
+    def test_local_files_get_fingerprints_and_the_rest_is_left_alone(self):
+        self.site.stamp_versions(self.root)
+        page = self.read("index.html")
+        self.assertRegex(page, r'href="css/app.css\?v=[0-9a-f]{10}"')
+        self.assertRegex(page, r'src="js/app.js\?v=[0-9a-f]{10}"')
+        self.assertIn('src="https://cdn.example.com/x.js"', page)
+        self.assertIn('href="builder.html"', page)
+        self.assertIn('src="js/missing.js"', page)
+        # the same file has the same address from every page
+        v = page.split("js/app.js?v=")[1][:10]
+        self.assertIn(f'href="../js/app.js?v={v}"', self.read("lectures/index.html"))
+        # module imports are stamped too, alike from every module
+        teach, github = self.read("lectures/teach.js"), self.read("lectures/github.js")
+        self.assertRegex(teach, r"from './github.js\?v=[0-9a-f]{10}'")
+        lib = github.split("lib/file.js?v=")[1][:10]
+        self.assertIn(f'from "./lib/file.js?v={lib}"', teach)
+
+    def test_a_change_deep_down_changes_every_address_above_it(self):
+        self.site.stamp_versions(self.root)
+        before_page, before_css = self.read("lectures/index.html"), self.read("index.html")
+        # build again from the original files, with only the innermost module changed
+        self.setUp()
+        (self.root / "lectures/lib/file.js").write_text("export const y = 3;")
+        self.site.stamp_versions(self.root)
+        self.assertNotEqual(before_page.split("teach.js?v=")[1][:10], self.read("lectures/index.html").split("teach.js?v=")[1][:10])
+        # files that did not change keep their address
+        self.assertEqual(before_css.split("app.css?v=")[1][:10], self.read("index.html").split("app.css?v=")[1][:10])
+
+    def test_stamping_twice_changes_nothing_more(self):
+        self.site.stamp_versions(self.root)
+        once = {p: p.read_text() for p in self.root.rglob("*") if p.is_file()}
+        self.assertEqual(len([p for p in once if "?v=" in once[p]]), 4)
+        self.site.stamp_versions(self.root)
+        self.assertEqual(once, {p: p.read_text() for p in self.root.rglob("*") if p.is_file()})
+
+
 if __name__ == "__main__":
     unittest.main()

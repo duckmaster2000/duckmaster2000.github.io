@@ -351,6 +351,49 @@ def _copy_site_files():
             shutil.copy2(p, SITE / p.name)
 
 
+# A page names its scripts and stylesheets with ?v=<fingerprint of the file>.  GitHub Pages lets browsers
+# keep files for 10 minutes, so without it a visitor can get a new page with an old script (seen: an empty
+# Lessons tab after the folder cards went live).  A changed file gets a new address; an unchanged one keeps
+# its address and stays cached.
+_REF_IN_HTML = re.compile(r'''((?:src|href)=")([^"?#:]+\.(?:js|css))(")''')
+_REF_IN_JS = re.compile(r'''((?:\bfrom|\bimport)\s*\(?\s*)(['"])(\.{1,2}/[^'"?#]+\.js)\2''')
+
+
+def stamp_versions(root: Path) -> None:
+    done: dict[Path, str] = {}
+
+    def fingerprint(path: Path, seen=()) -> str:
+        if path in done:
+            return done[path]
+        if path.suffix == ".js" and path not in seen:
+            text = path.read_text(encoding="utf-8")
+            # a module's address must change when a module it imports changes, so stamp its imports first
+            def module(m):
+                target = (path.parent / m.group(3)).resolve()
+                if not target.is_file() or root.resolve() not in target.parents:
+                    return m.group(0)
+                return f"{m.group(1)}{m.group(2)}{m.group(3)}?v={fingerprint(target, seen + (path,))}{m.group(2)}"
+            new = _REF_IN_JS.sub(module, text)
+            if new != text:
+                path.write_text(new, encoding="utf-8")
+        done[path] = hashlib.sha256(path.read_bytes()).hexdigest()[:10]
+        return done[path]
+
+    for page in sorted(root.rglob("*.html")):
+        text = page.read_text(encoding="utf-8")
+
+        def ref(m):
+            if m.group(2).startswith("/"):
+                return m.group(0)
+            target = (page.parent / m.group(2)).resolve()
+            if not target.is_file() or root.resolve() not in target.parents:
+                return m.group(0)
+            return f"{m.group(1)}{m.group(2)}?v={fingerprint(target)}{m.group(3)}"
+        new = _REF_IN_HTML.sub(ref, text)
+        if new != text:
+            page.write_text(new, encoding="utf-8")
+
+
 def _template():
     """The new-lecture template, filled in, for the teacher page's download link."""
     import ast  # read, not imported: importing it would need manim, which this job does not install
@@ -387,6 +430,7 @@ def cmd_publish():
 
     # 2. build the site
     _copy_site_files()
+    stamp_versions(SITE)
     lec_site = SITE / "lectures"
     rendered = lec_site / "rendered"
     rendered.mkdir(parents=True, exist_ok=True)
