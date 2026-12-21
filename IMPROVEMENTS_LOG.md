@@ -38,6 +38,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
    to render with a `"scene"` that is not a name. Such a lecture is now reported like any other bad meta.json
    (on the run and on the Teacher page) and left out, and the rest of the site builds. Checked: title, author,
    description, scene, scenes and requires. A new test covers each.
+7. **Problemset, problem pages:** ← and → now go to the previous and next problem of the list, like the
+   Previous and Next links (not while typing an answer, with a modifier key held, or with a dialog open). No
+   visible change; the links only gained a `data-step` attribute. Not done: telling visitors the keys exist
+   would need new text on the page (an idea for later).
 
 ## Ideas for bigger or visible changes (not made)
 

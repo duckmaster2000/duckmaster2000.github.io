@@ -510,7 +510,7 @@ async function problemView(key) {
   const facts = [`<span class="level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span>`, esc(TYPES[p.type])];
   if (isMine(p.id)) facts.push('<span class="tag">Yours</span>');
   else if (p.status !== 'approved') facts.push('<span class="tag" title="The answer has not been checked by a teacher yet">Answer not checked yet</span>');
-  const step = (q, dir) => (q ? `<a class="pp-step" href="${esc(pageHref(q))}" data-nav title="${esc(q.title)}">${dir < 0 ? '← ' : ''}${dir < 0 ? 'Previous' : 'Next'}${q.number ? ` <span>${q.number}</span>` : ''}${dir > 0 ? ' →' : ''}</a>` : '');
+  const step = (q, dir) => (q ? `<a class="pp-step" href="${esc(pageHref(q))}" data-nav data-step="${dir}" title="${esc(q.title)}">${dir < 0 ? '← ' : ''}${dir < 0 ? 'Previous' : 'Next'}${q.number ? ` <span>${q.number}</span>` : ''}${dir > 0 ? ' →' : ''}</a>` : '');
   return `<div class="pp-top">
       <a class="back-link" href="${esc(list.url)}" data-nav>← ${esc(list.title)}</a>
       <span class="pp-steps">${step(prev, -1)}${i >= 0 ? `<span class="pp-where">${i + 1} of ${list.ids.length}</span>` : ''}${step(next, 1)}</span>
@@ -1039,6 +1039,17 @@ function moveIn(list, i, by) {
 
 function wire() {
   const app = $('app');
+  // On a problem page, ← and → go to the previous and next problem of the list, like its Previous and Next links;
+  // not while typing in a field, with a modifier held, or when a dialog is open.
+  document.addEventListener('keydown', e => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (document.querySelector('dialog[open]')) return;
+    const link = document.querySelector(`.pp-steps a[data-step="${e.key === 'ArrowLeft' ? -1 : 1}"]`);
+    if (!link) return;
+    e.preventDefault();
+    nav(link.getAttribute('href'));
+  });
   app.addEventListener('click', async e => {
     const link = e.target.closest('a[data-nav]');
     if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
