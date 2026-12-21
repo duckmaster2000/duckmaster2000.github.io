@@ -423,6 +423,8 @@ def problem_error(p, stem):
         return '"topics" must be a list of at least one topic name'
     if p.get("difficulty") not in (1, 2, 3, 4, 5) or isinstance(p.get("difficulty"), bool):
         return '"difficulty" must be a whole number from 1 to 5'
+    if "round" in p and (p["round"] not in (1, 2, 3) or isinstance(p["round"], bool)):
+        return '"round" must be 1, 2 or 3 (the USAAIO round the problem is for)'
     if p.get("type") not in PROBLEM_TYPES:
         return f'"type" must be one of {", ".join(PROBLEM_TYPES)}'
     a = p.get("answer")
