@@ -64,8 +64,9 @@ function saveWorkspace() {
   if (!store.set(WS_KEY, JSON.stringify(ws))) flash('This browser would not save the change (its storage is full or switched off).', 'bad');
 }
 
-const get = id => ws.mine[id] || bank.get(id) || null;
+// ws.mine is a plain object: an id from the address such as "toString" must not find its built-in methods
 const isMine = id => Object.prototype.hasOwnProperty.call(ws.mine, id);
+const get = id => (isMine(id) ? ws.mine[id] : bank.get(id)) || null;
 const byNumber = (a, b) => (a.number || Infinity) - (b.number || Infinity) || a.title.localeCompare(b.title);
 const allProblems = () => [...bank.values(), ...Object.values(ws.mine)].sort(byNumber);
 const fromKey = key => (/^\d+$/.test(key) ? [...bank.values()].find(p => p.number === Number(key)) : get(key)) || null;

@@ -76,6 +76,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
     freeze the tab. A file that couldn't be read was also called "not a model saved from here". Files over 10 MB
     (a saved model is a few KB) are now refused before reading, and a read failure says the file couldn't be
     read. The builder's browser test now opens a too-large file, a broken file and a real saved model.
+14. **Problemset, list links:** problems were looked up by id in a plain object, so an id in the address that
+    happens to be a built-in property name (`?set=toString`, say, from a mistyped or damaged link) found a
+    JavaScript function instead of nothing. The page threw an error and stayed blank. The lookup now checks only
+    the page's own entries. A Problemset browser test opens such a link. (The build already rejects a meta.json
+    that isn't a JSON object, so nothing was needed there.)
 
 ## Ideas for bigger or visible changes (not made)
 
