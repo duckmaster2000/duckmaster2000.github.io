@@ -815,6 +815,20 @@ input[type="search"] { padding: 6px 10px; }
   .res-table .bar { display: none; }
 }
 
+/* ------------------------------------------------- inside a lesson (&embed=1) */
+.embed { min-height: 0; background: var(--bg-sunken); }
+.embed .site-header,
+.embed .site-footer,
+.embed .pp-top,
+.embed .pp-side { display: none; }
+.embed main { max-width: none; padding: 26px 30px 30px; }
+.embed .pp { display: block; }
+.embed .pp-title { display: none; }   /* the lesson shows the item's title above the frame */
+.embed .notice { min-height: 0; padding: 0; }
+@media (max-width: 640px) {
+  .embed main { padding: 18px 16px 22px; }
+}
+
 /* ------------------------------------------------- printed tests and keys */
 
 .print-page { max-width: 760px; }

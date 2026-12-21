@@ -534,6 +534,15 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   .stage-manim > iframe { --lecture-bar: 85px; }
 }
 
+/* A problem is as tall as its text: the Problemset page inside sets the frame's height. */
+.stage-problem { aspect-ratio: auto; }
+.stage-problem > iframe {
+  position: relative;
+  display: block;
+  height: 320px;
+  background: var(--bg-sunken);
+}
+
 .stage-message {
   position: absolute;
   inset: 0;
@@ -696,6 +705,9 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 .viewer.is-fullscreen .stage-manim {
   width: min(100%, calc((100vh - 190px - var(--lecture-bar, 57px)) * 16 / 9));
 }
+/* A long problem scrolls from its top instead of being cut off above the window. */
+.viewer:fullscreen:has(.stage-problem),
+.viewer.is-fullscreen:has(.stage-problem) { justify-content: flex-start; }
 .viewer:fullscreen .viewer-head,
 .viewer:fullscreen .viewer-notes,
 .viewer:fullscreen .viewer-nav,

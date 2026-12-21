@@ -218,6 +218,7 @@
                 <label><input type="radio" name="type" value="video"><span>Recording</span></label>
                 <label><input type="radio" name="type" value="link"><span>Web page</span></label>
                 <label><input type="radio" name="type" value="manim"><span>Manim</span></label>
+                <label><input type="radio" name="type" value="problem"><span>Problem</span></label>
             </fieldset>
 
             <label class="field">
@@ -283,6 +284,14 @@
                     <span class="field-label">Lecture</span>
                     <select name="lecture"></select>
                     <small class="field-hint" id="lecture-hint"></small>
+                </label>
+            </div>
+
+            <div data-for="problem" hidden>
+                <label class="field">
+                    <span class="field-label">Problem</span>
+                    <select name="problem"></select>
+                    <small class="field-hint" id="problem-hint"></small>
                 </label>
             </div>
 

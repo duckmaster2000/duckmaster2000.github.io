@@ -7,6 +7,7 @@
 //   ?all  [&round=&topic=&level=&type=&q=&unsolved=1]   the whole bank, filtered
 //   ?lecture=<slug>        the problems attached to a lecture, by section, then related ones  (#s<section>)
 //   ?set=<id>,<id>&title=  a given list, such as the problems missed in a test
+//   ?p=1001&embed=1        only the problem, inside a lesson on the Lessons tab (js/app.js)
 //
 // Anyone can make folders and write problems of their own; they stay in this browser.  A teacher signed in on
 // the Teacher page can also change the class folders, the bank and which problems a lecture has: those changes
@@ -25,6 +26,7 @@ const WS_KEY = 'prep.problemset.v1';
 const UI_KEY = 'prep.problemset.ui';
 const LIST_KEY = 'prep.problemset.list';   // the list a problem page was opened from: its Back, Previous and Next
 const RELATED = 6;
+const embed = new URLSearchParams(location.search).get('embed') === '1';
 
 let bank = new Map();          // the published problems, by id
 let classFolders = [];         // [{id, name, problems}] as published, or as the teacher is changing them
@@ -617,7 +619,7 @@ async function render() {
   if (q.has('p')) {
     const p = fromKey(q.get('p'));
     if (p && pageKey(p) !== q.get('p')) {
-      history.replaceState(null, '', pageHref(p));
+      history.replaceState(null, '', pageHref(p) + (embed ? '&embed=1' : ''));
       return render();
     }
   }
@@ -1257,9 +1259,23 @@ function wire() {
 }
 
 // --------------------------------------------------------------------------------------------- start
+// Inside a lesson: only the problem, with links opening in the whole window, and the lesson's frame as tall as it.
+function embedded() {
+  document.body.classList.add('embed');
+  const base = document.createElement('base');
+  base.target = '_top';
+  document.head.appendChild(base);
+  let frame = null;
+  try { frame = window.frameElement; } catch { /* another site's page */ }
+  if (!frame || !window.ResizeObserver) return;
+  const main = document.querySelector('main');
+  new ResizeObserver(() => { frame.style.height = `${Math.ceil(main.getBoundingClientRect().height)}px`; }).observe(main);
+}
+
 async function start() {
   ws = loadWorkspace();
   try { editing = !!JSON.parse(store.get(UI_KEY) || '{}').editing; } catch { editing = false; }
+  if (embed) { editing = false; embedded(); }
   let data;
   try {
     [data, lectures] = await Promise.all([loadBank(), loadLectures()]);
