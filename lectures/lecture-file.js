@@ -5,6 +5,7 @@
 
 export const LECTURES_DIR = 'manim-teaching/lectures';
 export const SLUG_RE = /^[a-z][a-z0-9_]*$/;
+export const MAX_FILE_BYTES = 100 * 1024 * 1024;   // GitHub's limit for one file
 const EXPORT_MARK = 'LECTURE_EXPORT_VERSION';
 
 export class LectureFileProblem extends Error {}
@@ -207,6 +208,13 @@ export function planUpload(info, files, form, existing) {
     web_quality: form.quality,
   });
   changes.set(`${dir}/meta.json`, JSON.stringify(meta, null, 2) + '\n');
+  // GitHub refuses a file over 100 MiB: say so before anything is uploaded, not after half the files are
+  const big = [...changes].filter(([, c]) => c !== null && (typeof c === 'string' ? new TextEncoder().encode(c).length : c.length) > MAX_FILE_BYTES)
+    .map(([path]) => path.slice(LECTURES_DIR.length + 1));
+  if (big.length) {
+    throw new LectureFileProblem(`${big.join(', ')} ${big.length === 1 ? 'is' : 'are'} larger than 100 MB, GitHub's limit for one file. ` +
+      'Make it smaller (a shorter clip or a smaller picture, for example) and export the lecture again.');
+  }
   const replace = [...existing].some(p => p.startsWith(dir + '/')) ? [dir] : [];
   return { changes, replace, kept };
 }

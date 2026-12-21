@@ -51,6 +51,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
    answer forgets the token and goes back to the sign-in form, saying why, so a new token can be pasted at once.
    Not done: the Problemset tab's and Lessons tab's teacher tools use the same token but only read it, and keep
    their current behaviour (their actions show GitHub's message).
+10. **Teacher page, upload:** GitHub refuses any file over 100 MB, but the page found out only while uploading,
+    after some files had already gone up, and then showed GitHub's own error. The upload plan now checks every
+    file first and names the ones that are too large, before anything is sent. A test covers 100 MB exactly and
+    one byte over. Not fixed: two runs of the teacher-page browser suite timed out, at different
+    steps that this change doesn't touch ("details" once, "new lecture from the template" once). The next run passed
+    all 22 steps at both widths. It looks like a timing problem in the test harness, but I haven't found the cause.
 
 ## Ideas for bigger or visible changes (not made)
 

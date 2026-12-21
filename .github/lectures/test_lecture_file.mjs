@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const ENGINE = join(REPO, 'manim-teaching');
 const { inspectLecture, unpackBundle, planUpload, slugify, LectureFileProblem, LECTURES_DIR, exportLecture: exportInBrowser,
-        exportable, pyRepr, readTemplate, fillTemplate, lectureClass } = await import(join(REPO, 'lectures', 'lecture-file.js'));
+        exportable, pyRepr, readTemplate, fillTemplate, lectureClass, MAX_FILE_BYTES } = await import(join(REPO, 'lectures', 'lecture-file.js'));
 
 const tmp = mkdtempSync(join(tmpdir(), 'lecture_file_test_'));
 let passed = 0;
@@ -155,6 +155,16 @@ i = inspect_file(Path(sys.argv[1])); print(json.dumps({k: i[k] for k in ('slug',
   } else {
     console.log('skip an exported lecture with a support package (set MANIM_TEACHING)');
   }
+
+  await test("a file over GitHub's 100 MB limit is refused before anything is uploaded", () => {
+    const info = { kind: 'bundle', originalSlug: 'x', scenes: ['XLecture'] };
+    const form = { slug: 'x', title: 'X', author: '', description: '', quality: 'm' };
+    const files = size => new Map([['x/lecture.py', new TextEncoder().encode('class XLecture: pass\n')],
+                                   ['x/assets/clip.mp4', new Uint8Array(size)]]);
+    assert.ok(planUpload(info, files(MAX_FILE_BYTES), form, new Set()).changes.has(`${LECTURES_DIR}/x/assets/clip.mp4`), 'exactly 100 MB is fine');
+    assert.throws(() => planUpload(info, files(MAX_FILE_BYTES + 1), form, new Set()),
+      e => e instanceof LectureFileProblem && /^x\/assets\/clip\.mp4 is larger than 100 MB, GitHub's limit for one file\./.test(e.message));
+  });
 
   await test('a damaged export is refused', async () => {
     const text = readFileSync(exportLecture(ENGINE, 'gradient_descent_intro'), 'utf8');
