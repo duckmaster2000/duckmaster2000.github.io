@@ -270,6 +270,18 @@ not be fixed. This file stays in the repository; the website build leaves it out
     package that exists, and a check run. The Teacher page shows only a failed run's errors, so it doesn't show
     these warnings. That's left as it is.
 
+38. **Model builder, a damaged run history:** past training runs are kept in the browser
+    (`prep.builder.history.v1`). A record was kept if it merely had an id, a model, settings and a result. So a
+    record missing its dataset or curves, or holding a value of the wrong kind, threw while the Train tab drew
+    the history, and the whole panel stopped. Load also copied a record's settings straight into training, so
+    an odd learning rate or optimizer name would break the next run. Each saved run is now repaired the way the
+    saved model's settings already were: settings outside what the page offers go back to the defaults, and
+    missing numbers count as none. Runs that can't be shown are left out, and the stored text is kept aside
+    first (`prep.builder.history.v1.unreadable`), as the Lessons and Problemset tabs do. The saved settings
+    also no longer accept names like "constructor" as an optimizer or a loss. A Model builder browser test
+    plants a history with a good run, a run with wrong values, a run without its dataset, junk, and a repeated
+    id. It checks that two runs show, that Compare draws, and that Load puts back sensible settings.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
