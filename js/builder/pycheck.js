@@ -341,7 +341,7 @@ function layer(type, params, line, declared, label) {
 }
 
 function makeModule(name, args, line) {
-  if (!SIG[name]) fail(`nn.${name} isn't one of the builder's blocks, so I can't check it.`, line);
+  if (!Object.hasOwn(SIG, name)) fail(`nn.${name} isn't one of the builder's blocks, so I can't check it.`, line);
   const a = bind('nn.' + name, SIG[name], args, line);
   const label = 'nn.' + name;
   switch (name) {
@@ -479,8 +479,9 @@ function evaluate(e, scope, ctx, line) {
       return -v;
     }
     case 'name': {
-      if (e.v in scope) return scope[e.v];
-      if (e.v in ctx.globals) return ctx.globals[e.v];
+      // own names only: "toString" or "constructor" is not defined in Python just because every JS object has it
+      if (Object.hasOwn(scope, e.v)) return scope[e.v];
+      if (Object.hasOwn(ctx.globals, e.v)) return ctx.globals[e.v];
       if (['nn', 'F', 'torch'].includes(e.v)) fail(`“${e.v}” isn't imported. Add ${e.v === 'nn' ? 'import torch.nn as nn' : e.v === 'F' ? 'import torch.nn.functional as F' : 'import torch'} at the top.`, line);
       fail(`“${e.v}” isn't defined.`, line);
     }
@@ -536,8 +537,8 @@ function getAttr(o, name, ctx, line) {
   if (o && o.ns) return { fn: o.ns + '.' + name };
   if (o && o.kind === 'inst') {
     if (name === 'training') return true;
-    if (name in o.attrs) return o.attrs[name];
-    if (o.cls.methods[name]) return { method: name, inst: o };
+    if (Object.hasOwn(o.attrs, name)) return o.attrs[name];
+    if (Object.hasOwn(o.cls.methods, name)) return { method: name, inst: o };
     fail(`self.${name} is used before it is set. Define it in __init__.`, line);
   }
   if (o && o.tensor) {
@@ -654,7 +655,7 @@ function execFunction(f, self, args, ctx) {
     }
   }
   for (const p of params) {
-    if (!(p.name in scope)) {
+    if (!Object.hasOwn(scope, p.name)) {
       if (p.def) scope[p.name] = evaluate(p.def, {}, ctx, f.line);
       else fail(`${f.name} needs “${p.name}”.`, f.line);
     }
@@ -761,7 +762,7 @@ function functional(name, args, ctx, line) {
   const t = ctx.trace;
   const x = args[0] && args[0].value;
   const apply = (spec) => t.apply(spec, x, line);
-  if (ACT_FN[name]) {
+  if (Object.hasOwn(ACT_FN, name)) {
     const a = bindSimple(name, ['input', ['inplace', false], ['approximate', 'none'], ['beta', 1], ['threshold', 20]], args, line);
     if (a.beta !== 1) fail('The builder\u2019s Softplus has beta = 1.', line);
     return apply(layer(ACT_FN[name], {}, line, null, name));
@@ -906,7 +907,7 @@ export function readCode(src, datasetShape) {
           const name = alias || what;
           if (m[1] === 'torch' && what === 'nn') ctx.globals[name] = ns('nn');
           else if (m[1] === 'torch.nn' && what === 'functional') ctx.globals[name] = ns('F');
-          else if (m[1] === 'torch.nn' && (SIG[what] || what === 'Sequential' || what === 'Module')) ctx.globals[name] = what === 'Module' ? { fn: 'nn.Module' } : { fn: 'nn.' + what };
+          else if (m[1] === 'torch.nn' && (Object.hasOwn(SIG, what) || what === 'Sequential' || what === 'Module')) ctx.globals[name] = what === 'Module' ? { fn: 'nn.Module' } : { fn: 'nn.' + what };
         }
       } else if ((m = text.match(/^class\s+(\w+)\s*(?:\((.*)\))?\s*:$/))) {
         const base = (m[2] || '').trim();
@@ -975,8 +976,15 @@ export function readCode(src, datasetShape) {
     }
     an.outputId = out.node;
   } catch (err) {
-    if (!(err instanceof CodeError)) throw err;
-    problems.push({ line: err.line, text: err.message });
+    // Anything else is the checker's own limit, not the student's mistake: say so, and keep the page working.
+    if (err instanceof CodeError) {
+      problems.push({ line: err.line, text: err.message });
+    } else {
+      problems.push({ line: 1, text: err instanceof RangeError ? 'This code is nested too deeply for the checker to follow.'
+        : 'The checker couldn\u2019t follow this code. It may still be right: try it in Python.' });
+      graph = null;
+      an = null;
+    }
   }
   return { graph, an, problems, total };
 }

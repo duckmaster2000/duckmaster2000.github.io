@@ -344,6 +344,18 @@ not be fixed. This file stays in the repository; the website build leaves it out
     not only that it keeps what the build keeps. It can't check that second direction for every case,
     because the browser rightly accepts problems without a number (your own) and can't tell 1.0 from 1.
 
+46. **Model builder, the code checker:** the "write the code" practice reads the student's PyTorch with a small
+    checker (js/builder/pycheck.js), which had no automated test. Trying it on odd code turned up three
+    faults. `nn.constructor(1)` threw a TypeError out of the checker, so Check did nothing and the console
+    showed the error. A name every JavaScript object has, like `bias=toString`, counted as defined, so code
+    that fails in Python passed. Very deep nesting overflowed the stack, with the same result as the first.
+    Names are now looked up only among those the code defines and the builder knows: nn.constructor isn't one
+    of the builder's blocks, and "toString" isn't defined. Any error that isn't the student's mistake is
+    reported as the checker's own limit ("nested too deeply", or "couldn't follow this code; it may still be
+    right"), and the page keeps working. A Model builder browser test types each of these and checks the
+    message. The answer box's small calculator has the same kind of lookup ("constructor(2)"), but there it
+    only ever gives back the same number or nothing, so it was left alone.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
