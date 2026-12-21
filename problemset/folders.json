@@ -74,6 +74,55 @@
         "output-distortion-with-a-general-calibration-covariance",
         "a-rank-constrained-approximation-with-a-fractional-answer"
       ]
+    },
+    {
+      "name": "Round 2 practice: Easy",
+      "problems": [
+        "layer-norm-versus-batch-norm",
+        "perplexity-and-bits-per-character",
+        "relative-scoring-of-an-open-ended-task",
+        "choosing-a-split-by-gini-impurity",
+        "half-precision-and-loss-scaling",
+        "lora-counting-and-merging",
+        "mean-pooling-over-padded-sequences",
+        "pseudo-labels-without-a-validation-set",
+        "shapes-through-a-small-cnn",
+        "warmup-and-cosine-decay"
+      ]
+    },
+    {
+      "name": "Round 2 practice: Medium",
+      "problems": [
+        "a-contrastive-loss-on-a-tiny-batch",
+        "a-sinusoidal-time-embedding",
+        "beam-search-on-a-tiny-model",
+        "byte-pair-encoding-by-hand",
+        "causal-self-attention-by-hand",
+        "checking-a-pinn-residual",
+        "grouped-query-attention-and-the-kv-cache",
+        "knowledge-distillation-with-temperature",
+        "one-graph-convolution-layer",
+        "routing-in-a-mixture-of-experts",
+        "splitting-heads-view-versus-transpose",
+        "the-cost-of-sliding-window-attention",
+        "the-kl-term-of-a-vae",
+        "vanishing-gradients-through-time"
+      ]
+    },
+    {
+      "name": "Round 2 practice: Hard",
+      "problems": [
+        "gauss-newton-for-an-exponential-fit",
+        "one-em-step-for-a-gaussian-mixture",
+        "rotary-position-embeddings",
+        "the-optimal-gan-discriminator",
+        "value-iteration-on-a-tiny-mdp",
+        "weight-decay-in-adam-l2-versus-adamw",
+        "design-a-heavy-tailed-target",
+        "design-recovering-hidden-frequencies",
+        "reinforce-and-the-best-baseline",
+        "the-best-denoiser-for-gaussian-data"
+      ]
     }
   ]
 }

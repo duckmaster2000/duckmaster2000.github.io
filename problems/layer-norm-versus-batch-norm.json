@@ -1,0 +1,71 @@
+{
+  "id": "layer-norm-versus-batch-norm",
+  "number": 1061,
+  "title": "LayerNorm Versus BatchNorm",
+  "statement": "A batch of two samples, each with three features, goes through a normalization layer. Take \\(\\varepsilon = 0\\), use the population variance (divide by the count), and leave the learnable scale and shift at their initial values \\(\\gamma = 1\\), \\(\\beta = 0\\).\n\n\\[X=\\begin{pmatrix}1&2&3\\\\2&4&6\\end{pmatrix}\\qquad\\text{(one row per sample)}\\]\n\n**(a)** Apply LayerNorm, which normalizes each row over its three features. Give the output for the second row.\n\n**(b)** Apply BatchNorm in training mode, which normalizes each column over the batch. Give the output for the third column, top to bottom.\n\n**(c)** The second row is exactly twice the first. What does that do to the LayerNorm outputs?\n\n**(d)** How many learnable parameters does `nn.LayerNorm(512)` have?\n\n**(e)** Which layer gives the same output for a sample whatever else is in the batch, even with a batch of one?",
+  "topics": [
+    "normalization",
+    "network architecture"
+  ],
+  "difficulty": 1,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) LayerNorm of row 2",
+        "kind": "vector",
+        "values": [
+          -1.224745,
+          0.0,
+          1.224745
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(b) BatchNorm of column 3",
+        "kind": "vector",
+        "values": [
+          -1.0,
+          1.0
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) The two rows' LayerNorm outputs",
+        "kind": "choice",
+        "options": [
+          "They are identical: LayerNorm undoes a positive rescaling of a sample",
+          "The second row's output is half the first row's",
+          "They differ by the difference of the two row means",
+          "The second row's output is twice the first row's"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "(d) Learnable parameters",
+        "kind": "number",
+        "value": 1024,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) Independent of the rest of the batch",
+        "kind": "choice",
+        "options": [
+          "BatchNorm in training mode",
+          "LayerNorm"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "LayerNorm: subtract the row's mean and divide by the row's standard deviation.",
+    "Row 2 has mean 4 and variance \\((4+0+4)/3 = 8/3\\)."
+  ],
+  "explanation": "**(a)** Row 2 has mean 4 and variance \\(8/3\\), so its output is \\((2-4, 4-4, 6-4)/\\sqrt{8/3} = (-1.2247, 0, 1.2247)\\).\n\n**(b)** Column 3 holds 3 and 6: mean 4.5, variance 2.25, standard deviation 1.5, so the outputs are \\(-1\\) and \\(1\\). (Every column gives \\(-1, 1\\) here, since each column's two entries are a value and its double.)\n\n**(c)** Row 1 has mean 2 and standard deviation \\(\\sqrt{2/3}\\), and its output is also \\((-1.2247, 0, 1.2247)\\). Multiplying a sample by \\(c>0\\) multiplies its mean and standard deviation by \\(c\\), which cancels.\n\n**(d)** A scale \\(\\gamma\\) and a shift \\(\\beta\\) for each of the 512 features: 1024.\n\n**(e)** LayerNorm uses only the sample's own features. BatchNorm in training uses batch statistics, so a sample's output depends on its batch-mates, and a batch of one has zero variance in every column. That is why transformers use LayerNorm.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

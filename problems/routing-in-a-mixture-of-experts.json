@@ -1,0 +1,67 @@
+{
+  "id": "routing-in-a-mixture-of-experts",
+  "number": 1080,
+  "title": "Routing in a Mixture of Experts",
+  "statement": "A mixture-of-experts layer has 4 expert feed-forward networks and a router. For each token the router gives logits; the token goes to the 2 experts with the highest router probabilities, and their outputs are combined with those two probabilities renormalized to sum to 1.\n\n**(a)** A token's router logits are \\((2.0, 1.0, 0.5, -1.0)\\). Give the 4 router probabilities.\n\n**(b)** Give the two combination weights.\n\n**(c)** The two chosen experts output the scalars 3 and \\(-1\\) (in that order). What is the layer's output for the token?\n\n**(d)** A load-balancing loss for a batch is \\(N\\sum_i f_iP_i\\), where \\(N\\) is the number of experts, \\(f_i\\) the fraction of tokens whose top choice is expert \\(i\\), and \\(P_i\\) the mean router probability of expert \\(i\\). With \\(f = (0.5, 0.25, 0.25, 0)\\) and \\(P = (0.4, 0.3, 0.2, 0.1)\\), what is it?\n\n**(e)** Each expert is a feed-forward network \\(1024 \\to 4096 \\to 1024\\) without biases. How many expert parameters does the layer hold, and how many are used for one token?",
+  "topics": [
+    "transformers",
+    "network architecture"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Router probabilities",
+        "kind": "vector",
+        "values": [
+          0.60946,
+          0.224206,
+          0.135988,
+          0.030345
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(b) Combination weights",
+        "kind": "vector",
+        "values": [
+          0.731059,
+          0.268941
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) Output",
+        "kind": "number",
+        "value": 1.924234,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) Load-balancing loss",
+        "kind": "number",
+        "value": 1.3,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(e) Parameters held, used per token",
+        "kind": "vector",
+        "values": [
+          33554432,
+          16777216
+        ],
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "The weights of the top two are \\(e^{2}/(e^2+e^1)\\) and \\(e^1/(e^2+e^1)\\).",
+    "One expert: \\(2\\cdot1024\\cdot4096\\) parameters."
+  ],
+  "explanation": "**(a)** \\(\\operatorname{softmax}(2, 1, 0.5, -1) = (0.6095, 0.2242, 0.1360, 0.0303)\\).\n\n**(b)** \\(0.6095/(0.6095+0.2242) = 0.7311\\) and \\(0.2689\\). (This equals \\(\\operatorname{softmax}(2, 1)\\): renormalizing the top two ignores the other logits.)\n\n**(c)** \\(0.7311\\cdot3 + 0.2689\\cdot(-1) = 1.9242\\).\n\n**(d)** \\(4\\,(0.5\\cdot0.4 + 0.25\\cdot0.3 + 0.25\\cdot0.2 + 0) = 4\\cdot0.325 = 1.3\\). With perfectly even routing (\\(f_i = P_i = 1/4\\)) it is 1, its minimum; the loss discourages the router from sending everything to a few experts, which would leave the others untrained.\n\n**(e)** One expert has \\(2\\cdot1024\\cdot4096 = 8{,}388{,}608\\) parameters; four hold \\(33{,}554{,}432\\), and a token uses two: \\(16{,}777{,}216\\). Capacity grows with the number of experts while the compute per token does not.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

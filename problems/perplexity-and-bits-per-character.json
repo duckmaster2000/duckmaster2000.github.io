@@ -1,0 +1,67 @@
+{
+  "id": "perplexity-and-bits-per-character",
+  "number": 1062,
+  "title": "Perplexity and Bits per Character",
+  "statement": "A language model reads the 20-character sentence `the cat sat on a mat`, which its tokenizer splits into 4 tokens. The model gives the tokens, in order, probabilities \\(0.5,\\ 0.25,\\ 0.125,\\ 0.5\\).\n\n**(a)** What is the average cross-entropy per token, in nats (natural log)?\n\n**(b)** What is the perplexity, \\(e^{\\text{average cross-entropy}}\\)?\n\n**(c)** What is the average cross-entropy per token in bits?\n\n**(d)** How many bits per character does the model spend on the sentence?\n\n**(e)** A model that gives every token of a 50,000-token vocabulary the same probability: what is its perplexity?\n\n**(f)** Two models with different tokenizers are compared. Which number is fair to compare?",
+  "topics": [
+    "language models",
+    "probability"
+  ],
+  "difficulty": 1,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Nats per token",
+        "kind": "number",
+        "value": 1.213008,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(b) Perplexity",
+        "kind": "number",
+        "value": 3.363586,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) Bits per token",
+        "kind": "number",
+        "value": 1.75,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) Bits per character",
+        "kind": "number",
+        "value": 0.35,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(e) Perplexity of the uniform model",
+        "kind": "number",
+        "value": 50000,
+        "tolerance": 0
+      },
+      {
+        "label": "(f) Fair across tokenizers",
+        "kind": "choice",
+        "options": [
+          "Cross-entropy per token in nats",
+          "The vocabulary size",
+          "Bits per character (or per byte) of the same text",
+          "Perplexity per token"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "\\(-\\log_2\\) of the four probabilities is \\(1, 2, 3, 1\\).",
+    "Perplexity is also \\(2^{\\text{bits per token}}\\)."
+  ],
+  "explanation": "**(a)** \\(-\\tfrac14(\\ln0.5 + \\ln0.25 + \\ln0.125 + \\ln0.5) = \\tfrac74\\ln2 = 1.2130\\) nats.\n\n**(b)** \\(e^{1.2130} = 2^{1.75} = 3.3636\\): on average the model is as unsure as a uniform choice among about 3.4 tokens.\n\n**(c)** In bits the token costs are \\(1, 2, 3, 1\\), average \\(1.75\\).\n\n**(d)** \\(7\\) bits for 20 characters: \\(0.35\\) bits per character.\n\n**(e)** Every token has probability \\(1/50000\\), so the cross-entropy is \\(\\ln 50000\\) and the perplexity is exactly 50,000.\n\n**(f)** A tokenizer with longer tokens has fewer, harder tokens, so per-token numbers change with the tokenizer even for the same predictions. The total bits spent on a text do not, so divide them by characters or bytes.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

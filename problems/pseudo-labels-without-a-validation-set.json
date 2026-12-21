@@ -1,0 +1,53 @@
+{
+  "id": "pseudo-labels-without-a-validation-set",
+  "number": 1068,
+  "title": "Pseudo-Labels Without a Validation Set",
+  "statement": "A dataset has 200 labeled and 800 unlabeled images, and no validation set. A model trained on the 200 labeled images predicts the 800 unlabeled ones; you plan to keep its confident predictions as pseudo-labels and retrain on everything.\n\nFor this analysis only, suppose you know how accurate the predictions are at each confidence level:\n\n| confidence | images | accuracy |\n|---|--:|--:|\n| 0.95 and up | 300 | 0.98 |\n| 0.90 to 0.95 | 200 | 0.93 |\n| 0.80 to 0.90 | 180 | 0.85 |\n| below 0.80 | 120 | 0.60 |\n\n**(a)** With a confidence threshold of 0.90, how many pseudo-labels are kept, and how many of them are expected to be wrong?\n\n**(b)** With that threshold, what fraction of the whole training set (true labels plus pseudo-labels) is expected to be wrongly labeled?\n\n**(c)** With a threshold of 0.80 instead, what fraction of the pseudo-labels is expected to be wrong?\n\n**(d)** Explain how you would choose the threshold, and estimate the final model's accuracy, when you do not actually know the accuracy column and have no validation set.",
+  "topics": [
+    "semi-supervised learning",
+    "model selection"
+  ],
+  "difficulty": 2,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Pseudo-labels kept",
+        "kind": "number",
+        "value": 500,
+        "tolerance": 0
+      },
+      {
+        "label": "(a) Expected wrong pseudo-labels",
+        "kind": "number",
+        "value": 20,
+        "tolerance": 0.01
+      },
+      {
+        "label": "(b) Fraction of the training set wrongly labeled",
+        "kind": "number",
+        "value": 0.028571,
+        "tolerance": 0.0005,
+        "percent": true
+      },
+      {
+        "label": "(c) Fraction of pseudo-labels wrong at 0.80",
+        "kind": "number",
+        "value": 0.069118,
+        "tolerance": 0.0005,
+        "percent": true
+      }
+    ],
+    "text": "The labeled 200 images are the only trustworthy measure, so they must never be graded by a model that trained on them.\n\n- **Hold out labeled data.** Use k-fold cross-validation on the 200 labeled images (for example 5 folds of 40). In each fold, train on the other 160, pseudo-label the unlabeled set, retrain, and score on the held-out 40. Never score on pseudo-labels: they would only measure agreement with the teacher.\n- **Choose the threshold** (and the number of pseudo-labeling rounds) by the average held-out score across folds. Also check calibration on the held-out images: if 0.9-confidence predictions are right far less than 90% of the time, the threshold means less than it seems.\n- **Report** the mean and spread of the held-out scores as the accuracy estimate. With 40 images per fold one image is 2.5 points, so the spread matters. Then retrain on all 200 labeled images plus the pseudo-labels for the final model.\n- **Guard against confirmation bias:** keep classes balanced among the pseudo-labels, and use augmentation so the student is not just copying the teacher's mistakes."
+  },
+  "hints": [
+    "Expected wrong labels in a group: its size times one minus its accuracy.",
+    "At 0.90 you keep the first two rows only."
+  ],
+  "explanation": "**(a)** The first two rows: \\(300+200 = 500\\) pseudo-labels, with \\(300\\cdot0.02 + 200\\cdot0.07 = 6+14 = 20\\) expected wrong.\n\n**(b)** The training set has \\(200+500 = 700\\) labels, 20 of them wrong: \\(20/700 \\approx 2.86\\%\\).\n\n**(c)** Adding the third row keeps 680 pseudo-labels with \\(20 + 180\\cdot0.15 = 47\\) wrong: \\(47/680 \\approx 6.91\\%\\). More data, but noisier: the threshold is a trade-off.\n\n**(d)** See the model answer.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

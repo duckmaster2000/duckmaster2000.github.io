@@ -1,0 +1,69 @@
+{
+  "id": "shapes-through-a-small-cnn",
+  "number": 1069,
+  "title": "Shapes Through a Small CNN",
+  "statement": "A classifier for \\(112\\times112\\) RGB images is built from scratch:\n\n```python\nnet = nn.Sequential(\n    nn.Conv2d(3, 16, kernel_size=5, stride=1, padding=2), nn.ReLU(),\n    nn.MaxPool2d(2),\n    nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1), nn.ReLU(),\n    nn.Conv2d(32, 64, kernel_size=3, stride=1, padding=0, dilation=2), nn.ReLU(),\n    nn.AdaptiveAvgPool2d(1), nn.Flatten(),\n    nn.Linear(64, 3),\n)\nx = torch.randn(8, 3, 112, 112)\n```\n\n**(a)** Give the shape of the output of the second `Conv2d` for this `x`, as \\((B, C, H, W)\\).\n\n**(b)** Give the shape of the output of the third `Conv2d`.\n\n**(c)** How many learnable parameters does `net` have, biases included?\n\n**(d)** One output pixel of the third `Conv2d` depends on a square patch of the input image. What is the side of that patch (the receptive field), in input pixels?\n\n**(e)** Would the network still run on a \\(96\\times96\\) image, without changes?",
+  "topics": [
+    "CNNs",
+    "network architecture"
+  ],
+  "difficulty": 2,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Shape after conv 2",
+        "kind": "vector",
+        "values": [
+          8,
+          32,
+          28,
+          28
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Shape after conv 3",
+        "kind": "vector",
+        "values": [
+          8,
+          64,
+          24,
+          24
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Parameters",
+        "kind": "number",
+        "value": 24547,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) Receptive field, in pixels",
+        "kind": "number",
+        "value": 26,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) A 96×96 image",
+        "kind": "choice",
+        "options": [
+          "Yes: the adaptive pooling makes the input of the linear layer 64 numbers for any large enough image",
+          "No: the linear layer expects the exact flattened size of a 112×112 image"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "Output size: \\(\\lfloor (H + 2p - d(k-1) - 1)/s \\rfloor + 1\\).",
+    "Receptive field: start at 1 with jump 1. Each layer adds \\((k_{\\text{eff}}-1)\\times\\text{jump}\\), then multiplies the jump by its stride. A dilated kernel has \\(k_{\\text{eff}} = d(k-1)+1\\)."
+  ],
+  "explanation": "**Shapes.** Conv 1 keeps \\(112\\) (\\(112+4-4-1+1\\)); the pool halves it to 56; conv 2 gives \\(\\lfloor(56+2-2-1)/2\\rfloor+1 = 28\\); conv 3, with effective kernel \\(2\\cdot2+1 = 5\\) and no padding, gives \\(28-5+1 = 24\\). So \\((8, 32, 28, 28)\\) and \\((8, 64, 24, 24)\\).\n\n**Parameters.** Conv 1: \\(16\\cdot3\\cdot25 + 16 = 1216\\). Conv 2: \\(32\\cdot16\\cdot9+32 = 4640\\). Conv 3: \\(64\\cdot32\\cdot9+64 = 18496\\). Linear: \\(64\\cdot3+3 = 195\\). Total: \\(1216+4640+18496+195 = 24{,}547\\).\n\n**Receptive field.** Conv 1 (k 5): \\(r=5\\), jump 1. Pool (k 2, s 2): \\(r = 5+1 = 6\\), jump 2. Conv 2 (k 3, s 2): \\(r = 6+2\\cdot2 = 10\\), jump 4. Conv 3 (effective k 5): \\(r = 10 + 4\\cdot4 = 26\\).\n\n**(e)** Yes. A \\(96\\times96\\) image gives \\(20\\times20\\) maps after conv 3, and `AdaptiveAvgPool2d(1)` averages any spatial size down to one number per channel.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

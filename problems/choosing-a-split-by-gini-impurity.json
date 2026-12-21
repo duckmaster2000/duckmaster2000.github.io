@@ -1,0 +1,56 @@
+{
+  "id": "choosing-a-split-by-gini-impurity",
+  "number": 1064,
+  "title": "Choosing a Split by Gini Impurity",
+  "statement": "A decision tree splits ten training points on one feature \\(x\\):\n\n| \\(x\\) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n| label | 0 | 0 | 1 | 0 | 0 | 1 | 1 | 1 | 0 | 1 |\n\nSplits have the form \\(x < t\\) versus \\(x > t\\), with \\(t\\) halfway between neighbouring values. The Gini impurity of a node with class fractions \\(p_0, p_1\\) is \\(1 - p_0^2 - p_1^2\\), and a split is scored by the impurity of its two children, weighted by their sizes.\n\n**(a)** What is the Gini impurity of the root?\n\n**(b)** Which threshold \\(t\\) gives the lowest weighted Gini impurity?\n\n**(c)** What is that weighted impurity?\n\n**(d)** What is the information gain of the same split, using entropy in bits?\n\n**(e)** Which threshold is second best by weighted Gini?",
+  "topics": [
+    "decision trees",
+    "classical machine learning"
+  ],
+  "difficulty": 2,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Root impurity",
+        "kind": "number",
+        "value": 0.5,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) Best threshold",
+        "kind": "number",
+        "value": 5.5,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Weighted impurity",
+        "kind": "number",
+        "value": 0.32,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Information gain (bits)",
+        "kind": "number",
+        "value": 0.278072,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(e) Second-best threshold",
+        "kind": "number",
+        "value": 2.5,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "The root has 5 of each label.",
+    "At \\(t = 5.5\\): the left child has 1 one among 5 points, the right child 4 ones among 5."
+  ],
+  "explanation": "**(a)** \\(1 - 0.5^2 - 0.5^2 = 0.5\\).\n\n**(b)–(c)** At \\(t = 5.5\\) the left child \\((0,0,1,0,0)\\) has Gini \\(1 - 0.8^2 - 0.2^2 = 0.32\\), and so does the right child \\((1,1,1,0,1)\\): weighted \\(0.32\\). Every other threshold scores higher; the runner-up is \\(t = 2.5\\) with \\(\\tfrac{2}{10}\\cdot0 + \\tfrac{8}{10}\\cdot(1 - 0.375^2 - 0.625^2) = 0.375\\).\n\n**(d)** The root has entropy 1 bit. Each child has entropy \\(H(0.2) = -0.2\\log_2 0.2 - 0.8\\log_2 0.8 = 0.7219\\), so the gain is \\(1 - 0.7219 = 0.2781\\). Here entropy and Gini choose the same split, as they usually do.\n\n**(e)** \\(t = 2.5\\): a perfectly pure left child of two points, at weighted Gini 0.375.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

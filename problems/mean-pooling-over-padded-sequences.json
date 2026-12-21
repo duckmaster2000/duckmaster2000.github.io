@@ -1,0 +1,74 @@
+{
+  "id": "mean-pooling-over-padded-sequences",
+  "number": 1067,
+  "title": "Mean Pooling Over Padded Sequences",
+  "statement": "Two sequences of different lengths are padded with zeros to a batch of shape \\((B, T, D) = (2, 3, 2)\\) and turned into one vector each by mean pooling:\n\n```python\nimport torch\nx = torch.tensor([[[1., 2.], [3., 4.], [0., 0.]],\n                  [[5., 6.], [0., 0.], [0., 0.]]])\nlengths = torch.tensor([2, 1])\nmask = torch.arange(3)[None, :] < lengths[:, None]\nnaive = x.mean(dim=1)\npooled = (x * mask[..., None]).sum(1) / mask.sum(1, keepdim=True)\nprint(mask.int().tolist())\nprint(naive.tolist())\nprint(pooled.tolist())\n```\n\n**(a)** What is the first printed row of `mask`, as numbers?\n\n**(b)** What is `naive[1]`?\n\n**(c)** What is `pooled[1]`?\n\n**(d)** What is `pooled[0]`?\n\n**(e)** What goes wrong if a sequence in the batch has length 0, and what is the usual fix?",
+  "topics": [
+    "PyTorch tensors",
+    "transformers"
+  ],
+  "difficulty": 2,
+  "round": 2,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) mask[0]",
+        "kind": "vector",
+        "values": [
+          1,
+          1,
+          0
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) naive[1]",
+        "kind": "vector",
+        "values": [
+          1.666667,
+          2.0
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) pooled[1]",
+        "kind": "vector",
+        "values": [
+          5,
+          6
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) pooled[0]",
+        "kind": "vector",
+        "values": [
+          2,
+          3
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(e) A sequence of length 0",
+        "kind": "choice",
+        "options": [
+          "Nothing happens: PyTorch returns zeros for 0/0",
+          "Its row of the mask is all ones, so it is averaged over padding",
+          "Its sum and count are both 0, giving NaN; clamp the count to at least 1 (or skip such sequences)",
+          "The broadcasting of the mask fails with a shape error"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "`mask[b, t]` is True when `t < lengths[b]`.",
+    "`naive` divides by 3 whatever the length; `pooled` divides by the real length."
+  ],
+  "explanation": "**(a)** `[[1, 1, 0], [1, 0, 0]]`: the first sequence has 2 real tokens.\n\n**(b)** \\((5+0+0)/3, (6+0+0)/3 = (1.667, 2)\\): the padding drags the mean toward zero, more so for shorter sequences, so the result depends on how much padding the batch happened to need.\n\n**(c)** \\((5, 6)/1 = (5, 6)\\).\n\n**(d)** \\(((1,2)+(3,4))/2 = (2, 3)\\).\n\n**(e)** `mask.sum` is 0 and so is the masked sum: \\(0/0\\) is NaN, and the NaN spreads through the loss. Use `mask.sum(1, keepdim=True).clamp(min=1)`. The same masking is needed for attention, where padded keys get \\(-\\infty\\) scores.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

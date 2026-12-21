@@ -1,0 +1,68 @@
+{
+  "id": "byte-pair-encoding-by-hand",
+  "number": 1074,
+  "title": "Byte-Pair Encoding by Hand",
+  "statement": "Byte-pair encoding (BPE) builds a tokenizer from a corpus: start with single characters, then repeatedly merge the most frequent adjacent pair of tokens into a new token, counting each word as often as it occurs. Train it on this corpus, with no merges across words:\n\n| word | sea | seen | eats | tea | tense |\n|---|--:|--:|--:|--:|--:|\n| count | 4 | 6 | 4 | 4 | 4 |\n\n(At every step below the most frequent pair is unique.)\n\n**(a)** Which pair is merged first? Write the new token, like `ab`.\n\n**(b)** How many times does that pair occur in the corpus?\n\n**(c)** After 4 merges, how is the word `tense` split? Write the tokens separated by spaces.\n\n**(d)** The learned merges are applied in order to a new word, `teens`. How is it split?\n\n**(e)** How many tokens are in the vocabulary after the 4 merges?",
+  "topics": [
+    "language models",
+    "tokenization"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) First merge",
+        "kind": "text",
+        "accept": [
+          "se",
+          "s e",
+          "s+e",
+          "(s, e)"
+        ]
+      },
+      {
+        "label": "(b) Its count",
+        "kind": "number",
+        "value": 14,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) tense after 4 merges",
+        "kind": "text",
+        "accept": [
+          "t en se",
+          "t, en, se",
+          "[t, en, se]",
+          "t|en|se"
+        ]
+      },
+      {
+        "label": "(d) teens",
+        "kind": "text",
+        "accept": [
+          "t e en s",
+          "t, e, en, s",
+          "[t, e, en, s]",
+          "t|e|en|s"
+        ]
+      },
+      {
+        "label": "(e) Vocabulary size",
+        "kind": "number",
+        "value": 9,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Count pairs over all words, weighted by the counts: `s e` occurs in sea, seen and tense.",
+    "The merges are se, en, ea and then a pair of new tokens."
+  ],
+  "explanation": "**Merge 1.** Pair counts: `s e` \\(4+6+4 = 14\\), `e a` \\(4+4+4 = 12\\), `e n` \\(6+4 = 10\\), and less for the rest. Merge `se` (14).\n\n**Merge 2.** Now `se e n`, `t e n se`, …: `e n` occurs \\(6 + 4 = 10\\) times. Merge `en`.\n\n**Merge 3.** `e a` in sea? No: sea is now `se a`. It remains in `e a t s` and `t e a`: \\(4+4 = 8\\). Merge `ea`.\n\n**Merge 4.** `se en` in seen (6) is now the most frequent pair: merge `seen`.\n\n**(c)** `tense` went `t e n s e` → `t e n se` → `t en se`; no later merge applies. A word can split at places no human would choose.\n\n**(d)** `t e e n s`: there is no `s e` (s is last), so `en` applies: `t e en s`.\n\n**(e)** 5 characters (a, e, n, s, t) plus 4 merged tokens: 9.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

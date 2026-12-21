@@ -1,0 +1,56 @@
+{
+  "id": "relative-scoring-of-an-open-ended-task",
+  "number": 1063,
+  "title": "Relative Scoring of an Open-Ended Task",
+  "statement": "Open-ended Round 2 tasks are scored relative to a baseline and the best submission:\n\\[\\text{points} = P\\cdot\\operatorname{clip}\\!\\left(\\frac{s-s_{\\text{base}}}{s_{\\text{best}}-s_{\\text{base}}},\\,0,\\,1\\right),\\]\nwhere \\(s\\) is your metric, and the same formula holds when lower is better (the fraction is still the share of the gap from baseline to best that you closed).\n\nA three-class classifier gives this confusion matrix on the hidden test set (rows: true class, columns: predicted class):\n\n| | pred A | pred B | pred C |\n|---|--:|--:|--:|\n| **A** | 40 | 5 | 5 |\n| **B** | 10 | 30 | 0 |\n| **C** | 2 | 3 | 5 |\n\n**(a)** What is the accuracy?\n\n**(b)** What is the macro F1 (the plain average of the three per-class F1 scores)?\n\n**(c)** The task is worth \\(P = 40\\) points, the baseline macro F1 is 0.40 and the best submission's is 0.90. How many points does this submission earn?\n\n**(d)** A regression task worth 50 points is scored by RMSE (lower is better). The baseline RMSE is 2.40 and the best is 0.60. How many points does an RMSE of 1.05 earn?\n\n**(e)** On the same regression task, how many points does an RMSE of 2.70 earn?",
+  "topics": [
+    "evaluation metrics"
+  ],
+  "difficulty": 1,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Accuracy",
+        "kind": "number",
+        "value": 0.75,
+        "tolerance": 0.001,
+        "percent": true
+      },
+      {
+        "label": "(b) Macro F1",
+        "kind": "number",
+        "value": 0.684515,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) Points out of 40",
+        "kind": "number",
+        "value": 22.761,
+        "tolerance": 0.05
+      },
+      {
+        "label": "(d) Points out of 50",
+        "kind": "number",
+        "value": 37.5,
+        "tolerance": 0.01
+      },
+      {
+        "label": "(e) Points out of 50",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "For class \\(k\\): precision is the diagonal entry over its column sum, recall is the diagonal entry over its row sum.",
+    "With lower-is-better, the fraction is \\((s_{\\text{base}}-s)/(s_{\\text{base}}-s_{\\text{best}})\\)."
+  ],
+  "explanation": "**(a)** \\((40+30+5)/100 = 0.75\\).\n\n**(b)** Class A: precision \\(40/52\\), recall \\(40/50\\), F1 \\(0.7843\\). Class B: precision \\(30/38\\), recall \\(30/40\\), F1 \\(0.7692\\). Class C: precision \\(5/10\\), recall \\(5/10\\), F1 \\(0.5\\). The average is \\(0.6845\\). It sits below the accuracy because the small class C counts as much as the others.\n\n**(c)** \\(40\\cdot(0.6845-0.40)/(0.90-0.40) = 40\\cdot0.5690 = 22.76\\).\n\n**(d)** \\(50\\cdot(2.40-1.05)/(2.40-0.60) = 50\\cdot0.75 = 37.5\\).\n\n**(e)** The fraction is \\((2.40-2.70)/1.80 < 0\\), which is clipped to 0: worse than the baseline earns nothing.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

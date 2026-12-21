@@ -1,0 +1,56 @@
+{
+  "id": "the-best-denoiser-for-gaussian-data",
+  "number": 1094,
+  "title": "The Best Denoiser for Gaussian Data",
+  "statement": "Data \\(x_0 \\sim \\mathcal N(\\mu_0, s^2)\\) in one dimension is noised as\n\\[x_t = \\sqrt{\\bar\\alpha}\\,x_0 + \\sqrt{1-\\bar\\alpha}\\,\\epsilon,\\qquad \\epsilon\\sim\\mathcal N(0,1)\\text{ independent of }x_0.\\]\n\n**(a)** Derive the marginal distribution of \\(x_t\\), and the denoiser that minimizes the mean squared error, \\(\\mathbb E[x_0\\mid x_t]\\), as a function of \\(x_t\\).\n\n**(b)** With \\(\\mu_0 = 2\\), \\(s^2 = 1\\), \\(\\bar\\alpha = 0.36\\), evaluate \\(\\mathbb E[x_0\\mid x_t]\\) at \\(x_t = 1.5\\).\n\n**(c)** A network trained to predict the noise with squared error learns \\(\\hat\\epsilon(x_t) = \\mathbb E[\\epsilon\\mid x_t]\\). Evaluate it at \\(x_t = 1.5\\).\n\n**(d)** Evaluate the score \\(\\frac{d}{dx_t}\\log p(x_t)\\) at \\(x_t = 1.5\\).\n\n**(e)** Which identity do (c) and (d) illustrate?",
+  "topics": [
+    "probability",
+    "generative models"
+  ],
+  "difficulty": 5,
+  "round": 2,
+  "type": "formula",
+  "answer": {
+    "parts": [
+      {
+        "label": "(b) E[x₀ | xₜ]",
+        "kind": "number",
+        "value": 2.18,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) Best noise prediction",
+        "kind": "number",
+        "value": 0.24,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) Score",
+        "kind": "number",
+        "value": -0.3,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(e) The identity",
+        "kind": "choice",
+        "options": [
+          "ε̂(xₜ) = d/dxₜ log p(xₜ) / √(1 − ᾱ)",
+          "ε̂(xₜ) = xₜ − E[x₀ | xₜ]",
+          "ε̂(xₜ) = √ᾱ · d/dxₜ log p(xₜ)",
+          "ε̂(xₜ) = −√(1 − ᾱ) · d/dxₜ log p(xₜ)"
+        ],
+        "correct": 3
+      }
+    ],
+    "text": "**Marginal.** \\(x_t\\) is a linear combination of independent Gaussians, so it is Gaussian with mean \\(\\sqrt{\\bar\\alpha}\\mu_0\\) and variance \\(\\bar\\alpha s^2 + (1-\\bar\\alpha)\\).\n\n**Denoiser.** \\(x_0\\) and \\(x_t\\) are jointly Gaussian with \\(\\operatorname{Cov}(x_0, x_t) = \\sqrt{\\bar\\alpha}\\,s^2\\). For jointly Gaussian variables the conditional mean is linear:\n\\[\\mathbb E[x_0\\mid x_t] = \\mu_0 + \\frac{\\sqrt{\\bar\\alpha}\\,s^2}{\\bar\\alpha s^2 + 1 - \\bar\\alpha}\\,\\big(x_t - \\sqrt{\\bar\\alpha}\\,\\mu_0\\big).\\]\nThe conditional mean minimizes the expected squared error among all functions of \\(x_t\\).\n\n**Noise and score.** From \\(\\epsilon = (x_t - \\sqrt{\\bar\\alpha}x_0)/\\sqrt{1-\\bar\\alpha}\\),\n\\(\\mathbb E[\\epsilon\\mid x_t] = (x_t - \\sqrt{\\bar\\alpha}\\,\\mathbb E[x_0\\mid x_t])/\\sqrt{1-\\bar\\alpha}\\). Substituting and simplifying gives\n\\(\\mathbb E[\\epsilon\\mid x_t] = \\sqrt{1-\\bar\\alpha}\\,(x_t - \\sqrt{\\bar\\alpha}\\mu_0)/\\operatorname{Var}(x_t) = -\\sqrt{1-\\bar\\alpha}\\;\\frac{d}{dx_t}\\log p(x_t)\\)."
+  },
+  "hints": [
+    "\\((x_0, x_t)\\) is jointly Gaussian: use \\(\\mathbb E[x_0\\mid x_t] = \\mathbb E[x_0] + \\frac{\\operatorname{Cov}(x_0,x_t)}{\\operatorname{Var}(x_t)}(x_t - \\mathbb E[x_t])\\).",
+    "\\(\\epsilon = (x_t - \\sqrt{\\bar\\alpha}\\,x_0)/\\sqrt{1-\\bar\\alpha}\\), so \\(\\mathbb E[\\epsilon\\mid x_t]\\) follows from \\(\\mathbb E[x_0\\mid x_t]\\)."
+  ],
+  "explanation": "**(a)** \\(x_t \\sim \\mathcal N(\\sqrt{\\bar\\alpha}\\mu_0,\\ \\bar\\alpha s^2 + 1 - \\bar\\alpha)\\), and \\(\\mathbb E[x_0\\mid x_t] = \\mu_0 + \\frac{\\sqrt{\\bar\\alpha}\\,s^2}{\\bar\\alpha s^2 + 1-\\bar\\alpha}(x_t - \\sqrt{\\bar\\alpha}\\mu_0)\\) (derivation in the model answer).\n\n**(b)** \\(\\sqrt{\\bar\\alpha} = 0.6\\) and \\(\\operatorname{Var}(x_t) = 0.36 + 0.64 = 1\\), so \\(\\mathbb E[x_0\\mid x_t] = 2 + 0.6\\,(1.5 - 1.2) = 2.18\\). The noisy observation pulls the estimate slightly away from the prior mean.\n\n**(c)** \\(\\hat\\epsilon = (x_t - \\sqrt{\\bar\\alpha}\\,\\mathbb E[x_0\\mid x_t])/\\sqrt{1-\\bar\\alpha} = (1.5 - 1.308)/0.8 = 0.24\\).\n\n**(d)** For a Gaussian, the score is \\(-(x_t - \\text{mean})/\\text{variance} = -(1.5 - 1.2)/1 = -0.3\\).\n\n**(e)** \\(-\\sqrt{1-\\bar\\alpha}\\cdot(-0.3) = 0.24\\): the best noise predictor is the score up to the factor \\(-\\sqrt{1-\\bar\\alpha}\\). This holds for any data distribution (it is Tweedie's formula), which is why a noise-prediction network learns the score that sampling follows.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

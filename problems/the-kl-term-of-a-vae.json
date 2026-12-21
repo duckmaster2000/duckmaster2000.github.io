@@ -1,0 +1,59 @@
+{
+  "id": "the-kl-term-of-a-vae",
+  "number": 1083,
+  "title": "The KL Term of a VAE",
+  "statement": "A variational autoencoder's encoder maps an input to a Gaussian \\(q(z\\mid x) = \\mathcal{N}(\\mu, \\operatorname{diag}(\\sigma^2))\\) over a 2-D latent \\(z\\); the prior is \\(p(z) = \\mathcal{N}(0, I)\\). For one input the encoder outputs\n\\[\\mu = (0.5,\\,-1),\\qquad \\log\\sigma^2 = (0,\\,\\ln 0.25).\\]\n\n**(a)** Derive \\(\\mathrm{KL}\\big(\\mathcal{N}(\\mu,\\sigma^2)\\,\\|\\,\\mathcal{N}(0,1)\\big)\\) for one dimension, and evaluate the KL term \\(\\mathrm{KL}(q(z\\mid x)\\,\\|\\,p(z))\\) for this input.\n\n**(b)** With the reparameterization trick and noise \\(\\epsilon = (2, -1)\\), what latent sample \\(z\\) is drawn?\n\n**(c)** The encoder outputs \\(s = \\log\\sigma^2\\) rather than \\(\\sigma\\). What is \\(\\partial\\,\\mathrm{KL}/\\partial s_2\\) for this input?\n\n**(d)** Why is the sample written as \\(z = \\mu + \\sigma\\odot\\epsilon\\) instead of being drawn directly from \\(q(z\\mid x)\\)?",
+  "topics": [
+    "probability",
+    "generative models"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "formula",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) KL term",
+        "kind": "number",
+        "value": 0.943147,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(b) z",
+        "kind": "vector",
+        "values": [
+          2.5,
+          -1.5
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) dKL/ds₂",
+        "kind": "number",
+        "value": -0.375,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) Why reparameterize",
+        "kind": "choice",
+        "options": [
+          "To make the KL term have a closed form",
+          "Because sampling from a Gaussian is otherwise impossible on a GPU",
+          "So the randomness enters as an input, and gradients can flow through z to μ and σ",
+          "So that z always has unit variance"
+        ],
+        "correct": 2
+      }
+    ],
+    "text": "For \\(q = \\mathcal N(\\mu, \\sigma^2)\\) and \\(p = \\mathcal N(0, 1)\\):\n\\[\\log q(z) - \\log p(z) = -\\tfrac12\\ln\\sigma^2 - \\frac{(z-\\mu)^2}{2\\sigma^2} + \\frac{z^2}{2}.\\]\nTaking the expectation under \\(q\\), with \\(\\mathbb E[(z-\\mu)^2] = \\sigma^2\\) and \\(\\mathbb E[z^2] = \\sigma^2 + \\mu^2\\):\n\\[\\mathrm{KL} = -\\tfrac12\\ln\\sigma^2 - \\tfrac12 + \\tfrac12(\\sigma^2+\\mu^2) = \\tfrac12\\left(\\sigma^2 + \\mu^2 - 1 - \\ln\\sigma^2\\right).\\]\nFor a diagonal Gaussian the dimensions are independent, so the KL is the sum of these terms: here \\(0.125 + 0.8181 = 0.9431\\)."
+  },
+  "hints": [
+    "\\(\\mathrm{KL}(q\\|p) = \\mathbb{E}_q[\\log q - \\log p]\\); use \\(\\mathbb{E}_q[(z-\\mu)^2] = \\sigma^2\\) and \\(\\mathbb{E}_q[z^2] = \\sigma^2+\\mu^2\\).",
+    "The KL of independent dimensions is the sum over dimensions."
+  ],
+  "explanation": "**(a)** Per dimension, \\(\\mathrm{KL} = \\tfrac12(\\sigma^2 + \\mu^2 - 1 - \\ln\\sigma^2)\\) (derivation in the model answer). Dimension 1: \\(\\tfrac12(1 + 0.25 - 1 - 0) = 0.125\\). Dimension 2: \\(\\tfrac12(0.25 + 1 - 1 - \\ln0.25) = \\tfrac12(0.25 + 1.3863) = 0.8181\\). Total \\(0.9431\\).\n\n**(b)** \\(\\sigma = (1, 0.5)\\), so \\(z = (0.5 + 1\\cdot2,\\ -1 + 0.5\\cdot(-1)) = (2.5, -1.5)\\).\n\n**(c)** With \\(\\sigma^2 = e^{s}\\), the term is \\(\\tfrac12(e^{s} + \\mu^2 - 1 - s)\\), with derivative \\(\\tfrac12(e^{s}-1) = \\tfrac12(0.25-1) = -0.375\\). The KL pushes this variance up towards 1.\n\n**(d)** Sampling is not differentiable in its parameters. Written as \\(\\mu + \\sigma\\epsilon\\) with \\(\\epsilon\\sim\\mathcal N(0, I)\\) fixed, \\(z\\) is a differentiable function of \\(\\mu\\) and \\(\\sigma\\), so the reconstruction loss can be backpropagated into the encoder.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

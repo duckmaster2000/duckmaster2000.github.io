@@ -1,0 +1,77 @@
+{
+  "id": "a-sinusoidal-time-embedding",
+  "number": 1072,
+  "title": "A Sinusoidal Time Embedding",
+  "statement": "A model receives an integer time step \\(t\\) (a position in a sequence, or a noise level) and embeds it as a vector of even size \\(D\\). With \\(h = D/2\\) and frequencies \\(\\omega_k = 10000^{-k/h}\\) for \\(k = 0, \\dots, h-1\\):\n\\[\\operatorname{emb}(t) = \\big(\\sin(\\omega_0 t), \\dots, \\sin(\\omega_{h-1} t),\\ \\cos(\\omega_0 t), \\dots, \\cos(\\omega_{h-1} t)\\big).\\]\n\n**(a)** Write an `nn.Module` called `TimeEmbedding(dim)` whose `forward` takes a tensor `t` of shape \\((B,)\\) holding integers and returns the embeddings, shape \\((B, \\text{dim})\\). Compute the frequencies once in `__init__`.\n\n**(b)** With \\(D = 8\\), give \\(\\operatorname{emb}(0)\\).\n\n**(c)** With \\(D = 8\\), give \\(\\operatorname{emb}(1)\\), to 4 decimal places.\n\n**(d)** What does `TimeEmbedding(8)(torch.arange(5)).shape` print? Give the numbers.\n\n**(e)** Your module keeps the frequencies with `self.register_buffer('freqs', freqs)`. Why a buffer?",
+  "topics": [
+    "network architecture",
+    "transformers"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(b) emb(0)",
+        "kind": "vector",
+        "values": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) emb(1)",
+        "kind": "vector",
+        "values": [
+          0.841471,
+          0.099833,
+          0.01,
+          0.001,
+          0.540302,
+          0.995004,
+          0.99995,
+          1.0
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Shape",
+        "kind": "vector",
+        "values": [
+          5,
+          8
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(e) Why a buffer",
+        "kind": "choice",
+        "options": [
+          "It makes the embedding learnable",
+          "Buffers are trained with a smaller learning rate than parameters",
+          "A plain tensor attribute cannot be used inside forward",
+          "It moves with the module to the GPU and is saved in the state dict, but the optimizer does not change it"
+        ],
+        "correct": 3
+      }
+    ],
+    "text": "```python\nimport torch\nimport torch.nn as nn\n\nclass TimeEmbedding(nn.Module):\n    def __init__(self, dim, base=10000.0):\n        super().__init__()\n        assert dim % 2 == 0\n        half = dim // 2\n        freqs = base ** (-torch.arange(half, dtype=torch.float32) / half)\n        self.register_buffer('freqs', freqs)          # moves with .to(device), not trained\n\n    def forward(self, t):                              # t: (B,) integers\n        angles = t.float()[:, None] * self.freqs[None, :]           # (B, half)\n        return torch.cat([torch.sin(angles), torch.cos(angles)], dim=-1)   # (B, dim)\n```"
+  },
+  "hints": [
+    "With \\(D = 8\\), \\(h = 4\\) and \\(\\omega = (1, 0.1, 0.01, 0.001)\\).",
+    "Broadcast: `t[:, None] * freqs[None, :]` has shape \\((B, h)\\)."
+  ],
+  "explanation": "**(b)** Every sine is 0 and every cosine is 1: \\((0,0,0,0,1,1,1,1)\\).\n\n**(c)** With \\(\\omega = (1, 0.1, 0.01, 0.001)\\): sines \\((0.8415, 0.0998, 0.0100, 0.0010)\\) and cosines \\((0.5403, 0.9950, 0.99995, 1.0000)\\).\n\n**(d)** `torch.Size([5, 8])`.\n\n**(e)** A buffer is part of the module's state: `.to(device)` moves it and `state_dict()` saves it, but it is not returned by `parameters()`, so the optimizer leaves it alone. A plain attribute would stay on the CPU when the model moves to a GPU.\n\nThe fast frequencies separate nearby time steps and the slow ones keep distant time steps apart, so a small MLP after the embedding can tell all of them apart. A raw scalar \\(t\\) would give the network one input whose scale changes by orders of magnitude.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

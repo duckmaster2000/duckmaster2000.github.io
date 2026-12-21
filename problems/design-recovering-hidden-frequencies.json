@@ -1,0 +1,60 @@
+{
+  "id": "design-recovering-hidden-frequencies",
+  "number": 1092,
+  "title": "Design: Recovering Hidden Frequencies",
+  "statement": "An open-ended task. Each sample is a sensor trace of 256 readings taken once a second. It is the sum of \\(K\\in\\{1,2,3\\}\\) sinusoids with unknown frequencies (between 0.02 and 0.45 Hz), amplitudes and phases, plus Gaussian noise of unknown level. You get 5,000 training traces with \\(K\\) and the frequencies, and 1,000 test traces without them. For each test trace you predict \\(K\\) and the frequencies. The score combines the accuracy of \\(K\\) and the RMSE of the frequencies, relative to a baseline that picks peaks in the Fourier spectrum.\n\n**(a)** What is the frequency spacing of the discrete Fourier transform of one trace, in Hz?\n\n**(b)** What is the highest frequency a trace sampled once a second can represent without aliasing, in Hz?\n\n**(c)** A trace contains frequencies of 0.1000 Hz and 0.1020 Hz. Can peak picking on the trace's 256-point spectrum reliably separate them?\n\n**(d)** The frequencies of a trace come in no particular order, but a network outputs three numbers in fixed slots. How should the targets be arranged for the loss?\n\n**(e)** Describe the model you would build and how you would validate it: features, architecture, how you predict \\(K\\) and a variable number of frequencies, loss, and what you would put in the report.",
+  "topics": [
+    "signal processing",
+    "model selection",
+    "network architecture"
+  ],
+  "difficulty": 5,
+  "round": 2,
+  "type": "explain",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Frequency spacing (Hz)",
+        "kind": "number",
+        "value": 0.00390625,
+        "tolerance": 1e-05
+      },
+      {
+        "label": "(b) Highest frequency (Hz)",
+        "kind": "number",
+        "value": 0.5,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Separate 0.1000 and 0.1020 Hz reliably?",
+        "kind": "choice",
+        "options": [
+          "No: they are closer than one frequency bin, so their peaks merge",
+          "Yes: any two different frequencies give two peaks"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "(d) Arranging the targets",
+        "kind": "choice",
+        "options": [
+          "Sort each trace's true frequencies in increasing order, predict them sorted, and leave unused slots out of the loss",
+          "Shuffle the order every epoch so the network learns all orders",
+          "Predict only the strongest frequency",
+          "Put the frequencies in the order of their amplitudes as given in the data file"
+        ],
+        "correct": 0
+      }
+    ],
+    "text": "A strong answer combines signal-processing structure with learning, and shows how each choice was tested.\n\n1. **Inputs.** Normalize each trace (subtract its mean, divide by its standard deviation). Feed the network both the raw trace and its windowed, zero-padded magnitude spectrum (e.g. 1024 points), which turns sinusoids into peaks.\n2. **Architecture.** A 1-D CNN over the spectrum (translation-equivariant, so a peak means the same at any frequency) and a small CNN over the raw trace, merged into an MLP. Two heads: a 3-way classifier for \\(K\\), and a regressor for 3 sorted frequencies.\n3. **Loss.** Cross-entropy for \\(K\\), plus squared error on the first \\(K\\) sorted frequencies only, weighted to match the score.\n4. **Refinement.** Use the network's \\(K\\) and frequencies to start a least-squares fit of \\(K\\) sinusoids to the raw trace (e.g. `curve_fit`), which can reach far below one bin of accuracy. Keep the refined frequencies when they lower the residual.\n5. **Data.** The generating process is known, so synthesize more training traces with the same ranges, especially hard cases (close frequencies, low amplitude, high noise).\n6. **Validation.** Hold out 1,000 of the training traces and compute the exact competition score on them. Compare against the peak-picking baseline and ablate each component.\n7. **Report.** The final pipeline and why; what was tried and dropped (with validation scores); failure cases (close pairs, weak components) and how they were handled."
+  },
+  "hints": [
+    "The DFT of \\(N\\) samples taken every \\(\\Delta t\\) seconds has bins \\(1/(N\\Delta t)\\) apart.",
+    "Unordered targets: a fixed canonical order (or a matching loss) stops the network from being penalized for the right set in another order."
+  ],
+  "explanation": "**(a)** \\(1/(256\\cdot1\\text{ s}) = 0.00390625\\) Hz.\n\n**(b)** The Nyquist frequency, half the sampling rate: 0.5 Hz. All the true frequencies are below it.\n\n**(c)** No: the gap of 0.002 Hz is about half a bin, so the 256-point spectrum shows one merged peak. Zero-padding only interpolates that same spectrum: depending on the two phases it shows one peak, or two peaks at the wrong frequencies (around 0.099 and 0.103 Hz). A model that fits sinusoids to the trace directly can do better.\n\n**(d)** Sorting gives each slot a consistent meaning (smallest, middle, largest), so the loss compares like with like. Slots beyond \\(K\\) are masked out of the frequency loss. A Hungarian-matching loss is the more general alternative.\n\n**(e)** See the model answer.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

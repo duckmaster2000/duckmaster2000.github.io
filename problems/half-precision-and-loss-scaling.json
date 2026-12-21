@@ -1,0 +1,61 @@
+{
+  "id": "half-precision-and-loss-scaling",
+  "number": 1065,
+  "title": "Half Precision and Loss Scaling",
+  "statement": "In 16-bit floating point (`float16`) the largest finite number is 65504, the smallest positive normal number is \\(2^{-14}\\approx 6.1\\times10^{-5}\\), and the smallest positive number at all is \\(2^{-24}\\approx 6.0\\times10^{-8}\\). Numbers are rounded to the nearest representable value.\n\n**(a)** What does `torch.tensor(1e-8, dtype=torch.float16).item()` give?\n\n**(b)** Mixed-precision training multiplies the loss by a scale \\(S\\) before the backward pass, then divides the gradients by \\(S\\) in 32-bit. What is the smallest power of two \\(S\\) for which a gradient of \\(10^{-8}\\) becomes at least \\(2^{-14}\\) after scaling?\n\n**(c)** The same model also has gradients as large as 20. What is the largest power of two \\(S\\) that keeps \\(20S\\) from overflowing?\n\n**(d)** What does `torch.tensor(2049.0, dtype=torch.float16).item()` give?\n\n**(e)** `bfloat16` is another 16-bit format. What is its main advantage over `float16` for training?",
+  "topics": [
+    "numerical computing",
+    "optimization"
+  ],
+  "difficulty": 2,
+  "round": 2,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Value stored",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Smallest S",
+        "kind": "number",
+        "value": 8192,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Largest S",
+        "kind": "number",
+        "value": 2048,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) Value stored",
+        "kind": "number",
+        "value": 2048,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) bfloat16's advantage",
+        "kind": "choice",
+        "options": [
+          "It cannot represent negative numbers, which removes a sign bit",
+          "It has more mantissa bits than float16, so it is more precise",
+          "It has the same exponent range as float32, so tiny and huge gradients rarely underflow or overflow, usually without loss scaling",
+          "It uses half the memory of float16"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "\\(10^{-8}\\) is less than half of \\(2^{-24}\\).",
+    "Between 2048 and 4096, float16 numbers are 2 apart."
+  ],
+  "explanation": "**(a)** \\(10^{-8}\\) is below \\(2^{-25}\\approx3.0\\times10^{-8}\\), half the smallest positive float16, so it rounds to 0: the gradient is lost (underflow).\n\n**(b)** We need \\(S \\ge 2^{-14}/10^{-8} \\approx 6104\\): the next power of two is \\(8192\\).\n\n**(c)** \\(20S \\le 65504\\) gives \\(S \\le 3275.2\\): \\(2048\\).\n\nParts (b) and (c) cannot both hold: in this model, no single static scale keeps the tiny gradients normal without overflowing the large ones. Dynamic loss scaling (lower the scale and skip the step when an overflow appears, raise it again later) settles on a compromise; a few tiny gradients stay subnormal.\n\n**(d)** float16 has 10 mantissa bits, so in \\([2048, 4096)\\) the spacing is 2. 2049 is halfway between 2048 and 2050 and rounds to the even mantissa: 2048.\n\n**(e)** bfloat16 keeps float32's 8 exponent bits (range up to about \\(3.4\\times10^{38}\\)) and has only 7 mantissa bits. Range matters more than precision for gradients, so bfloat16 training usually needs no loss scaling.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}
