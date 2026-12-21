@@ -356,6 +356,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     message. The answer box's small calculator has the same kind of lookup ("constructor(2)"), but there it
     only ever gives back the same number or nothing, so it was left alone.
 
+47. **Model builder, the code checker knows int():** students often work a layer's size out with /, then
+    write it as `int(784 / 2)`. The checker answered "“int” isn't defined", although the code runs in
+    PyTorch. int() now works as in Python: on numbers (cut towards 0), True/False, whole-number text, and
+    x.size(0). Anything else, or the wrong number of values, gets a plain message. A Model builder browser
+    test checks both. Not fixed: the checker treats Python floats as plain numbers. So `nn.Linear(784,
+    784 / 2)` passes it, though PyTorch refuses a float size of 392.0. Telling floats from whole numbers
+    touches about twenty places in the checker, so it's in the ideas below instead.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
@@ -368,3 +376,8 @@ not be fixed. This file stays in the repository; the website build leaves it out
 - The Lessons tab and the Problemset tab now keep saved data they can't read aside (`prep.workspace.v1.unreadable`,
   `prep.problemset.v1.unreadable`), but nothing shows it. A small notice ("Some saved items couldn't be read; a
   copy was kept"), with a way to download that copy, would let someone recover it without the browser's tools.
+- The Model builder's code checker (js/builder/pycheck.js) treats Python floats as plain numbers, so a size
+  written with / (`nn.Linear(784, 784 / 2)`, which is 392.0 in Python) passes, though PyTorch refuses it.
+  Keeping floats apart (a small wrapper for float values, read by num() and refused by intArg() with "use //
+  or int()") would catch this common mistake, but it touches every place the checker reads a number, so it
+  wants its own set of checker tests first.

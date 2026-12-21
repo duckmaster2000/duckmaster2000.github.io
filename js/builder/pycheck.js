@@ -748,6 +748,18 @@ function readTarget(target, scope, ctx, line) {
 
 /* ---------------------------------------------------- functional & methods */
 
+// Python's int(): int(784 / 2) is the usual way to write a size worked out with /.
+function pyInt(args, line) {
+  if (args.length !== 1 || args[0].name !== undefined || args[0].star) fail('Give int() one value, like int(784 / 2).', line);
+  const v = args[0].value;
+  if (v === BATCH) return BATCH;                    // int(x.size(0))
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'number' && Number.isFinite(v)) return Math.trunc(v);
+  if (typeof v === 'string' && /^\s*[-+]?\d+\s*$/.test(v)) return parseInt(v, 10);
+  fail(`int() can't make a whole number from ${describe(v)}.`, line);
+  return undefined;
+}
+
 function bindSimple(name, names, args, line) {
   // names: ['input', 'dim', ['keepdim', false]]
   return bind(name, names, args, line);
@@ -886,7 +898,7 @@ export function readCode(src, datasetShape) {
   let total = 0;
   try {
     const stmts = nest(logicalLines(src));
-    const ctx = { globals: { print: { builtin: () => null }, len: { builtin: (a) => (Array.isArray(a[0].value) ? a[0].value.length : 0) } }, trace: null, depth: 0 };
+    const ctx = { globals: { print: { builtin: () => null }, int: { builtin: pyInt }, len: { builtin: (a) => (Array.isArray(a[0].value) ? a[0].value.length : 0) } }, trace: null, depth: 0 };
     let model = null;
     let modelLine = 0;
     const classes = [];
