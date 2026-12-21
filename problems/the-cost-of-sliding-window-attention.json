@@ -1,0 +1,61 @@
+{
+  "id": "the-cost-of-sliding-window-attention",
+  "number": 1131,
+  "title": "The Cost of Sliding-Window Attention",
+  "statement": "A causal transformer processes sequences of \\(T = 8192\\) tokens. In full causal attention, token \\(i\\) (counting from 1) attends to tokens \\(1, \\dots, i\\). In **sliding-window attention** with window \\(w = 512\\), token \\(i\\) attends only to the last \\(w\\) tokens up to itself: tokens \\(\\max(1, i-w+1), \\dots, i\\).\n\n**(a)** How many query–key scores does one head compute in full causal attention?\n\n**(b)** How many with the sliding window?\n\n**(c)** How many times fewer is that, to 2 decimal places?\n\n**(d)** In a stack of \\(L = 6\\) sliding-window layers, information can pass from one token to a later one through intermediate tokens. What is the largest \\(j - i\\) such that token \\(j\\)'s output in the last layer can depend on token \\(i\\)?\n\n**(e)** How does the number of scores grow with \\(T\\) for a fixed window?",
+  "topics": [
+    "transformers",
+    "algorithms and complexity"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Scores, full causal",
+        "kind": "number",
+        "value": 33558528,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Scores, sliding window",
+        "kind": "number",
+        "value": 4063488,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Times fewer",
+        "kind": "number",
+        "value": 8.26,
+        "tolerance": 0.01
+      },
+      {
+        "label": "(d) Largest reach j − i",
+        "kind": "number",
+        "value": 3066,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) Growth with T",
+        "kind": "choice",
+        "options": [
+          "As T log T",
+          "Quadratically, as T²/2",
+          "It does not grow",
+          "Linearly, as about T·w"
+        ],
+        "correct": 3
+      }
+    ]
+  },
+  "hints": [
+    "Full causal attention: \\(1 + 2 + \\dots + T\\).",
+    "Window: the first \\(w\\) tokens attend to \\(1, 2, \\dots, w\\) tokens; every later token attends to exactly \\(w\\)."
+  ],
+  "explanation": "**(a)** \\(T(T+1)/2 = 8192\\cdot8193/2 = 33{,}558{,}528\\).\n\n**(b)** \\(w(w+1)/2 + (T - w)\\,w = 131{,}328 + 7680\\cdot512 = 4{,}063{,}488\\).\n\n**(c)** \\(33{,}558{,}528 / 4{,}063{,}488 \\approx 8.26\\).\n\n**(d)** Each layer lets a token see at most \\(w - 1 = 511\\) positions back, and the layers compose: \\(6\\cdot511 = 3066\\). Stacking layers grows the receptive field the way stacking convolutions does.\n\n**(e)** About \\(Tw\\): linear in \\(T\\), so doubling the context doubles the cost instead of quadrupling it.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

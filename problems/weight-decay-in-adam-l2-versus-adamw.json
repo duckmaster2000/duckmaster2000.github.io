@@ -1,0 +1,61 @@
+{
+  "id": "weight-decay-in-adam-l2-versus-adamw",
+  "number": 1139,
+  "title": "Weight Decay in Adam: L2 Versus AdamW",
+  "statement": "Two ways to add weight decay \\(\\lambda = 0.1\\) to Adam (learning rate \\(\\eta = 0.01\\), \\(\\beta_1 = 0.9\\), \\(\\beta_2 = 0.999\\), with bias correction; ignore \\(\\epsilon\\)):\n\n- **L2 in the loss** (`torch.optim.Adam(..., weight_decay=0.1)`): the gradient becomes \\(g + \\lambda w\\), and Adam proceeds as usual.\n- **Decoupled, AdamW** (`torch.optim.AdamW(..., weight_decay=0.1)`): first \\(w \\leftarrow w\\,(1 - \\eta\\lambda)\\), then the usual Adam step with the gradient \\(g\\).\n\nA weight starts at \\(w = 1\\), and this is the first step.\n\n**(a)** With a data gradient \\(g = 0.5\\), what is \\(w\\) after one step with L2 in the loss?\n\n**(b)** With AdamW?\n\n**(c)** Now a weight with \\(g = 0\\) (its data loss does not depend on it). What is \\(w\\) after one step with L2 in the loss?\n\n**(d)** With AdamW?\n\n**(e)** Which describes the difference?",
+  "topics": [
+    "optimization",
+    "regularization"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) L2 in the loss, g = 0.5",
+        "kind": "number",
+        "value": 0.99,
+        "tolerance": 1e-05
+      },
+      {
+        "label": "(b) AdamW, g = 0.5",
+        "kind": "number",
+        "value": 0.989,
+        "tolerance": 1e-05
+      },
+      {
+        "label": "(c) L2 in the loss, g = 0",
+        "kind": "number",
+        "value": 0.99,
+        "tolerance": 1e-05
+      },
+      {
+        "label": "(d) AdamW, g = 0",
+        "kind": "number",
+        "value": 0.999,
+        "tolerance": 1e-05
+      },
+      {
+        "label": "(e) The difference",
+        "kind": "choice",
+        "options": [
+          "AdamW decays weights faster in every case",
+          "With L2 the decay passes through Adam's per-weight normalization, so its strength depends on the gradient history; AdamW shrinks every weight by the same factor",
+          "L2 in the loss never shrinks a weight whose gradient is zero",
+          "The two are the same, since the decay is applied once per step in both"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "On its first step Adam with bias correction moves each weight by \\(\\eta\\cdot\\operatorname{sign}(\\text{gradient})\\): \\(\\hat m/\\sqrt{\\hat v} = g/|g|\\).",
+    "With L2 and \\(g = 0\\), the gradient Adam sees is \\(\\lambda w = 0.1\\)."
+  ],
+  "explanation": "On the first step \\(\\hat m = g'\\) and \\(\\hat v = g'^2\\), so Adam's step is \\(\\eta\\,g'/|g'| = \\pm\\eta\\), whatever the size of the gradient \\(g'\\) it sees.\n\n**(a)** \\(g' = 0.5 + 0.1 = 0.6\\): \\(w = 1 - 0.01 = 0.99\\).\n\n**(b)** Decay: \\(1\\cdot(1 - 0.001) = 0.999\\); then the Adam step: \\(0.999 - 0.01 = 0.989\\).\n\n**(c)** \\(g' = 0 + 0.1\\): the step is still a full \\(\\eta\\): \\(w = 0.99\\). The normalization blows the small decay gradient up to a full step.\n\n**(d)** Only the decay applies: \\(0.999\\).\n\n**(e)** With L2 inside Adam, the decay is divided by \\(\\sqrt{\\hat v}\\): weights with large gradient history are barely regularized, and weights with tiny gradients are decayed hard. AdamW applies the same proportional shrinkage to every weight, which is what weight decay is meant to be, and its \\(\\lambda\\) can be tuned independently of the learning rate's effect on the gradient step.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

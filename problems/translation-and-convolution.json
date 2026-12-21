@@ -1,0 +1,67 @@
+{
+  "id": "translation-and-convolution",
+  "number": 1109,
+  "title": "Translation and Convolution",
+  "statement": "A 1-D convolution and a global max pool, applied to a signal and to the same signal shifted by one position (`torch.roll` moves the last value to the front):\n\n```python\nimport torch\nimport torch.nn.functional as F\nk = torch.tensor([[[1.0, -1.0]]])\nx = torch.tensor([[[0.0, 1.0, 2.0, 0.0, 0.0]]])\nshifted = torch.roll(x, shifts=1, dims=-1)\nprint(F.conv1d(x, k).flatten().tolist())\nprint(F.conv1d(shifted, k).flatten().tolist())\nprint(F.max_pool1d(F.conv1d(x, k), 4).item(), F.max_pool1d(F.conv1d(shifted, k), 4).item())\n```\n\n**(a)** The first line.\n\n**(b)** The second line.\n\n**(c)** The third line.\n\n**(d)** Which statement is right?",
+  "topics": [
+    "CNNs"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Convolution of x",
+        "kind": "vector",
+        "values": [
+          -1,
+          -1,
+          2,
+          0
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Convolution of the shifted x",
+        "kind": "vector",
+        "values": [
+          0,
+          -1,
+          -1,
+          2
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) The two pooled values",
+        "kind": "vector",
+        "values": [
+          2,
+          2
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Which is right?",
+        "kind": "choice",
+        "options": [
+          "Neither is affected by shifts",
+          "Convolution is invariant to shifts",
+          "Max pooling is equivariant and convolution invariant",
+          "Convolution is equivariant (shifting the input shifts the output) and global max pooling makes the result invariant"
+        ],
+        "correct": 3
+      }
+    ]
+  },
+  "hints": [
+    "PyTorch's `conv1d` computes \\(y_i = x_i k_0 + x_{i+1}k_1 = x_i - x_{i+1}\\).",
+    "The shifted signal is \\((0, 0, 1, 2, 0)\\)."
+  ],
+  "explanation": "**(a)** \\(y_i = x_i - x_{i+1}\\) on \\((0, 1, 2, 0, 0)\\): \\((-1, -1, 2, 0)\\).\n\n**(b)** On \\((0, 0, 1, 2, 0)\\): \\((0, -1, -1, 2)\\), the same values one place later.\n\n**(c)** Both maxima are 2.\n\n**(d)** Shifting the input shifts the feature map (equivariance), so a CNN detects a pattern wherever it is; pooling over all positions then discards where, giving invariance.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

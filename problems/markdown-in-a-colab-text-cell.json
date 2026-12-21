@@ -1,0 +1,69 @@
+{
+  "id": "markdown-in-a-colab-text-cell",
+  "number": 1061,
+  "title": "Markdown in a Colab Text Cell",
+  "statement": "Written answers go in Colab text cells, which use Markdown.\n\n**(a)** Which source makes a level-2 heading reading \"Results\"?\n\n**(b)** Which source makes a two-column table (header row `a`, `b`; one data row `1`, `2`)?\n\n**(c)** Which source shows `model.eval()` in a code font inside a sentence?\n\n**(d)** Which source makes the word *important* bold?",
+  "topics": [
+    "Markdown and LaTeX"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "choice",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) A level-2 heading",
+        "kind": "choice",
+        "options": [
+          "`## Results`",
+          "`<h2 Results>`",
+          "`# # Results`",
+          "`##Results`"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "(b) A table",
+        "kind": "choice",
+        "options": [
+          "Three lines: `| a | b |`, then `|---|---|`, then `| 1 | 2 |`",
+          "One line: `[a, b], [1, 2]`",
+          "Two lines: `| a | b |`, then `| 1 | 2 |`",
+          "Three lines: `a b`, then `---`, then `1 2`"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "(c) Code font",
+        "kind": "choice",
+        "options": [
+          "Backticks around it",
+          "Asterisks around it",
+          "Underscores around it",
+          "A `>` at the start of the line"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "(d) Bold",
+        "kind": "choice",
+        "options": [
+          "`**important**`",
+          "`#important#`",
+          "`~~important~~`",
+          "`*important*`"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "A heading needs a space after the `#` signs.",
+    "A Markdown table needs a separator row of dashes under the header."
+  ],
+  "explanation": "**(a)** One `#` per level, then a space: `## Results`. Without the space it is ordinary text.\n\n**(b)** A header row, a separator row `|---|---|` (dashes, optionally with `:` for alignment), then data rows. Without the separator row it is not a table.\n\n**(c)** Backticks make inline code; three backticks on their own lines make a code block.\n\n**(d)** Two asterisks (or underscores) on each side make bold; one makes italic; `~~` strikes through.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

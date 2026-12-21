@@ -1,0 +1,64 @@
+{
+  "id": "lora-counting-and-merging",
+  "number": 1115,
+  "title": "LoRA: Counting and Merging",
+  "statement": "Low-rank adaptation (LoRA) freezes a weight \\(W_0\\in\\mathbb{R}^{d_{\\text{out}}\\times d_{\\text{in}}}\\) and learns \\(B\\in\\mathbb{R}^{d_{\\text{out}}\\times r}\\) and \\(A\\in\\mathbb{R}^{r\\times d_{\\text{in}}}\\), so the layer computes\n\\[y = W_0x + \\frac{\\alpha}{r}\\,BAx.\\]\n\nA transformer has 32 layers, each with query and value projections of size \\(4096\\times4096\\). LoRA with \\(r = 8\\) is applied to both projections in every layer, and nothing else is trained.\n\n**(a)** How many parameters are trained?\n\n**(b)** What percentage is that of the parameters in all the query and value projections?\n\n**(c)** A toy layer has \\(d_{\\text{in}} = d_{\\text{out}} = 2\\), \\(r = 1\\), \\(\\alpha = 2\\), \\(W_0 = I\\), \\(B = \\begin{pmatrix}1\\\\2\\end{pmatrix}\\), \\(A = \\begin{pmatrix}3 & -1\\end{pmatrix}\\). After training, the update is merged into one matrix \\(W\\). Give \\(Wx\\) for \\(x = (1, 1)\\).\n\n**(d)** At most what rank can the learned update \\(\\frac{\\alpha}{r}BA\\) have, for the 4096-wide layers?\n\n**(e)** LoRA usually starts \\(B\\) at zero and \\(A\\) at random values. Why?",
+  "topics": [
+    "low-rank approximation",
+    "network architecture"
+  ],
+  "difficulty": 2,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Trained parameters",
+        "kind": "number",
+        "value": 4194304,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Percentage",
+        "kind": "number",
+        "value": 0.390625,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) Wx",
+        "kind": "vector",
+        "values": [
+          5,
+          9
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) Largest possible rank",
+        "kind": "number",
+        "value": 8,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) Why B starts at zero",
+        "kind": "choice",
+        "options": [
+          "Because a zero matrix makes the forward pass faster",
+          "So that the update stays at rank 0 for the whole of training",
+          "So the adapted model starts out exactly equal to the pretrained one, while A's random values let gradients reach B",
+          "Because A would get no gradient if it started at zero"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "Each adapted matrix adds \\(r(d_{\\text{in}} + d_{\\text{out}})\\) parameters.",
+    "\\(W = W_0 + \\frac{\\alpha}{r}BA\\)."
+  ],
+  "explanation": "**(a)** Each adapted matrix adds \\(8\\cdot(4096+4096) = 65{,}536\\) parameters, and there are \\(32\\cdot2 = 64\\) of them: \\(4{,}194{,}304\\).\n\n**(b)** The projections hold \\(64\\cdot4096^2 = 1{,}073{,}741{,}824\\) parameters, so LoRA trains \\(0.390625\\%\\) as many.\n\n**(c)** \\(BA = \\begin{pmatrix}3&-1\\\\6&-2\\end{pmatrix}\\) and \\(\\alpha/r = 2\\), so \\(W = \\begin{pmatrix}7&-2\\\\12&-3\\end{pmatrix}\\) and \\(Wx = (5, 9)\\). After merging, inference costs nothing extra.\n\n**(d)** \\(BA\\) is a product through an inner dimension of 8, so its rank is at most 8.\n\n**(e)** With \\(B = 0\\) the update is zero, so training starts from the pretrained model's behaviour. The gradient for \\(B\\) is proportional to \\(Ax\\), which is not zero because \\(A\\) is random, so \\(B\\) starts learning at once. (If both were zero, neither would ever get a gradient.)",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

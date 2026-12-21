@@ -1,0 +1,72 @@
+{
+  "id": "causal-self-attention-by-hand",
+  "number": 1124,
+  "title": "Causal Self-Attention by Hand",
+  "statement": "One attention head processes 3 tokens with query, key and value vectors of size \\(d = 2\\):\n\\[Q = \\begin{pmatrix}1&0\\\\0&1\\\\1&1\\end{pmatrix},\\quad K = \\begin{pmatrix}1&0\\\\0&1\\\\1&1\\end{pmatrix},\\quad V = \\begin{pmatrix}1&0\\\\0&2\\\\3&1\\end{pmatrix}\\quad\\text{(row } i \\text{ is token } i).\\]\nThe head computes \\(\\operatorname{softmax}\\big(QK^\\top/\\sqrt d + M\\big)V\\), where the causal mask \\(M\\) is \\(-\\infty\\) above the diagonal (a token may not look at later tokens) and 0 elsewhere.\n\n**(a)** What is the output for token 1?\n\n**(b)** What are token 2's attention weights over tokens 1 and 2?\n\n**(c)** What are token 3's attention weights over tokens 1, 2 and 3?\n\n**(d)** What is the output for token 3?\n\n**(e)** Without the mask, would token 1's output change?",
+  "topics": [
+    "transformers",
+    "softmax and cross-entropy"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Output of token 1",
+        "kind": "vector",
+        "values": [
+          1,
+          0
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(b) Weights of token 2",
+        "kind": "vector",
+        "values": [
+          0.330238,
+          0.669762
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) Weights of token 3",
+        "kind": "vector",
+        "values": [
+          0.24832,
+          0.24832,
+          0.50336
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) Output of token 3",
+        "kind": "vector",
+        "values": [
+          1.7584,
+          1.0
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(e) Token 1 without the mask",
+        "kind": "choice",
+        "options": [
+          "No: the mask only affects the last token",
+          "Yes: it would also attend to tokens 2 and 3"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "Token 1 sees only itself, so its weight on token 1 is 1.",
+    "Token 3's scores are \\((1, 1, 2)/\\sqrt2\\)."
+  ],
+  "explanation": "**(a)** Token 1 can attend only to itself: its output is \\(v_1 = (1, 0)\\).\n\n**(b)** Scores \\((q_2\\cdot k_1, q_2\\cdot k_2)/\\sqrt2 = (0, 1)/\\sqrt2\\). Softmax: \\(1/(1+e^{0.7071}) = 0.3302\\) and \\(0.6698\\).\n\n**(c)** Scores \\((1, 1, 2)/\\sqrt2 = (0.7071, 0.7071, 1.4142)\\). Softmax: \\((0.2483, 0.2483, 0.5034)\\) (more exactly \\(0.24832\\) and \\(0.50336\\)).\n\n**(d)** \\(0.24832\\,(1,0) + 0.24832\\,(0,2) + 0.50336\\,(3,1) = (1.7584, 1.0000)\\).\n\n**(e)** Yes: unmasked, token 1's scores would be \\((1, 0, 1)/\\sqrt2\\) and its output a mix of all three values. The mask is what lets a model trained on whole sequences predict each next token without seeing it.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

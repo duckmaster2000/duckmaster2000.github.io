@@ -1,0 +1,62 @@
+{
+  "id": "the-optimal-gan-discriminator",
+  "number": 1137,
+  "title": "The Optimal GAN Discriminator",
+  "statement": "A GAN trains a discriminator \\(D\\) to maximize\n\\[V(D, G) = \\mathbb E_{x\\sim p_{\\text{data}}}[\\log D(x)] + \\mathbb E_{x\\sim p_g}[\\log(1 - D(x))].\\]\nHere the data are uniform on \\([0, 2]\\) and the generator's samples are uniform on \\([1, 3]\\).\n\n**(a)** For a fixed generator, the best discriminator is \\(D^*(x) = \\dfrac{p_{\\text{data}}(x)}{p_{\\text{data}}(x) + p_g(x)}\\). Show why. What is \\(D^*(1.5)\\)?\n\n**(b)** What is the Jensen–Shannon divergence between the two distributions, in nats?\n\n**(c)** What is \\(V(D^*, G)\\)?\n\n**(d)** What is \\(V(D^*, G)\\) when the generator is perfect (\\(p_g = p_{\\text{data}}\\))?\n\n**(e)** Early in training \\(D\\) easily rejects fakes, \\(D(G(z)) \\approx 0\\). Why do generators usually maximize \\(\\log D(G(z))\\) instead of minimizing \\(\\log(1 - D(G(z)))\\)?",
+  "topics": [
+    "generative models",
+    "probability"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "formula",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) D*(1.5)",
+        "kind": "number",
+        "value": 0.5,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) JSD (nats)",
+        "kind": "number",
+        "value": 0.346574,
+        "tolerance": 0.0005
+      },
+      {
+        "label": "(c) V(D*, G)",
+        "kind": "number",
+        "value": -0.693147,
+        "tolerance": 0.0005
+      },
+      {
+        "label": "(d) V with a perfect generator",
+        "kind": "number",
+        "value": -1.386294,
+        "tolerance": 0.0005
+      },
+      {
+        "label": "(e) The non-saturating loss",
+        "kind": "choice",
+        "options": [
+          "log D is bounded, so it cannot diverge",
+          "It makes the optimal discriminator equal to 1/2 everywhere",
+          "It removes the need for the discriminator",
+          "log(1 − D) is flat near D = 0, so its gradient vanishes exactly when the generator is worst; log D has a large gradient there"
+        ],
+        "correct": 3
+      }
+    ],
+    "text": "For a fixed \\(G\\),\n\\[V = \\int \\big[p_{\\text{data}}(x)\\log D(x) + p_g(x)\\log(1 - D(x))\\big]\\,dx,\\]\nand \\(D(x)\\) can be chosen separately at each \\(x\\). For \\(a, b > 0\\), \\(f(y) = a\\log y + b\\log(1-y)\\) has \\(f'(y) = a/y - b/(1-y) = 0\\) at \\(y = a/(a+b)\\), and \\(f'' < 0\\), so that is the maximum. With \\(a = p_{\\text{data}}(x)\\) and \\(b = p_g(x)\\), \\(D^*(x) = p_{\\text{data}}(x)/(p_{\\text{data}}(x)+p_g(x))\\).\n\nSubstituting,\n\\[V(D^*, G) = \\mathbb E_{p_{\\text{data}}}\\Big[\\log\\frac{p_{\\text{data}}}{p_{\\text{data}}+p_g}\\Big] + \\mathbb E_{p_g}\\Big[\\log\\frac{p_g}{p_{\\text{data}}+p_g}\\Big] = -\\log4 + \\mathrm{KL}(p_{\\text{data}}\\|m) + \\mathrm{KL}(p_g\\|m) = -\\log 4 + 2\\,\\mathrm{JSD},\\]\nwith \\(m = \\tfrac12(p_{\\text{data}} + p_g)\\)."
+  },
+  "hints": [
+    "For each \\(x\\), maximize \\(a\\log y + b\\log(1-y)\\) over \\(y\\in(0,1)\\).",
+    "The mixture \\(m = \\tfrac12(p_{\\text{data}} + p_g)\\) is 0.25 on \\([0,1]\\), 0.5 on \\([1,2]\\) and 0.25 on \\([2,3]\\)."
+  ],
+  "explanation": "**(a)** At \\(x = 1.5\\) both densities are 0.5, so \\(D^* = 0.5\\): the discriminator cannot tell. On \\([0, 1)\\) it is 1 and on \\((2, 3]\\) it is 0.\n\n**(b)** \\(\\mathrm{KL}(p_{\\text{data}}\\|m) = \\int_0^1 0.5\\ln\\frac{0.5}{0.25}dx + \\int_1^2 0.5\\ln\\frac{0.5}{0.5}dx = 0.5\\ln2\\), and the same for \\(p_g\\). So \\(\\mathrm{JSD} = 0.5\\ln2 = 0.3466\\).\n\n**(c)** \\(V(D^*, G) = -\\ln4 + 2\\,\\mathrm{JSD} = -1.3863 + 0.6931 = -0.6931\\). Directly: half the real data gets \\(\\log 1 = 0\\), half gets \\(\\log0.5\\); the same for the fakes; total \\(2\\cdot\\frac12\\ln\\frac12 = -\\ln2\\).\n\n**(d)** \\(\\mathrm{JSD} = 0\\), so \\(V = -\\ln4 = -1.3863\\), its minimum over generators.\n\n**(e)** \\(\\frac{d}{dD}\\log(1-D) = -1/(1-D) \\approx -1\\) near \\(D = 0\\), and through the discriminator's sigmoid the gradient for the generator vanishes. \\(\\frac{d}{dD}\\log D = 1/D\\) is large there, so the generator learns when it most needs to.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

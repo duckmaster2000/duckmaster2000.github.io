@@ -1,0 +1,62 @@
+{
+  "id": "pandas-groupby-and-missing-values",
+  "number": 1079,
+  "title": "pandas: groupby and Missing Values",
+  "statement": "What does this print?\n\n```python\nimport numpy as np\nimport pandas as pd\ndf = pd.DataFrame({\n    \"city\": [\"Austin\", \"Boston\", \"Austin\", \"Boston\", \"Austin\", \"Denver\"],\n    \"temp\": [30.0, 12.0, np.nan, 16.0, 34.0, np.nan],\n})\nprint(df[\"temp\"].isna().sum())\nprint(df.groupby(\"city\")[\"temp\"].mean().round(2).to_dict())\nprint(df.groupby(\"city\")[\"temp\"].count().to_dict())\ndf[\"filled\"] = df[\"temp\"].fillna(df.groupby(\"city\")[\"temp\"].transform(\"mean\"))\nprint(df[\"filled\"].tolist())\n```\n\n**(a)** The first line.\n\n**(b)** The mean temperature of Austin and of Boston.\n\n**(c)** The count for Denver.\n\n**(d)** The `filled` value of the third row (index 2), and whether the last row (Denver) gets a number.",
+  "topics": [
+    "pandas"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Missing temperatures",
+        "kind": "number",
+        "value": 2,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Means of Austin and Boston",
+        "kind": "vector",
+        "values": [
+          32,
+          14
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) Count for Denver",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) filled at index 2",
+        "kind": "number",
+        "value": 32,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Denver's filled value",
+        "kind": "choice",
+        "options": [
+          "It stays NaN: Denver has no temperatures to average",
+          "It becomes 0",
+          "It becomes the overall mean, 23"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "pandas skips NaN in `mean` and `count`.",
+    "`transform('mean')` gives every row its own group's mean."
+  ],
+  "explanation": "**(a)** Two NaN values.\n\n**(b)** Austin: \\((30 + 34)/2 = 32\\) (the NaN is skipped). Boston: \\((12 + 16)/2 = 14\\).\n\n**(c)** `count` counts non-missing values: Denver has 0, and its mean is NaN.\n\n**(d)** Row 2 is Austin, filled with 32. Denver's group mean is NaN, so its row stays NaN: a fallback such as the overall mean is needed for groups with no data.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

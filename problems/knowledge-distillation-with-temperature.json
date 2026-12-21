@@ -1,0 +1,69 @@
+{
+  "id": "knowledge-distillation-with-temperature",
+  "number": 1127,
+  "title": "Knowledge Distillation With Temperature",
+  "statement": "A small student network learns from a large teacher by matching the teacher's softened output distribution. For one input, over 3 classes:\n\\[\\text{teacher logits } (4, 2, 0),\\qquad \\text{student logits } (2, 1, 0),\\qquad \\text{temperature } T = 2.\\]\nThe soft distributions are \\(p^{t} = \\operatorname{softmax}(z^{t}/T)\\) and \\(p^{s} = \\operatorname{softmax}(z^{s}/T)\\), and the distillation loss is \\(L = T^2\\,\\mathrm{KL}(p^{t}\\,\\|\\,p^{s})\\).\n\n**(a)** Give \\(p^t\\).\n\n**(b)** Give \\(p^s\\).\n\n**(c)** What is \\(\\mathrm{KL}(p^t\\,\\|\\,p^s)\\), in nats?\n\n**(d)** What is \\(\\partial L/\\partial z^s_1\\), the derivative with respect to the student's first logit?\n\n**(e)** Why multiply by \\(T^2\\)?",
+  "topics": [
+    "softmax and cross-entropy",
+    "model compression"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) p^t",
+        "kind": "vector",
+        "values": [
+          0.665241,
+          0.244728,
+          0.090031
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(b) p^s",
+        "kind": "vector",
+        "values": [
+          0.50648,
+          0.307196,
+          0.186324
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) KL",
+        "kind": "number",
+        "value": 0.060309,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) ∂L/∂z₁ˢ",
+        "kind": "number",
+        "value": -0.317522,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(e) Why T²",
+        "kind": "choice",
+        "options": [
+          "It makes the soft targets sum to 1",
+          "It cancels the teacher's temperature so only the student's remains",
+          "It turns the KL divergence into a cross-entropy",
+          "The gradient of the softened KL shrinks like 1/T², so T² keeps its size comparable as T changes and next to the ordinary loss"
+        ],
+        "correct": 3
+      }
+    ]
+  },
+  "hints": [
+    "\\(z^t/T = (2, 1, 0)\\) and \\(z^s/T = (1, 0.5, 0)\\).",
+    "\\(\\partial\\,\\mathrm{KL}/\\partial z^s_i = \\frac1T(p^s_i - p^t_i)\\)."
+  ],
+  "explanation": "**(a)** \\(\\operatorname{softmax}(2, 1, 0) = (0.6652, 0.2447, 0.0900)\\). At \\(T = 1\\) the teacher would give \\((0.867, 0.117, 0.016)\\): the temperature exposes how it ranks the wrong classes (\"dark knowledge\").\n\n**(b)** \\(\\operatorname{softmax}(1, 0.5, 0) = (0.5065, 0.3072, 0.1863)\\).\n\n**(c)** \\(\\sum_i p^t_i\\ln(p^t_i/p^s_i) = 0.0603\\).\n\n**(d)** \\(T^2\\cdot\\frac1T(p^s_1 - p^t_1) = 2\\,(0.5065 - 0.6652) = -0.3175\\): the student is pushed to raise its first logit.\n\n**(e)** For large \\(T\\), \\(p^s - p^t \\approx (z^s - z^t)/(nT)\\) after centring, so the KL's gradient is of order \\(1/T^2\\). Multiplying by \\(T^2\\) keeps the soft loss's weight steady when \\(T\\) is tuned, and comparable to the hard-label cross-entropy usually added to it.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

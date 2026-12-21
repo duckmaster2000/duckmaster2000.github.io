@@ -1,0 +1,55 @@
+{
+  "id": "max-pooling-and-its-gradient",
+  "number": 1107,
+  "title": "Max Pooling and Its Gradient",
+  "statement": "A \\(2\\times2\\) max-pooling layer with stride 2 is applied to\n\\[X = \\begin{pmatrix}1&3&2&0\\\\4&2&1&5\\\\0&1&3&2\\\\2&6&1&0\\end{pmatrix}.\\]\n\n**(a)** Give the output, row by row.\n\n**(b)** During backpropagation, the gradient arriving at the output is \\(\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\). How many entries of the gradient with respect to \\(X\\) are non-zero?\n\n**(c)** What is the gradient with respect to \\(X_{2,4}\\) (row 2, column 4, counting from 1)?\n\n**(d)** How many learnable parameters does the pooling layer have?",
+  "topics": [
+    "CNNs",
+    "backpropagation"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Output, row by row",
+        "kind": "vector",
+        "values": [
+          4,
+          5,
+          6,
+          3
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Non-zero gradient entries",
+        "kind": "number",
+        "value": 4,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Gradient at X₂,₄",
+        "kind": "number",
+        "value": 2,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Parameters",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Each output is the maximum of one \\(2\\times2\\) block.",
+    "The gradient flows only to the position of each block's maximum."
+  ],
+  "explanation": "**(a)** Blocks: \\(\\max(1,3,4,2) = 4\\), \\(\\max(2,0,1,5) = 5\\), \\(\\max(0,1,2,6) = 6\\), \\(\\max(3,2,1,0) = 3\\).\n\n**(b)** Each output passes its gradient to the one input that was the maximum: 4 entries; the other 12 get 0.\n\n**(c)** \\(X_{2,4} = 5\\) is the maximum of the top-right block, whose output receives gradient 2.\n\n**(d)** None: pooling has no weights.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

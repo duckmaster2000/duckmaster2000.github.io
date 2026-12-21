@@ -1,0 +1,52 @@
+{
+  "id": "pandas-merge-row-counts",
+  "number": 1081,
+  "title": "pandas: merge Row Counts",
+  "statement": "What does this print?\n\n```python\nimport pandas as pd\norders = pd.DataFrame({\"user\": [1, 1, 2, 3, 3, 3], \"amount\": [5, 7, 2, 9, 1, 4]})\nusers = pd.DataFrame({\"user\": [1, 2, 2, 4], \"country\": [\"US\", \"CA\", \"MX\", \"US\"]})\ninner = orders.merge(users, on=\"user\", how=\"inner\")\nleft = orders.merge(users, on=\"user\", how=\"left\")\nouter = orders.merge(users, on=\"user\", how=\"outer\")\nprint(len(inner), len(left), len(outer))\nprint(left[\"country\"].isna().sum())\n```\n\n**(a)** The three lengths, in order.\n\n**(b)** The number of missing countries in `left`.\n\n**(c)** Why does `inner` have more rows for user 2 than `orders` does?",
+  "topics": [
+    "pandas"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) len(inner), len(left), len(outer)",
+        "kind": "vector",
+        "values": [
+          4,
+          7,
+          8
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Missing countries",
+        "kind": "number",
+        "value": 3,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Extra rows for user 2",
+        "kind": "choice",
+        "options": [
+          "Missing values are counted twice",
+          "inner joins always duplicate rows",
+          "User 2 appears twice in users, so each of its orders is matched with both rows",
+          "pandas sorts the keys and repeats the first"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "A join produces one row per matching pair of rows.",
+    "User 3 has no row in `users`; user 4 has no orders."
+  ],
+  "explanation": "**(a)** Inner: user 1 gives \\(2\\cdot1\\) rows, user 2 gives \\(1\\cdot2\\), user 3 none: 4. Left keeps all orders: \\(2 + 2 + 3 = 7\\) (user 3's three orders get NaN). Outer also keeps user 4 with no order: 8.\n\n**(b)** User 3's three orders.\n\n**(c)** Duplicate keys multiply rows. Checking key uniqueness first (`validate=\"many_to_one\"` in `merge`) catches this, since an unexpected duplicate silently changes sums and averages.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

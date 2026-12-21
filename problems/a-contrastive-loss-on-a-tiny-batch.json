@@ -1,0 +1,61 @@
+{
+  "id": "a-contrastive-loss-on-a-tiny-batch",
+  "number": 1120,
+  "title": "A Contrastive Loss on a Tiny Batch",
+  "statement": "A CLIP-style model embeds 3 images and their 3 captions as unit vectors. Their cosine similarities are \\(S_{ij} = \\text{image}_i\\cdot\\text{caption}_j\\):\n\\[S = \\begin{pmatrix}0.8 & 0.1 & 0.3\\\\ 0.2 & 0.6 & 0.1\\\\ 0.0 & 0.5 & 0.4\\end{pmatrix}.\\]\nWith temperature \\(\\tau = 0.1\\), the logits are \\(S/\\tau\\). The image-to-caption loss is the cross-entropy of each row with the matching caption (the diagonal) as target, averaged over rows; the caption-to-image loss does the same for each column; the training loss is the average of the two.\n\n**(a)** What is the image-to-caption loss?\n\n**(b)** What is the caption-to-image loss?\n\n**(c)** What is the training loss?\n\n**(d)** What is the derivative of the image-to-caption loss with respect to \\(S_{33}\\)?\n\n**(e)** What happens to the per-row softmax as \\(\\tau \\to 0\\)?",
+  "topics": [
+    "softmax and cross-entropy",
+    "representation learning"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Image-to-caption loss",
+        "kind": "number",
+        "value": 0.45018,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(b) Caption-to-image loss",
+        "kind": "number",
+        "value": 0.223333,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) Training loss",
+        "kind": "number",
+        "value": 0.336756,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) ∂L/∂S₃₃",
+        "kind": "number",
+        "value": -2.441256,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(e) As τ → 0",
+        "kind": "choice",
+        "options": [
+          "It is unchanged, since the cosines are already normalized",
+          "It becomes uniform over the captions",
+          "It puts all its weight on the most similar caption, so only the hardest negative matters",
+          "The loss becomes independent of S"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "Row 3's logits are \\((0, 5, 4)\\): its matching caption is not the most similar one.",
+    "For cross-entropy, \\(\\partial L/\\partial \\text{logit}_j = p_j - y_j\\). Then divide by \\(\\tau\\) and by the 3 rows of the average."
+  ],
+  "explanation": "**(a)** Row losses are \\(-\\log\\operatorname{softmax}(S_i/\\tau)_i\\): row 1 has logits \\((8, 1, 3)\\), loss \\(0.0076\\); row 2 has \\((2, 6, 1)\\), loss \\(0.0247\\); row 3 has \\((0, 5, 4)\\), loss \\(1.3182\\). The average is \\(0.4502\\).\n\n**(b)** Columns: \\((8, 2, 0)\\) gives \\(0.0028\\), \\((1, 6, 5)\\) gives \\(0.3182\\), \\((3, 1, 4)\\) gives \\(0.3490\\). The average is \\(0.2233\\).\n\n**(c)** \\((0.4502 + 0.2233)/2 = 0.3368\\).\n\n**(d)** Only row 3 involves \\(S_{33}\\) in this loss. Its softmax gives \\(p_{33} = e^4/(e^0+e^5+e^4) = 0.2676\\), so \\(\\partial L/\\partial S_{33} = \\frac13\\cdot\\frac1\\tau(p_{33}-1) = \\frac{10}{3}(-0.7324) = -2.441\\). Training raises the similarity of the matching pair.\n\n**(e)** The logits are scaled by \\(1/\\tau\\), so the softmax approaches a one-hot vector on the largest similarity. A small temperature concentrates the gradient on the hardest negatives; too small and training becomes unstable. CLIP learns \\(\\tau\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

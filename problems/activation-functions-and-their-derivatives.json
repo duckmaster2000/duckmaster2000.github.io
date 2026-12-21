@@ -1,0 +1,60 @@
+{
+  "id": "activation-functions-and-their-derivatives",
+  "number": 1102,
+  "title": "Activation Functions and Their Derivatives",
+  "statement": "**(a)** What is the derivative of \\(\\tanh\\) at 0?\n\n**(b)** What is the largest value the derivative of the sigmoid takes?\n\n**(c)** What is the derivative of ReLU at \\(x = -1\\)?\n\n**(d)** What does LeakyReLU with slope 0.01 output for \\(x = -2\\)?\n\n**(e)** Why do deep networks use ReLU-like activations in hidden layers rather than the sigmoid?",
+  "topics": [
+    "activation functions",
+    "backpropagation"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) tanh'(0)",
+        "kind": "number",
+        "value": 1,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Largest σ'",
+        "kind": "number",
+        "value": 0.25,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) ReLU'(−1)",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) LeakyReLU(−2)",
+        "kind": "number",
+        "value": -0.02,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(e) Why ReLU",
+        "kind": "choice",
+        "options": [
+          "The sigmoid cannot be differentiated",
+          "Its derivative is 1 for positive inputs, so gradients do not shrink layer after layer as they do with the sigmoid's at most 0.25",
+          "ReLU is bounded between 0 and 1",
+          "ReLU is smooth everywhere"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "\\(\\tanh' = 1 - \\tanh^2\\) and \\(\\sigma' = \\sigma(1-\\sigma)\\)."
+  ],
+  "explanation": "**(a)** \\(1 - \\tanh^2 0 = 1\\).\n\n**(b)** \\(\\sigma(1 - \\sigma)\\) is largest at \\(\\sigma = 0.5\\): 0.25.\n\n**(c)** 0 for negative inputs.\n\n**(d)** \\(0.01\\cdot(-2) = -0.02\\): a small slope keeps \"dead\" units learning.\n\n**(e)** Backpropagation multiplies one activation derivative per layer. With sigmoids each factor is at most 0.25, so gradients vanish in deep stacks; ReLU passes gradients through unchanged where it is active.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

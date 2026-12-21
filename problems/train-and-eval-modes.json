@@ -1,0 +1,62 @@
+{
+  "id": "train-and-eval-modes",
+  "number": 1100,
+  "title": "train() and eval() Modes",
+  "statement": "What does this print?\n\n```python\nimport torch\nimport torch.nn as nn\ntorch.manual_seed(0)\nmodel = nn.Sequential(nn.Dropout(p=0.5))\nx = torch.ones(1, 8)\nmodel.eval()\nprint(model(x).tolist())\nmodel.train()\nout = model(x)\nprint(sorted(set(out.flatten().tolist())))\nbn = nn.BatchNorm1d(2)\nfor _ in range(3):\n    bn(torch.randn(4, 2))\nprint(int(bn.num_batches_tracked))\nbn.eval()\nwith torch.no_grad():\n    bn(torch.randn(4, 2))\nprint(int(bn.num_batches_tracked))\n```\n\n**(a)** The first line, as 8 numbers.\n\n**(b)** The second line: which values can the training-mode output contain?\n\n**(c)** The third line.\n\n**(d)** The fourth line.",
+  "topics": [
+    "PyTorch training",
+    "regularization"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Output in eval mode",
+        "kind": "vector",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Values in training mode",
+        "kind": "vector",
+        "values": [
+          0,
+          2
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Batches tracked",
+        "kind": "number",
+        "value": 3,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) Batches tracked after an eval pass",
+        "kind": "number",
+        "value": 3,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "In training, dropout zeroes each entry with probability \\(p\\) and scales the rest by \\(1/(1-p)\\).",
+    "In eval mode, batch norm uses its running statistics and does not update them."
+  ],
+  "explanation": "**(a)** In eval mode dropout does nothing: all ones.\n\n**(b)** Kept entries are scaled by \\(1/(1-0.5) = 2\\), dropped ones are 0. (Which entries are dropped is random; the expected value stays 1.)\n\n**(c)** Each training-mode forward pass updates batch norm's running mean and variance: 3.\n\n**(d)** Still 3: in eval mode batch norm only uses the stored statistics. Forgetting `model.eval()` before testing makes predictions random (dropout) and batch-dependent (batch norm).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

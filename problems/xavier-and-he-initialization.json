@@ -1,0 +1,54 @@
+{
+  "id": "xavier-and-he-initialization",
+  "number": 1105,
+  "title": "Xavier and He Initialization",
+  "statement": "A linear layer has 256 inputs and 128 outputs. Its inputs are independent, with mean 0 and variance 1, and its weights are independent with mean 0 and variance \\(v\\).\n\n**(a)** What is the variance of one output, \\(z = \\sum_{i=1}^{256} w_ix_i\\), in terms of \\(v\\)? Give its value when the weights are drawn with standard deviation 1.\n\n**(b)** Xavier (Glorot) normal initialization uses standard deviation \\(\\sqrt{2/(n_{\\text{in}}+n_{\\text{out}})}\\). What is it here?\n\n**(c)** He (Kaiming) normal initialization uses \\(\\sqrt{2/n_{\\text{in}}}\\). What is it here?\n\n**(d)** Why does He initialization have the factor 2?",
+  "topics": [
+    "initialization",
+    "network architecture"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Variance with std-1 weights",
+        "kind": "number",
+        "value": 256,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Xavier std",
+        "kind": "number",
+        "value": 0.072169,
+        "tolerance": 1e-05
+      },
+      {
+        "label": "(c) He std",
+        "kind": "number",
+        "value": 0.088388,
+        "tolerance": 1e-05
+      },
+      {
+        "label": "(d) The factor 2",
+        "kind": "choice",
+        "options": [
+          "It doubles the learning rate",
+          "It compensates for dropout",
+          "ReLU zeroes about half its inputs, halving the second moment that reaches the next layer",
+          "It accounts for the bias"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "For independent zero-mean terms, \\(\\operatorname{Var}(\\sum w_ix_i) = \\sum\\operatorname{Var}(w_i)\\operatorname{Var}(x_i)\\)."
+  ],
+  "explanation": "**(a)** \\(256\\,v\\); with \\(v = 1\\), 256. Through 10 such layers the scale would grow by \\(16^{10}\\): the activations explode.\n\n**(b)** \\(\\sqrt{2/384} = 0.0722\\).\n\n**(c)** \\(\\sqrt{2/256} = 0.0884\\).\n\n**(d)** After ReLU, \\(\\mathbb E[\\operatorname{ReLU}(z)^2] = \\tfrac12\\operatorname{Var}(z)\\) for a symmetric \\(z\\). Variance \\(2/n_{\\text{in}}\\) makes up for that, keeping the scale steady from layer to layer. Xavier was derived for activations like tanh that are linear near 0.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

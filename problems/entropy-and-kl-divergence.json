@@ -1,0 +1,50 @@
+{
+  "id": "entropy-and-kl-divergence",
+  "number": 1066,
+  "title": "Entropy and KL Divergence",
+  "statement": "A distribution over three outcomes is \\(p = (0.5, 0.25, 0.25)\\), and \\(u = (\\tfrac13, \\tfrac13, \\tfrac13)\\) is uniform. Use base-2 logarithms (bits).\n\n**(a)** What is the entropy \\(H(p)\\)?\n\n**(b)** What is \\(\\mathrm{KL}(p\\,\\|\\,u)\\)?\n\n**(c)** What is \\(\\mathrm{KL}(u\\,\\|\\,p)\\)?\n\n**(d)** What is the cross-entropy \\(H(p, u) = -\\sum_i p_i\\log_2 u_i\\)?",
+  "topics": [
+    "probability",
+    "information theory"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) H(p)",
+        "kind": "number",
+        "value": 1.5,
+        "tolerance": 1e-06
+      },
+      {
+        "label": "(b) KL(p‖u)",
+        "kind": "number",
+        "value": 0.084963,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) KL(u‖p)",
+        "kind": "number",
+        "value": 0.081704,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) H(p, u)",
+        "kind": "number",
+        "value": 1.584963,
+        "tolerance": 0.0001
+      }
+    ]
+  },
+  "hints": [
+    "\\(\\mathrm{KL}(p\\|q) = \\sum_i p_i\\log_2(p_i/q_i)\\).",
+    "Cross-entropy is entropy plus KL: \\(H(p, u) = H(p) + \\mathrm{KL}(p\\|u)\\)."
+  ],
+  "explanation": "**(a)** \\(0.5\\cdot1 + 0.25\\cdot2 + 0.25\\cdot2 = 1.5\\) bits.\n\n**(b)** \\(\\sum p_i\\log_2(3p_i) = \\log_2 3 - H(p) = 1.58496 - 1.5 = 0.0850\\).\n\n**(c)** \\(\\tfrac13[\\log_2\\tfrac{1/3}{1/2} + 2\\log_2\\tfrac{1/3}{1/4}] = 0.0817\\): KL is not symmetric.\n\n**(d)** \\(\\log_2 3 = 1.5850 = H(p) + \\mathrm{KL}(p\\|u)\\). Minimizing cross-entropy over a model therefore minimizes its KL to the data distribution.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

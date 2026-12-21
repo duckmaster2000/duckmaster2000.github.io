@@ -74,6 +74,139 @@
         "output-distortion-with-a-general-calibration-covariance",
         "a-rank-constrained-approximation-with-a-fractional-answer"
       ]
+    },
+    {
+      "name": "Round 1 topics: Markdown and LaTeX",
+      "problems": [
+        "markdown-in-a-colab-text-cell",
+        "writing-formulas-in-latex"
+      ]
+    },
+    {
+      "name": "Round 1 topics: Math foundations",
+      "problems": [
+        "a-linear-approximation-of-the-sigmoid",
+        "sample-covariance-and-correlation",
+        "eigenvalues-and-a-matrix-power",
+        "entropy-and-kl-divergence",
+        "gradient-and-hessian-of-a-two-variable-function",
+        "maximum-likelihood-estimates",
+        "hoeffding-and-the-size-of-a-test-set",
+        "the-jacobian-of-softmax",
+        "gradient-descent-on-an-ill-conditioned-quadratic",
+        "lagrangian-duality-in-one-dimension"
+      ]
+    },
+    {
+      "name": "Round 1 topics: Python, NumPy, pandas, matplotlib",
+      "problems": [
+        "axis-arguments-in-numpy",
+        "numpy-broadcasting-shapes",
+        "matplotlib-subplots-and-axes",
+        "masks-fancy-indexing-and-views",
+        "mutable-defaults-and-aliasing",
+        "one-hot-encoding-across-train-and-test",
+        "pandas-groupby-and-missing-values",
+        "vectorizing-pairwise-distances",
+        "pandas-merge-row-counts"
+      ]
+    },
+    {
+      "name": "Round 1 topics: Machine learning",
+      "problems": [
+        "counting-fits-in-cross-validation",
+        "regression-metrics-r-squared-mae-and-rmse",
+        "logistic-regression-by-hand",
+        "one-iteration-of-k-means",
+        "k-nearest-neighbours-and-the-choice-of-k",
+        "bagging-and-majority-votes",
+        "naive-bayes-with-laplace-smoothing",
+        "pca-on-two-dimensional-data",
+        "roc-auc-by-counting-pairs",
+        "the-margin-of-a-linear-svm",
+        "adaboost-weights-after-one-round",
+        "lasso-versus-ridge-on-one-weight",
+        "the-bias-variance-trade-off-of-shrinkage"
+      ]
+    },
+    {
+      "name": "Round 1 topics: PyTorch coding",
+      "problems": [
+        "batches-per-epoch",
+        "the-order-of-a-training-step",
+        "crossentropyloss-takes-logits",
+        "parameters-of-a-module-with-a-shared-layer",
+        "tensor-dtypes-and-division",
+        "train-and-eval-modes",
+        "a-training-loop-for-linear-regression"
+      ]
+    },
+    {
+      "name": "Round 1 topics: Deep learning foundations",
+      "problems": [
+        "activation-functions-and-their-derivatives",
+        "early-stopping-from-validation-loss",
+        "a-numerically-stable-softmax",
+        "xavier-and-he-initialization"
+      ]
+    },
+    {
+      "name": "Round 1 topics: CNN basics",
+      "problems": [
+        "a-convolution-by-hand",
+        "max-pooling-and-its-gradient",
+        "one-by-one-convolutions-and-parameter-savings",
+        "translation-and-convolution"
+      ]
+    },
+    {
+      "name": "Round 2 practice: Easy",
+      "problems": [
+        "layer-norm-versus-batch-norm",
+        "perplexity-and-bits-per-character",
+        "relative-scoring-of-an-open-ended-task",
+        "choosing-a-split-by-gini-impurity",
+        "half-precision-and-loss-scaling",
+        "lora-counting-and-merging",
+        "mean-pooling-over-padded-sequences",
+        "pseudo-labels-without-a-validation-set",
+        "shapes-through-a-small-cnn",
+        "warmup-and-cosine-decay"
+      ]
+    },
+    {
+      "name": "Round 2 practice: Medium",
+      "problems": [
+        "a-contrastive-loss-on-a-tiny-batch",
+        "a-sinusoidal-time-embedding",
+        "beam-search-on-a-tiny-model",
+        "byte-pair-encoding-by-hand",
+        "causal-self-attention-by-hand",
+        "checking-a-pinn-residual",
+        "grouped-query-attention-and-the-kv-cache",
+        "knowledge-distillation-with-temperature",
+        "one-graph-convolution-layer",
+        "routing-in-a-mixture-of-experts",
+        "splitting-heads-view-versus-transpose",
+        "the-cost-of-sliding-window-attention",
+        "the-kl-term-of-a-vae",
+        "vanishing-gradients-through-time"
+      ]
+    },
+    {
+      "name": "Round 2 practice: Hard",
+      "problems": [
+        "gauss-newton-for-an-exponential-fit",
+        "one-em-step-for-a-gaussian-mixture",
+        "rotary-position-embeddings",
+        "the-optimal-gan-discriminator",
+        "value-iteration-on-a-tiny-mdp",
+        "weight-decay-in-adam-l2-versus-adamw",
+        "design-a-heavy-tailed-target",
+        "design-recovering-hidden-frequencies",
+        "reinforce-and-the-best-baseline",
+        "the-best-denoiser-for-gaussian-data"
+      ]
     }
   ]
 }

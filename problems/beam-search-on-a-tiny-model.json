@@ -1,0 +1,69 @@
+{
+  "id": "beam-search-on-a-tiny-model",
+  "number": 1122,
+  "title": "Beam Search on a Tiny Model",
+  "statement": "A model generates exactly two tokens from the vocabulary \\(\\{A, B\\}\\). Its probabilities are:\n\n| | first token | second token after A | second token after B |\n|---|--:|--:|--:|\n| \\(P(A)\\) | 0.6 | 0.55 | 0.9 |\n| \\(P(B)\\) | 0.4 | 0.45 | 0.1 |\n\n**(a)** Greedy decoding picks the most likely token at each step. What is the probability of the sequence it returns?\n\n**(b)** Which two-token sequence is the most probable? Write it like `AA`.\n\n**(c)** What is its probability?\n\n**(d)** Does beam search with beam width 2 find it?\n\n**(e)** For a real model with a vocabulary of 50,000 and outputs of 20 tokens, how many sequences would an exhaustive search compare? Give \\(\\log_{10}\\) of the number.\n\n**(f)** Beam search with width 4 on that model scores at most \\(4 \\times 50000\\) continuations per step. At most how many in all, over the 20 steps?",
+  "topics": [
+    "language models",
+    "search"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Greedy sequence's probability",
+        "kind": "number",
+        "value": 0.33,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) Most probable sequence",
+        "kind": "text",
+        "accept": [
+          "BA",
+          "B A",
+          "B, A",
+          "B,A"
+        ]
+      },
+      {
+        "label": "(c) Its probability",
+        "kind": "number",
+        "value": 0.36,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Beam width 2",
+        "kind": "choice",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "(e) log₁₀ of the number of sequences",
+        "kind": "number",
+        "value": 93.9794,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(f) Continuations scored",
+        "kind": "number",
+        "value": 4000000,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Greedy takes A first (0.6), then A again (0.55).",
+    "List all four sequences with their probabilities."
+  ],
+  "explanation": "**(a)** Greedy picks A (0.6), then A (0.55): \\(0.6\\cdot0.55 = 0.33\\).\n\n**(b)–(c)** The four sequences: \\(AA = 0.33\\), \\(AB = 0.27\\), \\(BA = 0.4\\cdot0.9 = 0.36\\), \\(BB = 0.04\\). The best starts with the less likely token: \\(BA\\), 0.36.\n\n**(d)** Yes. Width 2 keeps both A and B after the first step, scores all four continuations and keeps the best, \\(BA\\). (Here width 2 is exhaustive; with a larger vocabulary beam search can still miss the best sequence.)\n\n**(e)** \\(50000^{20}\\): \\(\\log_{10} = 20\\log_{10}50000 = 20\\cdot4.69897 = 93.98\\). Impossible to search, which is why decoding uses greedy, beam search or sampling.\n\n**(f)** \\(20\\cdot4\\cdot50000 = 4{,}000{,}000\\), a bound linear in the length.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}
