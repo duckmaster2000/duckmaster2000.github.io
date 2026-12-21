@@ -389,6 +389,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     N min." (or "later" when GitHub gives no wait), as the hourly limit already did; a real refusal still says what
     the token needs. Teacher page suite: a new step checks four answers (fails on the old code). Nothing left undone.
 
+51. **Teacher page and Problemset, an answer that isn't GitHub's:** on a network that puts its own sign-in page in
+    front of the internet (a café's or a school's), or when an answer was cut off on the way, a request "succeeded"
+    with something that wasn't GitHub's JSON, and the page showed a JavaScript error such as "Cannot read
+    properties of null (reading 'object')". Now it says "GitHub's answer could not be read. Check the internet
+    connection; if this network asks you to sign in on a web page first, do that, then try again." Teacher page
+    suite: a new step tries a sign-in page, a cut-off answer, an answer broken off while read, a good answer and an
+    empty one (the old code gives the JavaScript error for a sign-in page and a cut-off answer). Not done: an answer that is good JSON
+    of the wrong shape (`{}`, say) still ends in a JavaScript error further on; GitHub doesn't send those.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

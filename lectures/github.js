@@ -57,13 +57,20 @@ export class GitHub {
       throw new GitHubError('Could not reach GitHub. Check the internet connection.', 0);
     }
     if (r.status === 204) return null;
+    let text = null;
+    try { text = await r.text(); } catch { /* the answer was cut off */ }
     let data = null;
-    try { data = await r.json(); } catch { /* empty or not JSON */ }
+    try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
     if (r.status === 401 && this.onUnauthorized) this.onUnauthorized();   // the token expired or was revoked
     if (!r.ok) {
       const said = explain(r.status, data, r.headers);
       // a page that borrows another page's sign-in says where to sign in again
       throw new GitHubError(r.status === 401 && this.signInAgain ? `${said} ${this.signInAgain}` : said, r.status);
+    }
+    // a success that isn't GitHub's JSON: a network's sign-in page in its place, or an answer cut off on the way
+    if (text === null || (text && data === null)) {
+      throw new GitHubError("GitHub's answer could not be read. Check the internet connection; if this network " +
+        'asks you to sign in on a web page first, do that, then try again.', 0);
     }
     return data;
   }
