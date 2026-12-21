@@ -7,7 +7,7 @@
 // While a test runs there are no hints and nothing is checked: answers are marked when it is finished.
 
 import {
-  TYPES, LEVELS, MINUTES, loadBank, loadLectures, allTopics, checkable, checkPart,
+  TYPES, LEVELS, ROUNDS, roundOf, MINUTES, loadBank, loadLectures, allTopics, checkable, checkPart,
   partPlaceholder, markdown, solutionHTML, progress, rng, shuffle,
 } from './problems.js';
 
@@ -100,6 +100,13 @@ function formView(q) {
         <p class="hint-line">By time, the test is filled to fit, at ${Object.entries(MINUTES).map(([k, m]) => `${m} min`).join(', ')} a problem from warm-up to very hard, and the clock counts down.</p>
       </fieldset>
       <fieldset>
+        <legend>Round</legend>
+        <div class="segmented" role="radiogroup" aria-label="Round">
+          ${[['0', 'Any round'], ...Object.entries(ROUNDS)].map(([k, t]) =>
+            `<label><input type="radio" name="round" value="${k}"${Number(k) === (Number(saved.round) || 0) ? ' checked' : ''}><span>${t}</span></label>`).join('')}
+        </div>
+      </fieldset>
+      <fieldset>
         <legend>Difficulty</legend>
         <div class="row">
           <label class="check">From <select name="min" class="plain">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}"${Number(k) === (saved.min || 1) ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -133,6 +140,7 @@ function readForm() {
     by: (f.querySelector('input[name="by"]:checked') || {}).value || 'count',
     count: Math.max(1, Math.min(60, Math.round(Number(f.count.value)) || 10)),
     minutes: Math.max(5, Math.min(300, Math.round(Number(f.minutes.value)) || 45)),
+    round: Number((f.querySelector('input[name="round"]:checked') || {}).value) || 0,
     min, max,
     olympiad: f.olympiad.checked,
     unreviewed: f.unreviewed.checked,
@@ -145,6 +153,7 @@ function readForm() {
 // The problems a test may use, best first: [[id, group], ...]; group is the topic it balances under.
 function pool(v) {
   const ok = p => p.difficulty >= v.min && p.difficulty <= v.max
+    && (!v.round || roundOf(p) === v.round)
     && (v.unreviewed || p.status === 'approved')
     && (!v.olympiad || (checkable(p) && p.difficulty >= 2));
   const out = new Map();
@@ -202,7 +211,16 @@ function pick(candidates, { count, minutes, recent = new Set(), seed = Date.now(
   return chosen.sort((a, b) => a.p.difficulty - b.p.difficulty).map(c => c.p.id);
 }
 
+// With a round chosen, the title names it, unless it already does (a folder called "Round 2 practice").
 function titleFor(v) {
+  const base = titleForCover(v);
+  const round = ROUNDS[v.round];
+  if (!round || base.includes(round)) return base;
+  if (base.endsWith(': mock test')) return `${base.slice(0, -': mock test'.length)}: ${round} mock test`;
+  return `${round} ${base[0].toLowerCase()}${base.slice(1)}`;
+}
+
+function titleForCover(v) {
   if (v.cover === 'lectures' && v.chosen.length === 1) return `${(lectures.find(l => l.slug === v.chosen[0]) || {}).title || 'Lecture'}: mock test`;
   if (v.cover === 'topics' && v.chosen.length === 1) return `${v.chosen[0][0].toUpperCase()}${v.chosen[0].slice(1)}: mock test`;
   if (v.cover === 'folders' && v.chosen.length === 1) {
@@ -222,7 +240,7 @@ function make() {
   }
   const candidates = pool(v);
   if (!candidates.length) {
-    say('No problem fits these choices. Widen the difficulty, or include problems whose answers are not checked yet.');
+    say('No problem fits these choices. Choose another round, widen the difficulty, or include problems whose answers are not checked yet.');
     $('made').innerHTML = '';
     return;
   }
@@ -253,7 +271,7 @@ function previewHTML(t, note = '') {
       <h2>${esc(t.title)}</h2>
       <p class="facts">${plural(t.ids.length, 'problem')} · ${t.time ? `${t.time} min time limit` : `about ${est} min, no time limit`} · ${esc([...topics.keys()].slice(0, 6).join(', '))}${topics.size > 6 ? ` and ${topics.size - 6} more topics` : ''}</p>
       ${note ? `<p class="message">${esc(note)}</p>` : ''}
-      <ol>${t.ids.map(id => { const p = bank.get(id); return `<li>${esc(p.title)} <span>${esc(LEVELS[p.difficulty])}</span></li>`; }).join('')}</ol>
+      <ol>${t.ids.map(id => { const p = bank.get(id); return `<li>${esc(p.title)} <span>${esc(ROUNDS[roundOf(p)])} · ${esc(LEVELS[p.difficulty])}</span></li>`; }).join('')}</ol>
       <div class="row">
         <button type="button" class="btn" data-act="start">${same ? 'Continue the test' : 'Start the test'}</button>
         ${same ? '<button type="button" class="btn-quiet bordered" data-act="restart">Start again</button>' : ''}
@@ -348,7 +366,7 @@ function runHTML() {
     <nav class="squares" aria-label="Problems">${run.ids.map((x, k) => `<button type="button" data-act="go" data-k="${k}" class="${answered(x) ? 'answered' : ''}${run.flagged.includes(x) ? ' flagged' : ''}"${k === run.current ? ' aria-current="true"' : ''} aria-label="Problem ${k + 1}${answered(x) ? ', answered' : ''}${run.flagged.includes(x) ? ', flagged' : ''}">${k + 1}</button>`).join('')}</nav>
     <section class="test-q" aria-labelledby="q-title">
       <h2 id="q-title" tabindex="-1">${run.current + 1}. ${esc(p.title)}</h2>
-      <div class="prob-facts"><span class="level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span><span class="sep">·</span>${esc(TYPES[p.type])}<span class="sep">·</span>about ${MINUTES[p.difficulty]} min</div>
+      <div class="prob-facts">${esc(ROUNDS[roundOf(p)])}<span class="sep">·</span><span class="level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span><span class="sep">·</span>${esc(TYPES[p.type])}<span class="sep">·</span>about ${MINUTES[p.difficulty]} min</div>
       <div class="md statement">${markdown(p.statement)}</div>
       <form class="answer" id="answer" autocomplete="off">${inputs}</form>
       <div class="test-nav">

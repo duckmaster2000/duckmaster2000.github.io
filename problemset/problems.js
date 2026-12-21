@@ -8,6 +8,9 @@
 export const TYPES = { number: 'Number', choice: 'Multiple choice', code: 'Code output', formula: 'Formula', explain: 'Explain why' };
 export const SOURCES = { 'hand-written': 'Hand-written', olympiad: 'Past olympiad', ai: 'AI-written' };
 export const LEVELS = { 1: 'Warm-up', 2: 'Easy', 3: 'Medium', 4: 'Hard', 5: 'Very hard' };
+// The USAAIO round a problem prepares for.  A problem without "round" is a Round 1 problem.
+export const ROUNDS = { 1: 'Round 1', 2: 'Round 2', 3: 'Round 3' };
+export const roundOf = p => p.round ?? 1;
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 // Rough minutes a problem takes, by difficulty: used to fit a test into a time limit.
 export const MINUTES = { 1: 2, 2: 3, 3: 5, 4: 8, 5: 12 };
@@ -53,6 +56,7 @@ export function problemError(p, id = p && p.id) {
   for (const k of ['title', 'statement']) if (typeof p[k] !== 'string' || !p[k].trim()) return `“${k}” must be some text`;
   if (!Array.isArray(p.topics) || !p.topics.length || !p.topics.every(t => typeof t === 'string' && t.trim())) return 'give at least one topic';
   if (![1, 2, 3, 4, 5].includes(p.difficulty)) return 'difficulty must be a whole number from 1 to 5';
+  if (p.round !== undefined && ![1, 2, 3].includes(p.round)) return 'round must be 1, 2 or 3';
   if (!TYPES[p.type]) return `type must be one of ${Object.keys(TYPES).join(', ')}`;
   const a = p.answer;
   if (!a || typeof a !== 'object' || !Array.isArray(a.parts ?? [])) return 'the answer must have a list of parts';

@@ -349,7 +349,9 @@ input[type="search"] { padding: 6px 10px; }
 
 .prob-title { flex: 1; min-width: 0; font-size: 0.93rem; line-height: 1.4; }
 
+.prob-round,
 .prob-level { flex: none; font-size: 0.76rem; color: var(--muted); white-space: nowrap; }
+.prob-round { color: var(--faint); }
 
 .prob-mark { flex: none; width: 1em; text-align: center; font-size: 0.85rem; color: var(--faint); }
 .prob-mark.solved { color: var(--ok); }
@@ -596,7 +598,7 @@ input[type="search"] { padding: 6px 10px; }
   .prob-body { padding-left: 0; }
   .part { grid-template-columns: minmax(0, 1fr) auto; }
   .part > label { grid-column: 1 / -1; }
-  .prob-level { display: none; }
+  .prob-round, .prob-level { display: none; }
   .dialog-body { padding: 18px 16px 16px; }
   .danger-zone { padding: 0 16px 16px; }
   .filters select { flex: 1 1 40%; }

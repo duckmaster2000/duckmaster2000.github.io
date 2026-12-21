@@ -6,6 +6,7 @@
     "backpropagation"
   ],
   "difficulty": 1,
+  "round": 1,
   "type": "number",
   "answer": {
     "parts": [

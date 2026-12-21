@@ -3,7 +3,7 @@
 //   ./                     the folders
 //   ?folder=c-<id>         a class folder (problemset/folders.json, the same for everyone)
 //   ?folder=m-<id>         one of your own folders (kept in this browser)
-//   ?all  [&topic=&level=&type=&q=]   the whole bank, filtered
+//   ?all  [&round=&topic=&level=&type=&q=]   the whole bank, filtered
 //   ?lecture=<slug>        the problems attached to a lecture, by section, and related ones
 //   ?set=<id>,<id>&title=  a given list, such as the problems missed in a test
 //   #p-<id>                opens that problem
@@ -12,7 +12,7 @@
 // the Teacher page can also change the class folders and the bank: those changes are commits to the repository.
 
 import {
-  TYPES, LEVELS, SOURCES, loadBank, loadLectures, allTopics, problemError,
+  TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, allTopics, problemError,
   checkPart, partPlaceholder, markdown, solutionHTML, progress,
 } from './problems.js';
 import { editorHTML, wireEditor, readEditor, slugOf } from './editor.js';
@@ -209,7 +209,7 @@ function homeView() {
         <a class="folder-open" href="?all" data-nav>
           <span class="folder-card-name">All problems</span>
           <span class="folder-card-count">${esc(countLine(all.map(p => p.id)))}</span>
-          <span class="folder-card-items" aria-hidden="true"><span>${plural(allTopics(all).length, 'topic')}</span><span>Search and filter by topic, level and type</span></span>
+          <span class="folder-card-items" aria-hidden="true"><span>${plural(allTopics(all).length, 'topic')}</span><span>Search and filter by round, topic, level and type</span></span>
         </a>
       </div>
       ${classFolders.map((f, i) => folderCard(f, 'class', i, classFolders)).join('')}
@@ -265,7 +265,7 @@ function bodyHTML(p) {
   const st = cardState(p.id);
   const parts = p.answer.parts || [];
   const hints = p.hints || [];
-  const facts = [levelTag(p), esc(TYPES[p.type]),
+  const facts = [esc(ROUNDS[roundOf(p)]), levelTag(p), esc(TYPES[p.type]),
     `<span>${p.topics.map(t => `<a href="?all&amp;topic=${encodeURIComponent(t)}" data-nav>${esc(t)}</a>`).join(', ')}</span>`];
   if (isMine(p.id)) facts.push('<span class="tag">Yours</span>');
   else if (p.status !== 'approved') facts.push('<span class="tag" title="The answer has not been checked by a teacher yet">Answer not checked yet</span>');
@@ -305,6 +305,7 @@ function probItem(p, n, ctx = {}) {
         <button type="button" class="prob-toggle" data-act="toggle" data-id="${esc(p.id)}" aria-expanded="${isOpen}" aria-controls="b-${esc(p.id)}">
           <span class="prob-n">${n}</span>
           <span class="prob-title">${esc(p.title)}</span>
+          <span class="prob-round">${esc(ROUNDS[roundOf(p)])}</span>
           <span class="prob-level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span>
           ${mark(p.id)}
         </button>
@@ -410,30 +411,41 @@ function filtered(q) {
   const text = (q.get('q') || '').trim().toLowerCase();
   const topic = q.get('topic') || '';
   const level = Number(q.get('level')) || 0;
+  const round = Number(q.get('round')) || 0;
   const type = q.get('type') || '';
   const unsolved = q.get('unsolved') === '1';
   const done = progress.all();
   return allProblems().filter(p => (!topic || p.topics.includes(topic))
+    && (!round || roundOf(p) === round)
     && (!level || p.difficulty === level)
     && (!type || p.type === type)
     && (!unsolved || !(done[p.id] && done[p.id].state === 'solved'))
     && (!text || `${p.title}\n${p.statement}\n${p.topics.join(' ')}`.toLowerCase().includes(text)))
-    .sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));
+    .sort((a, b) => roundOf(a) - roundOf(b) || a.difficulty - b.difficulty || a.title.localeCompare(b.title));
+}
+
+// The heading of the filtered list: the topic, else the round, else all problems.
+function listTitle(q) {
+  const topic = q.get('topic') || '';
+  const round = ROUNDS[q.get('round')];
+  if (topic) return `${topic[0].toUpperCase()}${topic.slice(1)}${round ? ` · ${round}` : ''}`;
+  return round ? `${round} problems` : 'All problems';
 }
 
 function allView(q) {
   const topic = q.get('topic') || '';
-  document.title = `${topic ? `${topic[0].toUpperCase()}${topic.slice(1)}` : 'All problems'} · Problemset`;
+  const title = listTitle(q);
+  document.title = `${title} · Problemset`;
   const all = allProblems();
   const topics = allTopics(all);
   const list = filtered(q);
   const ids = list.map(p => p.id);
   return `<a class="back-link" href="./" data-nav>← Problemset</a>
     <div class="folder-title-row">
-      <h1 class="folder-title" tabindex="-1">${topic ? esc(topic[0].toUpperCase() + topic.slice(1)) : 'All problems'}</h1>
+      <h1 class="folder-title" tabindex="-1">${esc(title)}</h1>
       <span class="folder-title-count" id="shown-count">${list.length === all.length ? esc(countLine(ids)) : `${list.length} of ${all.length} problems`}</span>
       <span class="folder-actions">
-        <a class="btn-quiet bordered" id="test-these" href="${esc(testLink(ids, topic || 'Practice test'))}"${list.length ? '' : ' hidden'}>Test yourself on these</a>
+        <a class="btn-quiet bordered" id="test-these" href="${esc(testLink(ids, title === 'All problems' ? 'Practice test' : title))}"${list.length ? '' : ' hidden'}>Test yourself on these</a>
         ${mode()}
       </span>
     </div>
@@ -441,6 +453,7 @@ function allView(q) {
     <p class="ps-flash message" hidden></p>
     <form class="filters" id="filters" role="search">
       <input type="search" name="q" value="${esc(q.get('q') || '')}" placeholder="Search problems" aria-label="Search problems">
+      <select name="round" aria-label="Round"><option value="">Every round</option>${Object.entries(ROUNDS).map(([k, v]) => `<option value="${k}"${k === q.get('round') ? ' selected' : ''}>${v}</option>`).join('')}</select>
       <select name="topic" aria-label="Topic"><option value="">Every topic</option>${topics.map(t => `<option${t === topic ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <select name="level" aria-label="Difficulty"><option value="">Any difficulty</option>${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}"${k === q.get('level') ? ' selected' : ''}>${v}</option>`).join('')}</select>
       <select name="type" aria-label="Type"><option value="">Any type</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${k === q.get('type') ? ' selected' : ''}>${v}</option>`).join('')}</select>
@@ -459,11 +472,11 @@ function applyFilters() {
   const total = allProblems().length;
   $('results').innerHTML = list.length ? probList(list) : '<p class="ps-quiet">No problem matches. Try fewer filters.</p>';
   $('shown-count').textContent = list.length === total ? countLine(list.map(p => p.id)) : `${list.length} of ${total} problems`;
-  const topic = q.get('topic') || '';
+  const title = listTitle(q);
   $('test-these').hidden = !list.length;
-  $('test-these').href = testLink(list.map(p => p.id), topic || 'Practice test');
-  const h = document.querySelector('.folder-title');
-  h.textContent = topic ? topic[0].toUpperCase() + topic.slice(1) : 'All problems';
+  $('test-these').href = testLink(list.map(p => p.id), title === 'All problems' ? 'Practice test' : title);
+  document.querySelector('.folder-title').textContent = title;
+  document.title = `${title} · Problemset`;
 }
 
 let manifests = new Map();
@@ -658,6 +671,7 @@ function addDialog(ref) {
       <div id="pick">
         <div class="filters compact">
           <input type="search" id="pick-q" placeholder="Search" aria-label="Search">
+          <select id="pick-round" aria-label="Round"><option value="">Every round</option>${Object.entries(ROUNDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
           <select id="pick-topic" aria-label="Topic"><option value="">Every topic</option>${topics.map(t => `<option>${esc(t)}</option>`).join('')}</select>
           <select id="pick-level" aria-label="Difficulty"><option value="">Any difficulty</option>${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
         </div>
@@ -675,15 +689,16 @@ function addDialog(ref) {
       const q = d.querySelector('#pick-q').value.trim().toLowerCase();
       const t = d.querySelector('#pick-topic').value;
       const lv = Number(d.querySelector('#pick-level').value) || 0;
-      const list = pool.filter(p => (!t || p.topics.includes(t)) && (!lv || p.difficulty === lv)
+      const r = Number(d.querySelector('#pick-round').value) || 0;
+      const list = pool.filter(p => (!t || p.topics.includes(t)) && (!lv || p.difficulty === lv) && (!r || roundOf(p) === r)
         && (!q || `${p.title}\n${p.statement}`.toLowerCase().includes(q)))
-        .sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));
+        .sort((a, b) => roundOf(a) - roundOf(b) || a.difficulty - b.difficulty || a.title.localeCompare(b.title));
       d.querySelector('#pick-list').innerHTML = list.map(p => {
         const has = inFolder.has(p.id);
         return `<li><label class="pick${has ? ' has' : ''}">
           <input type="checkbox" value="${esc(p.id)}"${has || chosen.has(p.id) ? ' checked' : ''}${has ? ' disabled' : ''}>
           <span class="pick-title">${esc(p.title)}${isMine(p.id) ? ' <span class="tag">Yours</span>' : ''}</span>
-          <span class="pick-meta">${has ? 'In this folder' : `${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}`}</span>
+          <span class="pick-meta">${has ? 'In this folder' : `${esc(ROUNDS[roundOf(p)])} · ${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}`}</span>
         </label></li>`;
       }).join('') || '<li class="ps-quiet">Nothing matches.</li>';
     };
@@ -693,7 +708,7 @@ function addDialog(ref) {
     };
     draw();
     count();
-    for (const id of ['pick-q', 'pick-topic', 'pick-level']) d.querySelector(`#${id}`).addEventListener('input', draw);
+    for (const id of ['pick-q', 'pick-round', 'pick-topic', 'pick-level']) d.querySelector(`#${id}`).addEventListener('input', draw);
     d.querySelector('#pick-list').addEventListener('change', e => {
       if (e.target.checked) chosen.add(e.target.value); else chosen.delete(e.target.value);
       count();

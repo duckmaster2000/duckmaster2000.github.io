@@ -6,6 +6,7 @@
     "optimization"
   ],
   "difficulty": 3,
+  "round": 1,
   "type": "number",
   "answer": {
     "parts": [

@@ -6,6 +6,7 @@
     "PyTorch autograd"
   ],
   "difficulty": 3,
+  "round": 1,
   "type": "code",
   "answer": {
     "parts": [
