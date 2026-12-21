@@ -9,6 +9,7 @@
     "least squares"
   ],
   "difficulty": 3,
+  "round": 1,
   "type": "formula",
   "answer": {
     "parts": [],

@@ -703,8 +703,15 @@ h1, h2, h3, p { margin: 0; }
 .sheet.wide { width: min(860px, calc(100vw - 24px)); }
 .sheet::backdrop { background: rgba(8, 8, 7, 0.7); }
 .sheet-body { padding: 18px 20px 20px; display: flex; flex-direction: column; max-height: calc(100vh - 34px); }
-.sheet-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.sheet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .sheet-title { font-family: var(--serif); font-weight: 600; font-size: 1.3rem; }
+/* Model / Whole process switch in the code window */
+.seg { display: inline-flex; margin-left: 10px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 7px; }
+.seg button { padding: 4px 10px; border-radius: 5px; color: var(--muted); font-size: 0.82rem; font-weight: 500; }
+.seg button:hover { color: var(--ink-2); }
+.seg button[aria-pressed="true"] { background: var(--bg-hover); color: var(--ink); }
+.code-note { margin: -4px 0 10px; font-size: 0.82rem; color: var(--muted); }
+.code-note:empty { display: none; }
 .code {
   margin: 0;
   flex: 1;

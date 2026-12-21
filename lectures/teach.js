@@ -5,7 +5,7 @@
 import { GitHub, GitHubError } from './github.js';
 import { inspectLecture, unpackBundle, readMeta, planUpload, exportLecture, exportable, readTemplate, fillTemplate, lectureClass,
          slugify, LECTURES_DIR, SLUG_RE } from './lecture-file.js';
-import { loadBank, allTopics, LEVELS } from '../problemset/problems.js';
+import { loadBank, allTopics, LEVELS, ROUNDS, roundOf } from '../problemset/problems.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -422,7 +422,7 @@ async function showProblems(row, lec) {
     box.querySelector('.attached').innerHTML = list.map((x, k) => {
       const p = bank.get(x.id);
       return `<li>
-        <span class="t">${p ? `${p.number ? `${p.number}. ` : ''}${esc(p.title)}` : `<code>${esc(x.id)}</code> <span class="help">not on the website yet</span>`}${p ? `<span class="slug">${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}</span>` : ''}</span>
+        <span class="t">${p ? `${p.number ? `${p.number}. ` : ''}${esc(p.title)}` : `<code>${esc(x.id)}</code> <span class="help">not on the website yet</span>`}${p ? `<span class="slug">${esc(ROUNDS[roundOf(p)])} · ${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}</span>` : ''}</span>
         ${sectionPicker(x, k)}
         <span class="moves">
           <button class="btn-quiet" type="button" data-move="${k}" data-by="-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>↑</button>
@@ -436,9 +436,9 @@ async function showProblems(row, lec) {
     const have = new Set(list.map(x => x.id));
     const found = [...bank.values()].filter(p => !have.has(p.id) && (!t || p.topics.includes(t))
       && (!q || String(p.number) === q || `${p.title}\n${p.statement}\n${p.topics.join(' ')}`.toLowerCase().includes(q)))
-      .sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));
+      .sort((a, b) => roundOf(a) - roundOf(b) || a.difficulty - b.difficulty || a.title.localeCompare(b.title));
     box.querySelector('.bank-list').innerHTML = found.slice(0, 40).map(p => `<li>
-        <span class="t">${p.number ? `${p.number}. ` : ''}${esc(p.title)}<span class="slug">${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}${p.status === 'approved' ? '' : ' · answer not checked yet'}</span></span>
+        <span class="t">${p.number ? `${p.number}. ` : ''}${esc(p.title)}<span class="slug">${esc(ROUNDS[roundOf(p)])} · ${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}${p.status === 'approved' ? '' : ' · answer not checked yet'}</span></span>
         <button class="btn-quiet bordered" type="button" data-add="${esc(p.id)}">Attach</button>
       </li>`).join('') + (found.length > 40 ? `<li class="help">and ${found.length - 40} more: narrow the search.</li>` : '')
       || '<li class="help">Nothing in the bank matches.</li>';

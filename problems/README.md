@@ -21,6 +21,7 @@ warning naming the file and what is wrong.
   "statement": "A model has loss \\(L(w)=(w-3)^2\\) and starts at \\(w=0\\). ...",
   "topics": ["optimization"],
   "difficulty": 1,
+  "round": 1,
   "type": "number",
   "answer": {
     "parts": [
@@ -44,6 +45,7 @@ warning naming the file and what is wrong.
 | `statement` | The problem, in Markdown (below). |
 | `topics` | At least one topic. Tests balance by topic, and results link weak topics to practice and to lectures. Reuse the topics already in the bank where you can. |
 | `difficulty` | 1 Warm-up, 2 Easy, 3 Medium, 4 Hard, 5 Very hard. A timed test counts 2, 3, 5, 8 and 12 minutes for them. |
+| `round` | The USAAIO round the problem prepares for: 1, 2 or 3. A problem without it counts as Round 1. Practice, folders and mock tests can be filtered by round. |
 | `type` | `number`, `choice`, `code` (what code prints), `formula` or `explain`. It describes the problem; how it is marked comes from `answer`. |
 | `answer` | Parts the site can check, a model answer `text`, or both (below). |
 | `hints` | Optional, gentlest first. Practice shows them one at a time; tests never do. |

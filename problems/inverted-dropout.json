@@ -8,6 +8,7 @@
     "probability"
   ],
   "difficulty": 2,
+  "round": 1,
   "type": "number",
   "answer": {
     "parts": [

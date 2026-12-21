@@ -1,6 +1,6 @@
 // The form for writing or changing a problem, used on the Problemset tab.
 
-import { TYPES, SOURCES, LEVELS, parseNumber, parseVector, problemError, markdown } from './problems.js';
+import { TYPES, SOURCES, LEVELS, ROUNDS, roundOf, parseNumber, parseVector, problemError, markdown } from './problems.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KINDS = { number: 'Number', vector: 'List of numbers', choice: 'Multiple choice', text: 'Word or phrase' };
@@ -41,7 +41,7 @@ function partRow(part = { kind: 'number' }) {
 
 // p: the problem to change, or null for a new one.  bank: also ask for source and status (a teacher saving to the bank).
 export function editorHTML(p, { topics = [], bank = false, canChooseBank = false } = {}) {
-  const v = p || { title: '', statement: '', topics: [], difficulty: 2, type: 'number', answer: { parts: [] }, hints: [], explanation: '', source: 'hand-written', status: 'approved' };
+  const v = p || { title: '', statement: '', topics: [], difficulty: 2, round: 1, type: 'number', answer: { parts: [] }, hints: [], explanation: '', source: 'hand-written', status: 'approved' };
   const parts = v.answer.parts || [];
   return `<form class="editor" novalidate>
     <label class="field"><span>Title</span><input name="title" type="text" value="${esc(v.title)}" maxlength="120" required></label>
@@ -61,6 +61,12 @@ export function editorHTML(p, { topics = [], bank = false, canChooseBank = false
       <span class="field-label">Difficulty</span>
       <div class="segmented" role="radiogroup" aria-label="Difficulty">${Object.entries(LEVELS).map(([k, t]) =>
         `<label><input type="radio" name="difficulty" value="${k}"${Number(k) === v.difficulty ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
+    </div>
+    <div class="field">
+      <span class="field-label">Round</span>
+      <div class="segmented" role="radiogroup" aria-label="Round">${Object.entries(ROUNDS).map(([k, t]) =>
+        `<label><input type="radio" name="round" value="${k}"${Number(k) === roundOf(v) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
+      <small>The USAAIO round the problem prepares for.</small>
     </div>
     <fieldset class="field parts-edit">
       <legend class="field-label">Answers the site can check</legend>
@@ -186,6 +192,7 @@ export function readEditor(form, base, id) {
     statement: val('statement').trim(),
     topics: [...new Set(val('topics').split(',').map(s => s.trim()).filter(Boolean))],
     difficulty: Number((form.querySelector('[name="difficulty"]:checked') || {}).value),
+    round: Number((form.querySelector('[name="round"]:checked') || {}).value) || 1,
     type: val('type'),
     answer,
     hints: val('hints').split('\n').map(s => s.trim()).filter(Boolean),
