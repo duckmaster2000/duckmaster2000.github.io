@@ -747,6 +747,16 @@ pre.sample .cm { color: var(--faint); }
 .attach-find input { flex: 1; min-width: 0; }
 .attach ul.bank-list { max-height: 300px; overflow-y: auto; border-top: 1px solid var(--line); }
 
+.file-pick #from-template { margin-left: auto; white-space: nowrap; }
+
+/* a lecture's details: check, draft, export */
+.tools .facts { margin: 0 0 12px; color: var(--ink-2); }
+.tools .tool { padding: 12px 0 2px; border-top: 1px solid var(--line); }
+.tools .tool .help { margin: 4px 0 10px; max-width: 66ch; }
+.tools .tool .row { margin-bottom: 10px; }
+.tools .picks { gap: 6px 18px; }
+.tools .tool .field { max-width: 22em; margin-bottom: 10px; }
+
 .runs { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
 .runs li { display: flex; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
 .runs li .state { min-width: 5.5em; }
@@ -786,6 +796,8 @@ pre.sample .cm { color: var(--faint); }
   .attach li { flex-wrap: wrap; }
   .attach li .t { flex-basis: 100%; }
   .attach li select { flex: 1; max-width: none; }
+  .file-pick { flex-wrap: wrap; }
+  .file-pick #from-template { margin-left: -9px; }
 }
 
 /* ------------------------------------------------- inside a lesson (&embed=1) */

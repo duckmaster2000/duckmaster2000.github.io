@@ -310,6 +310,69 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(p.returncode, 1)
         self.assertIn("no lecture folder called 'nope'", p.stdout)
 
+    def test_render_runs_publish_and_name_no_tool_job(self):
+        p, o = self.run_site("plan")
+        self.assertEqual((o["publish"], o["tool"], o["tool_count"]), ("true", "[]", "0"))
+
+    def test_check_and_draft_plans(self):
+        def tool(**env):
+            p, o = self.run_site("plan", **env)
+            return p, o
+        p, _ = tool(MODE="check")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("Name the lecture to check", p.stdout)
+        p, _ = tool(MODE="sing", LECTURE=DEMO)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("render, check or draft", p.stdout)
+        self.set_meta(DEMO, website=False)            # a lecture need not be on the website to be checked
+        p, o = tool(MODE="check", LECTURE=DEMO)
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertEqual((o["count"], o["matrix"], o["publish"], o["tool_count"]), ("0", "[]", "false", "1"))
+        job = json.loads(o["tool"])[0]
+        self.assertEqual((job["slug"], job["mode"], job["verb"], job["quality"]), (DEMO, "check", "Check", "l"))
+        p, o = tool(MODE="draft", LECTURE=DEMO, BEATS=" 1, 2 ", QUALITY="m")
+        self.assertEqual(p.returncode, 0, p.stdout)
+        job = json.loads(o["tool"])[0]
+        self.assertEqual((job["mode"], job["beats"], job["scenes"], job["quality"], job["verb"]), ("draft", "1,2", "", "m", "Draft of"))
+        scene = json.loads(self.meta(DEMO).read_text())["scene"]
+        p, o = tool(MODE="draft", LECTURE=DEMO, SCENES=scene)
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertEqual(json.loads(o["tool"])[0]["scenes"], scene)
+        for env, words in ((dict(BEATS="two"), "Beats are numbers"), (dict(SCENES="Nope"), "has no scene called Nope"),
+                           (dict(SCENES="a b;c"), "Scenes are class names"), (dict(QUALITY="z"), "must be l, m, h or p")):
+            p, _ = tool(MODE="draft", LECTURE=DEMO, **env)
+            self.assertEqual(p.returncode, 1, env)
+            self.assertIn(words, p.stdout)
+        self.add_lecture("bad_meta", BROKEN, scene="")
+        p, _ = tool(MODE="check", LECTURE="bad_meta")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("does not name the lecture's class", p.stdout)
+
+    def test_a_tool_request_is_checked_again_when_it_runs(self):
+        p, _ = self.run_site("tool", DEMO, MODE="draft", BEATS="1;rm")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("bad tool request", p.stderr)
+
+    @unittest.skipUnless(MANIM_PYTHON and Path(MANIM_PYTHON).exists(), "set MANIM_PYTHON to a Python with manim")
+    def test_real_check_and_draft(self):
+        p, _ = self.run_site("tool", DEMO, MODE="check", python=MANIM_PYTHON)
+        self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
+        self.assertIn("::notice title=The lecture builds::All 1 scene of", p.stdout)
+        self.add_lecture("broken_one", BROKEN)
+        p, _ = self.run_site("tool", "broken_one", MODE="check", python=MANIM_PYTHON)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("::error title=BrokenLecture does not build::BrokenLecture: ValueError: deliberate mistake", p.stdout)
+        p, _ = self.run_site("tool", DEMO, MODE="draft", BEATS="1", python=MANIM_PYTHON)
+        self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
+        clips = list((self.repo / "out" / "draft" / DEMO).glob("*.mp4"))
+        self.assertEqual(len(clips), 1, clips)
+        self.assertGreater(clips[0].stat().st_size, 1000)
+        self.assertIn("::notice title=Draft ready::1 video", p.stdout)
+        p, _ = self.run_site("tool", "broken_one", MODE="draft", python=MANIM_PYTHON)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("::error title=The draft of broken_one did not render::", p.stdout)
+        self.assertIn("deliberate mistake", p.stdout)
+
     def test_unsafe_tar_is_refused(self):
         job = self.plan()[DEMO]
         self.fake_render(DEMO, job)

@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const ENGINE = join(REPO, 'manim-teaching');
-const { inspectLecture, unpackBundle, planUpload, slugify, LectureFileProblem, LECTURES_DIR } =
-  await import(join(REPO, 'lectures', 'lecture-file.js'));
+const { inspectLecture, unpackBundle, planUpload, slugify, LectureFileProblem, LECTURES_DIR, exportLecture: exportInBrowser,
+        exportable, pyRepr, readTemplate, fillTemplate, lectureClass } = await import(join(REPO, 'lectures', 'lecture-file.js'));
 
 const tmp = mkdtempSync(join(tmpdir(), 'lecture_file_test_'));
 let passed = 0;
@@ -160,6 +160,85 @@ i = inspect_file(Path(sys.argv[1])); print(json.dumps({k: i[k] for k in ('slug',
     const text = readFileSync(exportLecture(ENGINE, 'gradient_descent_intro'), 'utf8');
     const broken = text.replace(/^PAYLOAD = \(\n    '(.)/m, "PAYLOAD = (\n    'A$1");
     await assert.rejects(unpackBundle(inspectLecture('x.lecture.py', broken)), /damaged/);
+  });
+
+  // The teacher page's Export: the lecture's files, as the repository holds them -> one .py file
+  async function browserExport(slug, meta, name) {
+    const files = new Map();
+    const dir = join(ENGINE, 'lectures', slug);
+    for (const [rel, data] of walk(dir)) if (exportable(rel)) files.set(`${slug}/${rel}`, new Uint8Array(data));
+    const text = await exportInBrowser(slug, meta || JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')), files, name);
+    const file = join(tmp, name || `${slug}.lecture.py`);
+    writeFileSync(file, text);
+    return { file, text, files };
+  }
+
+  const strings = source => JSON.parse(execFileSync('python3', ['-c', `import sys, ast, json
+tree = ast.parse(sys.stdin.read())
+print(json.dumps([n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]))`],
+    { input: source, encoding: 'utf8' }));
+
+  await test('an export made in the browser is the one Python makes, apart from the compressed bytes', async () => {
+    for (const slug of ['gradient_descent_intro', 'linear_regression']) {
+      const { text } = await browserExport(slug);
+      const theirs = readFileSync(exportLecture(ENGINE, slug), 'utf8');
+      const strip = t => t.replace(/^PAYLOAD = \(\n[\s\S]*?\n\)$/m, 'PAYLOAD');
+      assert.equal(strip(text), strip(theirs), slug);
+    }
+  });
+
+  await test('Python imports an export made in the browser, and its own unpacker reads it', async () => {
+    const { file, files } = await browserExport('gradient_descent_intro');
+    const theirs = pythonImport(file, 'gradient_descent_intro');
+    for (const [rel, data] of files) assert.ok(Buffer.compare(Buffer.from(data), theirs.get(rel)) === 0, rel);
+    const unpacked = JSON.parse(py(`import runpy, sys, json
+ns = runpy.run_path(sys.argv[1], run_name='exported')
+print(json.dumps(sorted(ns['_unpack']())))`, file));
+    assert.deepEqual(unpacked, [...files.keys()].sort());
+    const again = await unpackBundle(inspectLecture('x.lecture.py', readFileSync(file, 'utf8')));
+    assert.deepEqual([...again.keys()].sort(), [...files.keys()].sort());
+  });
+
+  await test('titles and descriptions with quotes, backslashes and accents survive an export', async () => {
+    const meta = { title: `It's "x" \\ y """ ü — π`, author: "O'Brien \\n", description: 'Line one\nline "two" """ ' + 'word '.repeat(40),
+                   scenes: ['A', "B'C"] };
+    const { file, text } = await browserExport('gradient_descent_intro', meta, 'odd.lecture.py');
+    strings(text);  // the file parses
+    const info = JSON.parse(py(`import sys, json; from pathlib import Path; from app.lecture_io import inspect_file
+i = inspect_file(Path(sys.argv[1])); print(json.dumps({k: i[k] for k in ('title', 'author', 'scenes')}))`, file));
+    assert.equal(info.title, meta.title);
+    assert.equal(info.author, meta.author);
+    assert.deepEqual(info.scenes, meta.scenes);
+    const mine = inspectLecture('odd.lecture.py', text);
+    assert.equal(mine.title, meta.title);
+    assert.deepEqual(mine.scenes, meta.scenes);
+    for (const t of ['', 'a', "'", '"', `'"`, '\\', '\t\x7f\u2028é', '😀']) {
+      assert.equal(JSON.parse(py('import sys, ast, json; print(json.dumps(ast.literal_eval(sys.argv[1])))', pyRepr(t))), t, t);
+      assert.equal(py('import sys; print(repr(sys.argv[1]), end="")', t), pyRepr(t), `repr of ${JSON.stringify(t)}`);
+    }
+  });
+
+  await test("a new lecture from the template is the file Python's new_lecture() writes", () => {
+    const template = readTemplate(readFileSync(join(ENGINE, 'tools', 'scaffold.py'), 'utf8'));
+    assert.equal(template, py(`from pathlib import Path; import ast
+tree = ast.parse(Path('tools/scaffold.py').read_text())
+print(next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == 'TEMPLATE'), end='')`));
+    const made = fillTemplate(template, { title: 'Bias and Variance', slug: 'bias_variance', author: 'Ada' });
+    const theirs = py(`import sys, tempfile, types; from pathlib import Path
+d = Path(tempfile.mkdtemp())
+paths = types.ModuleType('utils.paths'); paths.lecture_dir = lambda slug: d / slug   # the real one needs manim
+sys.modules['utils'] = types.ModuleType('utils'); sys.modules['utils.paths'] = paths
+import tools.scaffold as s
+print((s.new_lecture('bias_variance', 'Bias and Variance', 'Ada') / 'lecture.py').read_text(), end='')`);
+    assert.equal(made, theirs);
+    assert.equal(lectureClass('bias_variance'), 'BiasVarianceLecture');
+    const info = inspectLecture('bias_variance.py', made);
+    assert.deepEqual(info.scenes, ['BiasVarianceLecture']);
+    assert.equal(info.title, 'Bias and Variance');
+    // quotes and backslashes in the title cannot break the Python
+    const found = strings(fillTemplate(template, { title: 'The "best" C:\\N{x} fit', slug: 'odd', author: '' }));
+    assert.ok(found.includes('The "best" C:\\N{x} fit'), 'the title is in the file exactly');
+    assert.ok(found.includes('Your Name'), 'an empty author becomes Your Name, as in Python');
   });
 
   console.log(`\n${passed} passed`);

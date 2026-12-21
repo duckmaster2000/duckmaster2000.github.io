@@ -83,10 +83,15 @@ export class GitHub {
     return tree.tree.filter(e => e.type === 'blob');
   }
 
-  async text(blobSha) {
+  async bytes(blobSha) {
+    if (blobSha === EMPTY_BLOB) return new Uint8Array(0);
     const blob = await this.req('GET', this.repoPath(`/git/blobs/${blobSha}`));
     const bin = atob(blob.content.replace(/\n/g, ''));
-    return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+    return Uint8Array.from(bin, c => c.charCodeAt(0));
+  }
+
+  async text(blobSha) {
+    return new TextDecoder().decode(await this.bytes(blobSha));
   }
 
   // One commit on `branch`: changes = Map(path -> text | Uint8Array | null to delete);
@@ -151,6 +156,12 @@ export class GitHub {
   async jobs(runId) {
     const data = await this.req('GET', this.repoPath(`/actions/runs/${runId}/jobs?per_page=50`));
     return data.jobs;
+  }
+
+  // The files a run kept (a draft's videos): [{id, name, size_in_bytes, expired}]
+  async artifacts(runId) {
+    const data = await this.req('GET', this.repoPath(`/actions/runs/${runId}/artifacts?per_page=50`));
+    return data.artifacts;
   }
 
   annotations(jobId) { return this.req('GET', this.repoPath(`/check-runs/${jobId}/annotations`)); }

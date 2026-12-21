@@ -2,10 +2,16 @@
 
     python .github/lectures/site.py plan                    which lectures need rendering (to $GITHUB_OUTPUT)
     python .github/lectures/site.py render SLUG Q HASH      render one lecture into out/
+    python .github/lectures/site.py tool SLUG               MODE=check: does every scene build? (tools/smoke.py)
+                                                            MODE=draft: render some beats or scenes into out/draft/
     python .github/lectures/site.py publish                 keep the renders, build _site/ for GitHub Pages
 
 A lecture is a folder manim-teaching/lectures/SLUG/ with lecture.py and meta.json.  It is on the website when
-its meta.json says "website": true; "web_quality" is l (480p), m (720p) or h (1080p).
+its meta.json says "website": true; "web_quality" is l (480p), m (720p), h (1080p) or p (1440p).
+
+Besides rendering, a run started by hand (the teacher page's "Check" and "Draft") can, for one lecture, check that
+every scene builds without rendering anything (MODE=check), or render a draft of some beats or scenes that is kept
+as the run's "draft-SLUG" artifact and never published (MODE=draft).  Neither builds the website.
 
 Finished renders are kept as assets of one GitHub release, "lecture-renders": SLUG.tar for each lecture plus
 state.json, which records what each render was made from.  Videos therefore never go into the git history.
@@ -34,6 +40,9 @@ SITE = REPO / "_site"
 TAG = "lecture-renders"
 
 SLUG_RE = re.compile(r"[a-z][a-z0-9_]*\Z")
+MODES = ("render", "check", "draft")
+BEATS_RE = re.compile(r"\d{1,4}(,\d{1,4})*\Z")                     # "2,3"
+SCENES_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(,[A-Za-z_][A-Za-z0-9_]*)*\Z")
 QUALITIES = {"l": "480p", "m": "720p", "h": "1080p", "p": "1440p"}
 # Shared code whose change can change every render.
 ENGINE_FILES = ["render.py", "requirements.txt", "utils", "tools/package.py", "lectures/__init__.py"]
@@ -187,7 +196,7 @@ def lectures():
             q = str(meta.get("web_quality", "m"))
             q = {v: k for k, v in QUALITIES.items()}.get(q, q)
             if q not in QUALITIES:
-                meta["_problem"] = f'web_quality must be "l", "m" or "h", not "{meta.get("web_quality")}".'
+                meta["_problem"] = f'web_quality must be "l", "m", "h" or "p", not "{meta.get("web_quality")}".'
             elif not (meta.get("scene") or meta.get("scenes")):
                 meta["_problem"] = 'meta.json does not name the lecture\'s class ("scene").'
             elif not (meta_path.parent / "lecture.py").is_file():
@@ -243,10 +252,16 @@ def lecture_state(slug, meta, entry):
 
 # ---------------------------------------------------------------------------------------------------- plan
 def cmd_plan():
-    state = load_state(Release())["lectures"]
     only = os.environ.get("LECTURE", "").strip()
-    force = os.environ.get("FORCE", "").strip().lower() == "true"
+    mode = os.environ.get("MODE", "").strip().lower() or "render"
+    if mode not in MODES:
+        annotate("error", "Unknown mode", f"The mode must be render, check or draft, not '{mode}'.")
+        return 1
     lecs = lectures()
+    if mode != "render":
+        return plan_tool(mode, only, lecs)
+    state = load_state(Release())["lectures"]
+    force = os.environ.get("FORCE", "").strip().lower() == "true"
     if only and only not in lecs:
         annotate("error", "No such lecture", f"There is no lecture folder called '{only}'.")
         return 1
@@ -280,9 +295,56 @@ def cmd_plan():
             why = "changed" if entry else "new"
         jobs.append({"slug": slug, "quality": meta["_quality"], "hash": h})
         rows.append((slug, f"{why}: rendering at {QUALITIES[meta['_quality']]}"))
-    write_output(matrix=json.dumps(jobs), count=len(jobs))
+    write_output(matrix=json.dumps(jobs), count=len(jobs), tool="[]", tool_count=0, publish="true")
     write_summary("### Lectures\n\n| Lecture | |\n|---|---|\n"
                   + "".join(f"| {s} | {w} |\n" for s, w in rows) if rows else "No lectures are on the website yet.")
+    return 0
+
+
+def scene_names(meta):
+    """Every scene class of a lecture: the rendered ones, then those left out (scenes_excluded)."""
+    names = list(meta.get("scenes") or [meta.get("scene")])
+    names += [s for s in (meta.get("scenes_excluded") or {}) if s not in names]
+    return [s for s in names if isinstance(s, str) and s]
+
+
+def plan_tool(mode, only, lecs):
+    """A check or a draft of one lecture.  The lecture need not be on the website."""
+    what = "check" if mode == "check" else "draft"
+    if not only:
+        annotate("error", "No lecture named", f"Name the lecture to {what}.")
+        return 1
+    if only not in lecs:
+        annotate("error", "No such lecture", f"There is no lecture folder called '{only}'.")
+        return 1
+    meta = lecs[only]
+    if "_problem" in meta:
+        annotate("error", f"{only} cannot be used", meta["_problem"])
+        return 1
+    beats = re.sub(r"\s+", "", os.environ.get("BEATS", ""))
+    scenes = re.sub(r"\s+", "", os.environ.get("SCENES", ""))
+    quality = os.environ.get("QUALITY", "").strip() or "l"
+    if beats and not BEATS_RE.match(beats):
+        annotate("error", "Bad beats", f"Beats are numbers separated by commas, like 2,3 (not '{beats}').")
+        return 1
+    if scenes and not SCENES_RE.match(scenes):
+        annotate("error", "Bad scenes", f"Scenes are class names separated by commas (not '{scenes}').")
+        return 1
+    unknown = [s for s in scenes.split(",") if s and s not in scene_names(meta)]
+    if unknown:
+        annotate("error", "No such scene", f"{only} has no scene called {', '.join(unknown)}. "
+                                           f"Its scenes: {', '.join(scene_names(meta))}.")
+        return 1
+    if quality not in QUALITIES:
+        annotate("error", "Bad quality", f"The quality must be l, m, h or p, not '{quality}'.")
+        return 1
+    job = {"slug": only, "mode": mode, "beats": beats, "scenes": scenes, "quality": quality,
+           "verb": "Check" if mode == "check" else "Draft of"}
+    write_output(matrix="[]", count=0, tool=json.dumps([job]), tool_count=1, publish="false")
+    part = (f"beats {beats}" if beats else "") + (" and " if beats and scenes else "") + (f"scenes {scenes}" if scenes else "")
+    write_summary(f"### {'Check' if mode == 'check' else 'Draft'}: {only}\n\n"
+                  + ("Building every scene without rendering anything." if mode == "check"
+                     else f"Rendering {part or 'the whole lecture'} at {QUALITIES[quality]}; not published."))
     return 0
 
 
@@ -323,6 +385,82 @@ def cmd_render(slug, quality, h):
         annotate("error", f"{slug} did not render", result["error"])
     (OUT / f"{slug}.result.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     return 0 if result["ok"] else 1
+
+
+def cmd_tool(slug):
+    """MODE=check: build every scene without rendering (tools/smoke.py).  MODE=draft: render some beats or
+    scenes, unpackaged, into out/draft/SLUG/.  Problems are reported as annotations, which the teacher page shows."""
+    mode = os.environ.get("MODE", "").strip()
+    beats = re.sub(r"\s+", "", os.environ.get("BEATS", ""))
+    scenes = re.sub(r"\s+", "", os.environ.get("SCENES", ""))
+    quality = os.environ.get("QUALITY", "").strip() or "l"
+    if (not SLUG_RE.match(slug) or mode not in ("check", "draft") or quality not in QUALITIES
+            or (beats and not BEATS_RE.match(beats)) or (scenes and not SCENES_RE.match(scenes))):
+        raise SystemExit(f"bad tool request: {slug!r} {mode!r} {beats!r} {scenes!r} {quality!r}")
+    meta = lectures().get(slug)
+    if meta is None or "_problem" in meta:
+        annotate("error", f"{slug} cannot be used", (meta or {}).get("_problem", "There is no such lecture."))
+        return 1
+    env = dict(os.environ, PYTHONUNBUFFERED="1", COLUMNS="160", NO_COLOR="1", TERM="dumb")
+    if mode == "check":
+        names = scenes.split(",") if scenes else list(meta.get("scenes") or [meta.get("scene")])
+        cmd = [sys.executable, "-u", "tools/smoke.py", slug, "--scenes", ",".join(names)]
+    else:
+        (ENGINE / "manim.cfg").write_text("[CLI]\nprogress_bar = none\n", encoding="utf-8")
+        cmd = [sys.executable, "-u", "render.py", slug, "-q", quality, "--no-package"]
+        if beats:
+            cmd += ["--beats", beats]
+        if scenes:
+            cmd += ["--scenes", scenes]
+    tail = deque(maxlen=200)
+    proc = subprocess.Popen(cmd, cwd=ENGINE, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        tail.append(line.rstrip("\n").split("\r")[-1].rstrip())
+    rc = proc.wait()
+    if mode == "check":
+        return report_check(slug, rc, tail)
+    return collect_draft(slug, rc, tail)
+
+
+def report_check(slug, rc, tail):
+    try:
+        results = json.loads((ENGINE / "build" / slug / "smoke.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        annotate("error", f"{slug} could not be checked", error_text(tail, rc))
+        return 1
+    bad = {s: r for s, r in results.items() if r.get("status") != "ok"}
+    for scene, r in bad.items():
+        why = "it took too long (more than 150 seconds)" if r.get("status") == "timeout" else r.get("message") or "it failed"
+        annotate("error", f"{scene} does not build", f"{scene}: {why}")
+    if bad:
+        return 1
+    n = len(results)
+    annotate("notice", "The lecture builds", f"All {n} scene{'s' if n != 1 else ''} of {slug} ran without an error. "
+                                              "Nothing was rendered.")
+    return 0
+
+
+def collect_draft(slug, rc, tail):
+    if rc != 0:
+        annotate("error", f"The draft of {slug} did not render", error_text(tail, rc))
+        return 1
+    media = ENGINE / "build" / slug / "media"
+    clips = [f for f in _files(media) if f.suffix == ".mp4" and "partial_movie_files" not in f.parts]
+    if not clips:
+        annotate("error", f"The draft of {slug} made no video", error_text(tail, rc))
+        return 1
+    dest = OUT / "draft" / slug
+    dest.mkdir(parents=True, exist_ok=True)
+    for f in clips:
+        name = f.name if sum(c.name == f.name for c in clips) == 1 else f"{f.parent.name}_{f.name}"
+        shutil.copy2(f, dest / name)
+    size = sum(f.stat().st_size for f in clips)
+    annotate("notice", "Draft ready", f"{len(clips)} video{'s' if len(clips) != 1 else ''} ({size / 1e6:.1f} MB): "
+                                      f"download draft-{slug} from this run. It is kept for 7 days.")
+    return 0
 
 
 # ------------------------------------------------------------------------------------------------- publish
@@ -638,7 +776,8 @@ def cmd_publish():
                     "source": f"{server}/{repo}/blob/{branch}/manim-teaching/lectures/{slug}/lecture.py" if repo else "",
                     "problems": lecture_problems(slug, meta, bank),
                 })
-                info.update(rendered_at=ok.get("at"), rendered_commit=ok.get("commit"), bytes=ok.get("bytes"))
+                info.update(rendered_at=ok.get("at"), rendered_commit=ok.get("commit"), bytes=ok.get("bytes"),
+                            seconds=ok.get("seconds"))
         info["live"] = live
         status[slug] = info
     index.sort(key=lambda e: e["title"].lower())
@@ -686,6 +825,8 @@ def main(argv):
         return cmd_plan()
     if cmd == "render" and len(args) == 3:
         return cmd_render(*args)
+    if cmd == "tool" and len(args) == 1:
+        return cmd_tool(*args)
     if cmd == "publish":
         return cmd_publish()
     print(__doc__)
