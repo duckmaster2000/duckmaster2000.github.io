@@ -15,6 +15,8 @@
     link     { title, url, embed?, notes? }     embed: show the page inside the site
     manim    { title, lecture, notes? }         lecture: the folder name of a lecture
                                                 on the Lectures page, e.g. 'linear_regression'
+    problem  { title, problem, notes? }        problem: the id of a problem in the
+                                                problem bank (problems/<id>.json)
 */
 window.PREP_TEMPLATE = {
   name: 'USAAIO Prep',

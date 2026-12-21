@@ -11,13 +11,17 @@
 
   var STORE_KEY = 'prep.workspace.v1';
   var UI_KEY = 'prep.ui.v1';
-  var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim' };
+  var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim', problem: 'Problem' };
   // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
   var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
   var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
   var MAX_IMPORT_BYTES = 25 * 1024 * 1024;       // an exported workspace is far smaller (see the import button)
   function lecturePage(slug, embed) {
     return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
+  }
+  // A Problem item shows a problem of the bank as on its Problemset page: answered, hinted and counted there too.
+  function problemPage(id, embed) {
+    return 'problemset/?p=' + encodeURIComponent(id) + (embed ? '&embed=1' : '');
   }
 
   /* ------------------------------------------------------------------ helpers */
@@ -252,6 +256,9 @@
           list(raw.problems).forEach(function (pid) {
             if (typeof pid === 'string' && PROBLEM_ID.test(pid) && item.problems.indexOf(pid) === -1 && item.problems.length < 100) item.problems.push(pid);
           });
+        } else if (raw.type === 'problem') {
+          if (typeof raw.problem !== 'string' || !PROBLEM_ID.test(raw.problem)) return;
+          item.problem = raw.problem;
         }
         folder.items.push(item);
       });
@@ -390,9 +397,9 @@
   function itemCount(folder) {
     var n = folder.items.length;
     if (!n) return 'Empty';
-    var kinds = { slide: 0, video: 0, link: 0, manim: 0 };
+    var kinds = { slide: 0, video: 0, link: 0, manim: 0, problem: 0 };
     folder.items.forEach(function (it) { kinds[it.type === 'youtube' ? 'video' : it.type]++; });
-    var names = { slide: ['slide', 'slides'], video: ['video', 'videos'], link: ['web page', 'web pages'], manim: ['Manim lecture', 'Manim lectures'] };
+    var names = { slide: ['slide', 'slides'], video: ['video', 'videos'], link: ['web page', 'web pages'], manim: ['Manim lecture', 'Manim lectures'], problem: ['problem', 'problems'] };
     return Object.keys(kinds).filter(function (k) { return kinds[k]; }).map(function (k) {
       return kinds[k] + ' ' + names[k][kinds[k] === 1 ? 0 : 1];
     }).join(' · ');
@@ -599,7 +606,7 @@
       box.append(el('div', { class: 'viewer-empty' },
         el('p', { text: 'Nothing in this folder yet.' }),
         el('p', { class: 'quiet-note' }, isDev()
-          ? 'Add a slide, a YouTube video, a recording, a web page or a Manim lecture with “Add to this folder”.'
+          ? 'Add a slide, a YouTube video, a recording, a web page, a Manim lecture or a problem with “Add to this folder”.'
           : 'Switch to Developer mode to add slides and videos.')
       ));
       return;
@@ -612,7 +619,9 @@
       ? el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'meta-link' }, 'Open in new tab ↗')
       : item.type === 'manim'
         ? el('a', { href: lecturePage(item.lecture), class: 'meta-link' }, 'Open on the Lectures page')
-        : null;
+        : item.type === 'problem'
+          ? el('a', { href: problemPage(item.problem), class: 'meta-link' }, 'Open on the Problemset page')
+          : null;
 
     box.append(
       el('header', { class: 'viewer-head' },
@@ -745,6 +754,11 @@
         allow: 'fullscreen',
         allowfullscreen: true
       });
+    }
+
+    if (item.type === 'problem') {
+      // The problem's own page without the page around it; it makes the frame as tall as the problem.
+      return el('iframe', { src: problemPage(item.problem, true), title: item.title });
     }
 
     // web page
@@ -1033,6 +1047,7 @@
     field(itemForm, 'link').value = item && item.type === 'link' ? item.url : '';
     field(itemForm, 'embed').checked = item && item.type === 'link' ? item.embed : false;
     fillLectureSelect(item && item.type === 'manim' ? item.lecture : '');
+    fillProblemSelect(item && item.type === 'problem' ? item.problem : '');
 
     var current = $('#current-file');
     if (item && item.type === 'video' && item.fileId) {
@@ -1120,6 +1135,85 @@
     if (!title.value.trim() || title.value === lectureAutoTitle) {
       lectureAutoTitle = str(picked.title, 140) || picked.slug;
       title.value = lectureAutoTitle;
+    }
+  });
+
+  /* The problems of the bank on the Problemset page, for the Problem type. */
+  var problemList = null;           // null: not loaded yet
+  var problemRequest = null;
+  var problemAutoTitle = '';
+  var problemFill = 0;
+
+  function loadProblems() {
+    if (!problemRequest) {
+      problemRequest = fetch('problems/bank.json', { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then(function (bank) {
+          problemList = (bank && Array.isArray(bank.problems) ? bank.problems : []).filter(function (p) {
+            return p && typeof p.id === 'string' && PROBLEM_ID.test(p.id) && typeof p.title === 'string';
+          }).sort(function (a, b) {
+            return (a.number || Infinity) - (b.number || Infinity) || a.title.localeCompare(b.title);
+          });
+          return problemList;
+        }, function (err) {
+          problemRequest = null;    // try again next time the dialog opens
+          throw err;
+        });
+    }
+    return problemRequest;
+  }
+
+  function problemName(p) { return (p.number ? p.number + '. ' : '') + str(p.title, 140); }
+
+  function fillProblemSelect(chosen) {
+    var select = field(itemForm, 'problem');
+    var hint = $('#problem-hint');
+    var token = ++problemFill;
+    problemAutoTitle = '';
+
+    function fill(list, state) {
+      select.replaceChildren();
+      var known = list.some(function (p) { return p.id === chosen; });
+      if (!chosen) {
+        select.append(el('option', { value: '' }, state === 'loading' ? 'Loading…' : list.length ? 'Choose a problem…' : 'No problems yet'));
+      }
+      var groups = {};
+      list.forEach(function (p) {
+        var round = p.round === 2 || p.round === 3 ? p.round : 1;
+        if (!groups[round]) groups[round] = el('optgroup', { label: 'Round ' + round });
+        groups[round].append(el('option', { value: p.id, selected: p.id === chosen }, problemName(p)));
+      });
+      [1, 2, 3].forEach(function (r) { if (groups[r]) select.append(groups[r]); });
+      if (chosen && !known) {
+        select.append(el('option', { value: chosen, selected: true },
+          state === 'ready' ? chosen + ' (not on the Problemset page)' : chosen));
+      }
+      select.disabled = !chosen && !list.length;
+      hint.textContent = {
+        loading: 'Loading the problems…',
+        failed: 'The list of problems couldn’t be loaded. It comes from this website’s Problemset page.',
+        ready: 'Students answer it here, with its hints and answer. It counts on the Problemset page too.'
+      }[state];
+    }
+
+    if (problemList) fill(problemList, 'ready'); else fill([], 'loading');
+    loadProblems().then(function (list) {
+      if (token !== problemFill) return;
+      chosen = select.value || chosen;      // keep what was picked meanwhile
+      fill(list, 'ready');
+    }, function () {
+      if (token === problemFill && !problemList) fill([], 'failed');
+    });
+  }
+
+  // Fill in the title from the problem while the title is empty or still the one filled in before.
+  field(itemForm, 'problem').addEventListener('change', function () {
+    var title = field(itemForm, 'title');
+    var picked = (problemList || []).find(function (p) { return p.id === this.value; }, this);
+    if (!picked) return;
+    if (!title.value.trim() || title.value === problemAutoTitle) {
+      problemAutoTitle = str(picked.title, 140);
+      title.value = problemAutoTitle;
     }
   });
 
@@ -1214,6 +1308,9 @@
       if (!LECTURE_SLUG.test(item.lecture)) { showError(itemForm, 'Choose a lecture.'); field(itemForm, 'lecture').focus(); return Promise.resolve(); }
       // the practice problems added to it stay while it shows the same lecture
       item.problems = oldItem && oldItem.type === 'manim' && oldItem.lecture === item.lecture && oldItem.problems ? oldItem.problems.slice() : [];
+    } else if (type === 'problem') {
+      item.problem = field(itemForm, 'problem').value;
+      if (!PROBLEM_ID.test(item.problem)) { showError(itemForm, 'Choose a problem.'); field(itemForm, 'problem').focus(); return Promise.resolve(); }
     }
 
     if (oldItem && oldItem.fileId && oldItem.fileId !== item.fileId) oldFileToRemove = oldItem.fileId;

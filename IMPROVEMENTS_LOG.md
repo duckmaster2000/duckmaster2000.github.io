@@ -397,6 +397,23 @@ not be fixed. This file stays in the repository; the website build leaves it out
     suite: a new step tries a sign-in page, a cut-off answer, an answer broken off while read, a good answer and an
     empty one (the old code gives the JavaScript error for a sign-in page and a cut-off answer). Not done: an answer that is good JSON
     of the wrong shape (`{}`, say) still ends in a JavaScript error further on; GitHub doesn't send those.
+52. **Lessons, a Problem item (asked for):** the item dialog has a sixth type, Problem, with the bank's problems in
+    a list by number, grouped by round; choosing one fills in the title. The lesson shows the problem as its
+    Problemset page does (answer, Check, hints, the answer) through a new `&embed=1` mode of that page, which hides
+    the header, the back and next links and the side column, and makes the lesson's frame as tall as the problem.
+    Answers given in a lesson count on the Problemset tab. A problem no longer in the bank shows the page's own "There
+    is no problem" message. New Chrome suite (11 steps, 1280 and 390): the dialog, a refused save without a problem,
+    the title, the saved item, the hidden parts, the frame's height, a wrong answer and a hint, a right answer counted
+    on the Problemset page, reload and edit, a missing problem, damaged saved items dropped, and no overflow.
+53. **Every page, a light mode (asked for):** a sun / moon button at the end of each page's header switches to
+    light colours (warm paper, the same amber, darker greens and reds for contrast) and back. The site stays dark
+    unless light is chosen; the choice is kept in this browser (`prep.theme`) and a page never shows the other
+    colours first (js/theme.js runs in `<head>`). Pages shown inside a lesson follow at once. The lecture player and
+    slides keep their own colours. The Model builder's charts read the palette and redraw. Dark mode compared pixel
+    by pixel with the version before, at 1280 and 390, on ten pages: only the button and the tabs moved to make room
+    for it differ. New Chrome suite (6 steps, both widths): dark by default with one button in every header, light
+    kept across pages, a lesson's problem frame following the switch, dark again forgetting the choice, the
+    builder's redraw, and storage switched off.
 
 ## Ideas for bigger or visible changes (not made)
 
