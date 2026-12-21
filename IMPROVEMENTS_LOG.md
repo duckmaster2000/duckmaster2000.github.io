@@ -414,6 +414,22 @@ not be fixed. This file stays in the repository; the website build leaves it out
     for it differ. New Chrome suite (6 steps, both widths): dark by default with one button in every header, light
     kept across pages, a lesson's problem frame following the switch, dark again forgetting the choice, the
     builder's redraw, and storage switched off.
+54. **Lessons, a stray "false" under every slide, video and image (reported):** the lesson viewer put its parts in with
+    the DOM's own `append`, which writes the "practice" box's `false` (shown only for Manim items) as text. It now uses
+    the page's `append()` helper, which leaves out parts that don't apply. The Problem suite has a new step that opens
+    every item of the starting lessons and looks for "false", "null" or "undefined" text (it fails on the old code).
+    (Reverted on main in pull request #10 after the Problemset page stopped loading; that was the Pages deploy race,
+    not this change, so it is made again here.)
+55. **Lessons, an open folder in six squares, and dragging (asked for):** a folder now opens on six squares, one per
+    type (Manim, YouTube, Recordings, Web pages, Problems, Slides), each with its count, its first titles and, in
+    Developer mode, a + that starts a new item of that type. A square lists only its items beside the viewer; Previous
+    and Next go on to the next square that has items ("Web pages →"), then to the next folder; Back, Esc and the back
+    link return to the squares, and a reload keeps the open square. A "By type / One list" switch beside the folder's
+    title shows the old single list instead, and is kept in this browser. In Developer mode folders and items are
+    dragged into a new order (a finger holds still for a moment first, so swiping still scrolls; Esc puts it back);
+    in a square only its own items move, and the other types keep their places in the list. Also fixed: an empty
+    folder's card ended in a stray "0". New Chrome suite (15 steps, 1280 and 390); the older Lessons suites now start
+    in One list.
 
 ## Ideas for bigger or visible changes (not made)
 
