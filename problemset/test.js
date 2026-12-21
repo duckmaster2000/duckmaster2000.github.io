@@ -75,6 +75,27 @@ function pastTests() {
   return Array.isArray(h) ? h.filter(t => t && typeof t === 'object' && Array.isArray(t.ids)) : [];
 }
 
+// The last choices in the form, as saved. A value of the wrong kind (a damaged copy, or one from another version
+// of the page) is left out, so the form opens with its usual choice there.
+function savedForm() {
+  const f = read(FORM, {});
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return {};
+  const level = v => (Number.isInteger(v) && Object.hasOwn(LEVELS, v) ? v : undefined);
+  const number = v => (Number.isFinite(v) && v > 0 ? v : undefined);
+  return {
+    cover: ['lectures', 'topics', 'folders', 'all'].includes(f.cover) ? f.cover : undefined,
+    chosen: Array.isArray(f.chosen) ? f.chosen.filter(x => typeof x === 'string') : [],
+    by: f.by === 'time' ? 'time' : 'count',
+    count: number(f.count),
+    minutes: number(f.minutes),
+    min: level(f.min),
+    max: level(f.max),
+    olympiad: f.olympiad === true,
+    unreviewed: f.unreviewed !== false,
+    fresh: f.fresh !== false,
+  };
+}
+
 function ownFolders() {
   const ws = read('prep.problemset.v1', {});
   return (Array.isArray(ws.folders) ? ws.folders : []).filter(f => f && typeof f.name === 'string' && Array.isArray(f.problems));
@@ -90,7 +111,7 @@ function testURL({ ids, title, time }, extra = {}) {
 // ------------------------------------------------------------------------------------- making a test
 function formView(q) {
   document.title = 'Mock test · Problemset';
-  const saved = read(FORM, {});
+  const saved = savedForm();
   const withProblems = lectures.filter(l => (l.problems || []).length);
   const topics = allTopics([...bank.values()]);
   const folders = [...classFolders.map(f => ({ key: `c-${f.id}`, name: f.name, ids: f.problems })),

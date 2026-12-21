@@ -373,6 +373,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     before round 46 it fails: the nn.constructor case stops Node with a TypeError. This is a first step
     towards the float work in the ideas list.
 
+49. **Mock tests, damaged saved form choices:** the form that makes a test remembers your last choices in the
+    browser (`prep.test.form`). If that copy held a value of the wrong kind (from a damaged copy or another
+    version of the page), the form could fail to open at all: a list of chosen lectures that wasn't a list stopped
+    the page with an error and left it blank, and an unknown "covers" value showed no choice selected while the test
+    was made from Everything. Each saved choice is now checked, and one that doesn't fit is replaced by the form's
+    usual choice. Problemset suite: a new step plants five damaged copies and checks that the form opens with the
+    usual choices and still makes a test (it fails on the old code). Nothing left undone.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
