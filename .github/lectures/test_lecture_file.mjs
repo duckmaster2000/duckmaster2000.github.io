@@ -200,10 +200,17 @@ print(json.dumps(sorted(ns['_unpack']())))`, file));
   });
 
   await test('titles and descriptions with quotes, backslashes and accents survive an export', async () => {
-    const meta = { title: `It's "x" \\ y """ ü — π`, author: "O'Brien \\n", description: 'Line one\nline "two" """ ' + 'word '.repeat(40),
-                   scenes: ['A', "B'C"] };
+    const meta = { title: `It's "x" \\ y """ ü — π C:\\Notes \\x \\u`, author: "O'Brien \\n",
+                   description: 'Line one\nline "two" """ \\N ' + 'word '.repeat(40), scenes: ['A', "B'C"] };
     const { file, text } = await browserExport('gradient_descent_intro', meta, 'odd.lecture.py');
     strings(text);  // the file parses
+    // ...without a SyntaxWarning about the backslashes in its docstring, which is the same text again
+    const docstring = py(`import sys, ast, warnings
+warnings.simplefilter('error')
+from pathlib import Path
+print(ast.get_docstring(ast.parse(Path(sys.argv[1]).read_text(encoding='utf-8')), clean=False), end='')`, file);
+    assert.ok(docstring.startsWith(`Exported lecture: ${meta.title.replaceAll('"""', "'''")}\n`), docstring.slice(0, 80));
+    assert.ok(docstring.includes(' \\N word'), 'the description keeps its backslash');
     const info = JSON.parse(py(`import sys, json; from pathlib import Path; from app.lecture_io import inspect_file
 i = inspect_file(Path(sys.argv[1])); print(json.dumps({k: i[k] for k in ('title', 'author', 'scenes')}))`, file));
     assert.equal(info.title, meta.title);

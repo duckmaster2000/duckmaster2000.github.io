@@ -50,6 +50,7 @@ class SiteTest(unittest.TestCase):
         (self.repo / "css" / "app.css").write_text("body{}")
         (self.repo / ".github").mkdir()
         (self.repo / ".github" / "secret.txt").write_text("not for the site")
+        (self.repo / "IMPROVEMENTS_LOG.md").write_text("notes kept in the repository, not on the site")
         shutil.copytree(REAL_REPO / "manim-teaching", self.repo / "manim-teaching",
                         ignore=shutil.ignore_patterns("build", "rendered", "media", "__pycache__", "manim.cfg"))
         # the big lecture would take minutes to render: keep only the demo
@@ -147,6 +148,7 @@ class SiteTest(unittest.TestCase):
         site = self.repo / "_site"
         self.assertTrue((site / "index.html").is_file() and (site / "css" / "app.css").is_file())
         self.assertFalse((site / ".github").exists() or (site / "manim-teaching").exists())
+        self.assertFalse((site / "IMPROVEMENTS_LOG.md").exists())
         self.assertTrue((site / "lectures" / "rendered" / DEMO / "clips" / "720p" / "000.mp4").is_file())
         self.assertIn("class MyTalkLecture(BeatLecture)", (site / "lectures" / "template.py").read_text())
         # nothing changed: nothing to render, and the next site still has the lecture (from the release)

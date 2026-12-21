@@ -272,12 +272,15 @@ export async function exportLecture(slug, meta, files, name = `${slug}.lecture.p
   const b64 = toBase64(await deflate(new TextEncoder().encode(JSON.stringify({ files: listed }))));
   const payload = [];
   for (let i = 0; i < b64.length; i += 100) payload.push(`    ${pyRepr(b64.slice(i, i + 100))}`);
-  const title = String(meta.title ?? slug).replaceAll('"""', "'''");
+  // A backslash is doubled in the docstring: a title like "C:\Notes" or "\x" would otherwise make the file
+  // invalid Python.  (TITLE and the rest below are proper literals already.)
+  const doc = text => String(text).replaceAll('\\', '\\\\').replaceAll('"""', "'''");
+  const title = doc(meta.title ?? slug);
   const scenes = Array.isArray(meta.scenes) && meta.scenes.length ? meta.scenes : [meta.scene ?? ''];
   return `#!/usr/bin/env python
 """Exported lecture: ${title}
 
-${fill(meta.description ?? '', 100).replaceAll('"""', "'''")}
+${doc(fill(meta.description ?? '', 100))}
 
 Contains the lecture folder  lectures/${slug}/  and the support packages it uses
 (${files.size} files, ${nbytes.toLocaleString('en-US')} bytes unpacked).
