@@ -96,6 +96,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     the results, was then lost. (Answers were already saved as they were typed.) The test now saves on
     `pagehide` and whenever the tab goes into the background. A Problemset browser test hides the tab
     mid-test and checks the time was saved.
+18. **Mock tests, keyboard:** problem pages already moved with ← and → (change 7), but a running test did not.
+    The arrow keys now go to the previous and next problem, like the Previous and Next buttons. They are
+    ignored in answer fields (where they move the cursor or change a choice), with a modifier held, or with a
+    dialog open. A Problemset browser test covers moving, the first problem, and typing in a field.
 
 ## Ideas for bigger or visible changes (not made)
 

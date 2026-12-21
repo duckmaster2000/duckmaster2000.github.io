@@ -609,6 +609,16 @@ function refreshResults() {
 
 function wire() {
   const app = $('app');
+  // While a test runs, ← and → go to the previous and next problem, like its Previous and Next buttons; not
+  // while in an answer field (arrows move the cursor there, or change the choice), with a modifier, or in a dialog.
+  document.addEventListener('keydown', e => {
+    if (!run || run.finished || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    go(run.current + (e.key === 'ArrowLeft' ? -1 : 1));
+  });
   app.addEventListener('submit', e => {
     e.preventDefault();
     if (e.target.id === 'make') make();
