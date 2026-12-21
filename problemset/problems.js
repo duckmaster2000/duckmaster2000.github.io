@@ -28,6 +28,7 @@ export async function loadBank(url = new URL('../problems/bank.json', import.met
   try {
     data = await r.json();
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new TypeError('not an object');
+    for (const k of ['problems', 'folders']) if (data[k] !== undefined && !Array.isArray(data[k])) throw new TypeError(`${k} is not a list`);
   } catch {
     throw new Error('The problem bank is damaged and could not be read.');
   }

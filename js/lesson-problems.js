@@ -50,8 +50,9 @@ async function mount(box, api) {
   let d;
   try {
     d = await load();
-  } catch {
-    box.innerHTML = '<p class="lp-quiet">The practice problems couldn’t be loaded. Check the connection and reload the page.</p>';
+  } catch (err) {
+    // loadBank says what went wrong in a whole sentence: offline, an error from the website, or a damaged bank
+    box.innerHTML = `<p class="lp-quiet">The practice problems couldn’t be loaded. ${esc(err.message)}</p>`;
     return;
   }
   const man = await manifest(api.item.lecture);

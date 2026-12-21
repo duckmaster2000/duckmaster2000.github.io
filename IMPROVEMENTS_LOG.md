@@ -100,6 +100,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
     The arrow keys now go to the previous and next problem, like the Previous and Next buttons. They are
     ignored in answer fields (where they move the cursor or change a choice), with a modifier held, or with a
     dialog open. A Problemset browser test covers moving, the first problem, and typing in a field.
+19. **Lessons, practice problems:** when the problem bank couldn't be loaded, the list under a Manim lecture always
+    said "Check the connection", even when the website was answering with an error or the bank was damaged. It
+    now gives the same specific sentence as the Problemset pages (offline, error N, or damaged). Also, a bank whose
+    "problems" or "folders" wasn't a list made the loader throw a raw JavaScript TypeError; that now counts as a
+    damaged bank. Tests: two more loader cases in the problem checks, and a practice-panel browser test for
+    offline and error 503.
 
 ## Ideas for bigger or visible changes (not made)
 
