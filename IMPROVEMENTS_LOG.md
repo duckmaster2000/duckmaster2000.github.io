@@ -106,6 +106,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     "problems" or "folders" wasn't a list made the loader throw a raw JavaScript TypeError; that now counts as a
     damaged bank. Tests: two more loader cases in the problem checks, and a practice-panel browser test for
     offline and error 503.
+20. **Adding problems to a lecture (Problemset and Lessons):** the change is a commit to the lecture's meta.json.
+    If that file on GitHub had been hand-edited into something unreadable, the teacher saw a raw parser error
+    such as "Unexpected token … in JSON". If it was valid JSON but not an object (a list, say), the change was
+    committed on top of it, writing the damaged file back. Both now stop before committing, with a sentence
+    saying the file can't be read and to fix it on GitHub; GitHub's own errors still pass through unchanged.
+    The problem checks now cover changeLecture with broken, list and null files, a good file, and an offline
+    error.
 
 ## Ideas for bigger or visible changes (not made)
 
@@ -114,5 +121,8 @@ not be fixed. This file stays in the repository; the website build leaves it out
 - The Lessons tab loads Tailwind from `cdn.tailwindcss.com`, which warns in the console that it is not meant for
   production, and makes the page depend on that site being up. Building the CSS once with the Tailwind CLI and
   committing it would fix both, but must be checked carefully so nothing looks different.
+- Teacher page, Edit on a lecture whose meta.json can't be read: the form starts empty, and saving writes a
+  meta.json without the lecture's "scene", so the lecture still can't be built. It should either refuse, or
+  ask for the class name too.
 - The browser test suites (Lessons, folders, player, Teacher page, Problemset) live outside the repository.
   Moving them into it, with a small script to run them, would let anyone run them before a merge.

@@ -40,7 +40,14 @@ export async function changeLecture(teacher, slug, change, message) {
   const path = `${LECTURES_DIR}/${slug}/meta.json`;
   const file = (await teacher.gh.files(BRANCH)).find(f => f.path === path);
   if (!file) throw new Error('This lecture’s meta.json is not in the repository any more.');
-  const meta = JSON.parse(await teacher.gh.text(file.sha));
+  let meta;
+  try {
+    meta = JSON.parse(await teacher.gh.text(file.sha));
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) throw new SyntaxError('not an object');
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;   // GitHub's own errors say what happened
+    throw new Error('This lecture’s meta.json in the repository can’t be read, so it was left alone. Fix it on GitHub, then try again.');
+  }
   const list = (Array.isArray(meta.problems) ? meta.problems : [])
     .map(x => (typeof x === 'string' ? { id: x, section: null } : { id: x && x.id, section: Number.isInteger(x && x.section) ? x.section : null }))
     .filter(x => typeof x.id === 'string');
