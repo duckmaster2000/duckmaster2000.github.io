@@ -257,6 +257,21 @@ function showError(row, lec) {
 const shows = (row, kind) => row.classList.contains('editing') && row.nextElementSibling
   && row.nextElementSibling.classList.contains(kind);
 
+// Edit and Problems change only their own fields, on meta.json as it is on GitHub when they save: a change made
+// since this page read it (problems added from the Lessons or Problemset tab, say) is kept.
+async function freshMeta(lec) {
+  const path = `${LECTURES_DIR}/${lec.slug}/meta.json`;
+  const f = (await gh.files(BRANCH)).find(x => x.path === path);
+  if (!f) throw new Error(`${path} is not in the repository any more. Press Refresh.`);
+  try {
+    const meta = JSON.parse(await gh.text(f.sha));
+    if (meta && typeof meta === 'object' && !Array.isArray(meta)) return meta;
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+  }
+  throw new Error(`${path} on GitHub can’t be read any more, so it was left alone. Fix it on GitHub, then press Refresh.`);
+}
+
 // Edit and Problems save the whole meta.json from what was read: with an unreadable one that would replace it
 // with an incomplete file (no "scene"), so they explain instead.
 function refuseUnreadable(row, lec, kind) {
@@ -298,8 +313,7 @@ function showEdit(row, lec) {
   extra.querySelector('[data-act="cancel"]').onclick = closeExtraRows;
   extra.querySelector('[data-act="save"]').onclick = async e => {
     const get = k => extra.querySelector(`[data-k="${k}"]`);
-    const meta = {
-      ...m,
+    const edits = {
       title: get('title').value.trim() || lec.slug,
       author: get('author').value.trim(),
       description: get('description').value.trim(),
@@ -308,11 +322,13 @@ function showEdit(row, lec) {
     };
     e.target.disabled = true;
     try {
+      const before = await freshMeta(lec);
+      const meta = { ...before, ...edits };
       const made = await gh.commit(BRANCH, new Map([[`${LECTURES_DIR}/${lec.slug}/meta.json`, JSON.stringify(meta, null, 2) + '\n']]),
         `Edit lecture details: ${meta.title}`);
       closeExtraRows();
       // a new title or description is applied without rendering; a new quality, or coming back on, renders
-      const renders = meta.website && (!m.website || meta.web_quality !== qualityKey(m.web_quality));
+      const renders = meta.website && (!before.website || meta.web_quality !== qualityKey(before.web_quality));
       follow({ kind: 'push', sha: made.sha, slugs: renders ? [lec.slug] : [], label: `Updating “${meta.title}”` });
       await refresh();
     } catch (err) {
@@ -440,9 +456,9 @@ async function showProblems(row, lec) {
     }
     if (b.dataset.act === 'cancel') { closeExtraRows(); return; }
     if (b.dataset.act !== 'save-problems') return;
-    const meta = { ...lec.meta, problems: list.map(x => ({ id: x.id, section: x.section })) };
     b.disabled = true;
     try {
+      const meta = { ...(await freshMeta(lec)), problems: list.map(x => ({ id: x.id, section: x.section })) };
       const made = await gh.commit(BRANCH, new Map([[`${LECTURES_DIR}/${lec.slug}/meta.json`, JSON.stringify(meta, null, 2) + '\n']]),
         `Practice problems for: ${meta.title || lec.slug}`);
       closeExtraRows();

@@ -153,6 +153,18 @@ not be fixed. This file stays in the repository; the website build leaves it out
     renames a folder on GitHub mid-edit and checks that the rename survives. Not done: merging the two changes
     automatically (a bigger change).
 
+26. **Teacher page, Edit and Problems:** both saved the whole meta.json from the copy the page read at its
+    last Refresh. A change made on GitHub since then was overwritten without a word: for example, problems
+    attached from the Lessons or Problemset tab, or another teacher's edit. Each save now reads meta.json from
+    GitHub first and changes only its own fields: title, author, description, quality and "show on the
+    website" for Edit, and the problem list for Problems. Whether Edit renders is decided from the file as it
+    is on GitHub. If the file has gone or can no longer be read, nothing is saved and the page says why. A
+    Teacher-page browser test changes meta.json on GitHub while each form is open and checks that the change
+    survives the save. Not done: when two people edit the same field, the later save still wins (warning about
+    that would be a bigger change). Test harness (outside the repository): when the connection to Chrome went
+    quiet, the reconnect took about 20 s and was counted against the step's wait. Samples showed Chrome itself
+    idle during this, so a wait now adds back the time lost to a reconnect.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
