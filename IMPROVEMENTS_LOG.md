@@ -316,6 +316,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     lecture is damaged: its contents cannot be unpacked." A Teacher-page browser test builds such files and
     checks the form, the meta.json that would be uploaded, and the message.
 
+43. **Model builder, reading a model file strictly:** blocks of an unknown type are left out when a model
+    file is opened. But a type that happens to be a name every JavaScript object has ("constructor",
+    "__proto__") passed that check and then failed. The whole file was refused as "not a model saved from
+    here" over one odd block. Only the builder's own block types count now. On/off settings (bias, affine,
+    match the dataset…) were read with JavaScript's Boolean(), so "false" in quotes, in a hand-edited file,
+    turned the setting on. Now true and false count, with or without quotes, and anything else uses the
+    block's default. Everything the page saves already writes true or false, so models saved here open as
+    before. A Model builder browser test opens a file with both kinds of blocks and checks the blocks, the
+    saved setting and the PyTorch code (bias=False).
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

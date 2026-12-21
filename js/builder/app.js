@@ -170,7 +170,7 @@ function sanitizeGraph(g) {
   const taken = new Set();
   const at = (v) => (Number.isFinite(+v) ? Math.max(-1e5, Math.min(1e5, Math.round(+v))) : 0);   // 1e400 reads as Infinity
   for (const n of g.nodes.slice(0, 500)) {
-    if (!n || !BLOCK[n.type] || typeof n.id !== 'string' || idOf.has(n.id)) continue;
+    if (!n || !Object.hasOwn(BLOCK, n.type) || typeof n.id !== 'string' || idOf.has(n.id)) continue;   // not "constructor"
     let id = n.id.slice(0, 40);
     while (taken.has(id)) id = uid();
     taken.add(id);
