@@ -1,5 +1,6 @@
 {
   "id": "truncated-svd-and-exact-error",
+  "number": 1046,
   "title": "Truncated SVD and Exact Error",
   "statement": "A matrix \\(A\\in\\mathbb R^{m\\times n}\\) has singular values\n\\[\n\\sigma_1=8,\\quad \\sigma_2=5,\\quad\n\\sigma_3=3,\\quad \\sigma_4=1.\n\\]\nAmong all matrices \\(B\\) with rank at most 2, find the minimum possible value of \\(\\|A-B\\|_F^2\\). Also find the minimum possible spectral-norm error \\(\\|A-B\\|_2\\).",
   "topics": [

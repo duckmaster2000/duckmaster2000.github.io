@@ -1,5 +1,6 @@
 {
   "id": "softmax-from-logits",
+  "number": 1005,
   "title": "Softmax from Logits",
   "statement": "A three-class classifier produces logits\n\\[\nz=(\\ln 2,\\ln 5,\\ln 3).\n\\]\nThe softmax probability of class \\(i\\) is\n\\[\np_i=\\frac{e^{z_i}}{\\sum_j e^{z_j}}.\n\\]\nFind all three class probabilities and the cross-entropy loss if the correct class is class 2. Give the loss as a natural logarithm.",
   "topics": [

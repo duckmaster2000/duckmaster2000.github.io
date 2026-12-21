@@ -527,7 +527,8 @@ export function cleanParams(type, raw) {
       if (!Number.isFinite(v)) v = p.default;
       v = Math.min(p.max, Math.max(p.min, v));
     } else if (p.type === 'bool') {
-      v = Boolean(v);
+      // true or false; "false" in quotes (a hand-edited file) would be "on" to Boolean()
+      v = v === true || v === 'true' ? true : v === false || v === 'false' ? false : p.default;
     } else if (p.type === 'select') {
       const keys = p.options.map((o) => (Array.isArray(o) ? o[0] : o));
       if (!keys.includes(v)) v = p.default;

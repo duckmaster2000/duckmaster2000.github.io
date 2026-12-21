@@ -1,5 +1,6 @@
 {
   "id": "positive-definiteness-from-eigenvalue-bounds",
+  "number": 1048,
   "title": "Positive Definiteness from Eigenvalue Bounds",
   "statement": "Let \\(A\\) be a real symmetric matrix satisfying\n\\[\n2\\|v\\|_2^2\\leq v^TAv\\leq 7\\|v\\|_2^2\n\\]\nfor every vector \\(v\\). Prove that every eigenvalue of \\(A\\) lies in the interval \\([2,7]\\). Deduce bounds on \\(\\det(A)\\) when \\(A\\) is \\(4\\times4\\).",
   "topics": [

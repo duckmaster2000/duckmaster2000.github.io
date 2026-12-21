@@ -1,5 +1,6 @@
 {
   "id": "when-does-a-linear-system-have-a-unique-least-squares-solution",
+  "number": 1057,
   "title": "When Does a Linear System Have a Unique Least-Squares Solution?",
   "statement": "For \\(X\\in\\mathbb R^{n\\times d}\\), consider minimizing \\(\\|Xw-y\\|_2^2\\). Prove that the minimizer is unique for every \\(y\\) if and only if the columns of \\(X\\) are linearly independent. Relate this condition to invertibility of \\(X^TX\\).",
   "topics": [

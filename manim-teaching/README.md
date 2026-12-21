@@ -21,8 +21,20 @@ The first run renders every lecture marked for the website, so it takes longest.
 
 **Teacher page** (`/lectures/teach.html`): connect with a GitHub token, choose a `.py` file, pick a
 quality and click *Upload and render*. The page follows the render and shows the error if it fails. It
-also lists every lecture with *Render again*, *Edit* (title, author, description, quality, on the
-website or not) and *Delete*. Only people who can push to the repository can use it.
+also lists every lecture with *Render again*, *Details*, *Edit* (title, author, description, quality, on the
+website or not), *Problems* and *Delete*. Only people who can push to the repository can use it.
+*Start from the template* makes a new lecture from `tools/scaffold.py`'s template, as `render.py --new` does.
+
+*Details* shows a lecture's length, size and last render, and does what Manim Teaching's render window does
+besides rendering, on GitHub's machines:
+
+* *Check* builds every scene without rendering anything (`tools/smoke.py`), so mistakes show up in a minute or two;
+* *Draft* renders only the ticked sections (or scenes) at the chosen quality (480p unless changed), as
+  `render.py --beats … --no-package` does. The video is the run's `draft-<name>` artifact, kept for 7 days;
+  the website does not change;
+* *Export* downloads the lecture as one `.py` file, the same file Manim Teaching's *Export…* writes.
+
+*Present live* needs Manim on the presenter's own computer, so it stays in the desktop app.
 The top of the page explains what a Manim lecture file is, with a short example, for people new to Manim.
 
 It accepts:
@@ -43,7 +55,7 @@ It accepts:
 | `scene` (or `scenes`, a list) | the lecture's class name(s) |
 | `requires` | support packages it imports, e.g. `["_compression_is_intelligence"]` |
 | `website` | `true` to render it and show it on the website |
-| `web_quality` | `"l"` 480p, `"m"` 720p (default), `"h"` 1080p (also makes a 720p copy) |
+| `web_quality` | `"l"` 480p, `"m"` 720p (default), `"h"` 1080p, `"p"` 1440p (1080p and 1440p also make a 720p copy) |
 
 ## Putting a lecture in a lesson folder
 
@@ -57,7 +69,8 @@ else in the Lessons tab.
 ## What the workflow does
 
 `.github/workflows/lectures.yml` runs on every push and when started by hand (Actions tab → Lectures →
-*Run workflow*, or *Render again* on the teacher page):
+*Run workflow*, or *Render again* on the teacher page). A run started with the mode *check* or *draft* (the
+teacher page's *Check* and *Draft*) does only that, for one lecture, and builds and publishes nothing. Otherwise:
 
 1. **Find changed lectures**: a lecture is rendered again when its folder, the shared code it uses
    (`utils/`, `render.py`, `tools/package.py`, `requirements.txt`, its support packages), its class name or

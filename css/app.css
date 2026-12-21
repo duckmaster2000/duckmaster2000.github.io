@@ -584,6 +584,99 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   margin-bottom: 4px;
 }
 
+/* A Manim lecture's practice problems, under the player (js/lesson-problems.js). */
+.lesson-problems { margin-top: 26px; }
+.lp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 8px; }
+.lp-head h3 { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; color: var(--ink); }
+.lp-count { font-size: 0.8rem; color: var(--muted); }
+.lp-link { font-size: 0.82rem; color: var(--muted); }
+.lp-link:hover { color: var(--ink); }
+.lp-add { margin-left: auto; align-self: center; }
+.lp-quiet { font-size: 0.88rem; color: var(--muted); }
+.lp-quiet a { color: var(--ink-2); }
+.lp-note { margin-top: 10px; font-size: 0.8rem; color: var(--faint); }
+.lp-message { margin: 4px 0 10px; font-size: 0.85rem; color: var(--ink-2); }
+.lp-message.good { color: #9cc58a; }
+.lp-message.bad { color: var(--danger); }
+.lp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; border-top: 1px solid var(--line); }
+.lp-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.lp-table tr:hover { background: var(--bg-raised); }
+.lp-table a { color: var(--ink-2); text-decoration: none; }
+.lp-table a:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.lp-n { width: 3.6em; padding-left: 4px !important; font-variant-numeric: tabular-nums; }
+.lp-table .lp-n a { color: var(--muted); }
+.lp-t span { display: block; margin-top: 1px; font-size: 0.75rem; color: var(--faint); }
+.lp-lv { width: 6em; font-size: 0.8rem; color: var(--ink-2); white-space: nowrap; }
+.lp-m { width: 1.4em; text-align: center; color: var(--muted); }
+.lp-mark.solved { color: #9cc58a; }
+.lp-x { width: 1%; text-align: right; white-space: nowrap; }
+.lp-x .btn-quiet { padding-top: 2px; padding-bottom: 2px; font-size: 0.8rem; }
+.viewer:fullscreen .lesson-problems,
+.viewer.is-fullscreen .lesson-problems { display: none; }
+
+.lp-sheet { width: min(640px, calc(100vw - 24px)); }
+.lp-to { margin: -12px 0 14px; }
+.lp-find { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.lp-find input,
+.lp-find select {
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.lp-find select { appearance: auto; }
+.lp-find input::placeholder { color: var(--faint); }
+.lp-find input:focus,
+.lp-find select:focus { border-color: var(--accent); outline: none; }
+.lp-find input { flex: 1 1 220px; min-width: 0; }
+.lp-find select { flex: 0 1 220px; min-width: 0; }
+.lp-pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(340px, 42vh);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+}
+.lp-pick > .lp-quiet { padding: 12px; }
+.lp-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1px 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.lp-pick li:last-child .lp-option { border-bottom: 0; }
+.lp-option:hover { background: var(--bg); }
+.lp-option input { grid-row: span 2; margin: 3px 0 0; accent-color: var(--accent); }
+.lp-o-title { font-size: 0.9rem; color: var(--ink); }
+.lp-o-n { display: inline-block; min-width: 3em; color: var(--faint); font-variant-numeric: tabular-nums; }
+.lp-o-meta { font-size: 0.76rem; color: var(--muted); }
+.lp-option.has { cursor: default; opacity: 0.55; }
+.lp-option.has:hover { background: none; }
+.lp-where { border: 0; margin: 16px 0 0; padding: 0; min-width: 0; }
+.lp-where legend { padding: 0; margin-bottom: 6px; }
+.lp-where > label:not(.field) { display: flex; gap: 9px; align-items: baseline; padding: 3px 0; font-size: 0.9rem; cursor: pointer; }
+.lp-where input[type="radio"] { accent-color: var(--accent); margin: 0; transform: translateY(1px); }
+.lp-where em { font-style: normal; color: var(--faint); font-size: 0.78rem; margin-left: 4px; }
+.lp-section { margin: 12px 0 0; }
+.lp-section select { width: 100%; }
+.lp-pick + .field-hint { margin-top: 10px; }
+.lp-sheet .field-hint a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.lp-sheet .field-hint a:hover { color: var(--ink); }
+
+@media (max-width: 639px) {
+  .lp-add { margin-left: 0; }
+  .lp-lv { width: auto; }
+  .lp-table td { padding-left: 6px; padding-right: 6px; }
+}
+
 /* Full screen: keep 16:9 and fit the window. */
 .viewer.is-fullscreen,
 .viewer:fullscreen {

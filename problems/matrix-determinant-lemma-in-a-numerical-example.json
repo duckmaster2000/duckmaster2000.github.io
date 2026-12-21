@@ -1,5 +1,6 @@
 {
   "id": "matrix-determinant-lemma-in-a-numerical-example",
+  "number": 1052,
   "title": "Matrix Determinant Lemma in a Numerical Example",
   "statement": "Let\n\\[\nA=\\begin{pmatrix}2&0\\\\0&3\\end{pmatrix},\n\\quad\nu=\\begin{pmatrix}1\\\\2\\end{pmatrix},\n\\quad\nv=\\begin{pmatrix}3\\\\-1\\end{pmatrix}.\n\\]\nUse the matrix determinant lemma\n\\[\n\\det(A+uv^T)=\\det(A)(1+v^TA^{-1}u)\n\\]\nto calculate \\(\\det(A+uv^T)\\). Do not expand the updated determinant directly.",
   "topics": [

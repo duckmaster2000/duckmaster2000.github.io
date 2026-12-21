@@ -4,8 +4,15 @@
 #   On main it then publishes the whole site, lectures included, to GitHub Pages.
 #   On any other branch nothing is published: the built site is kept as the run's "github-pages" artifact.
 # * "Run workflow" (Actions tab, or the teacher page's "Render again") can render one lecture even if nothing changed.
+# * The teacher page's "Check" (mode: check) builds every scene of one lecture without rendering anything, and
+#   "Draft" (mode: draft) renders some of its beats or scenes into the run's "draft-<lecture>" artifact.
+#   Neither publishes anything.
 # * Finished renders are kept in the "lecture-renders" release, not in git. See .github/lectures/site.py.
 name: Lectures
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'check' && format('Check {0}', inputs.lecture)
+  || github.event_name == 'workflow_dispatch' && inputs.mode == 'draft' && format('Draft of {0}', inputs.lecture)
+  || '' }}
 
 on:
   push:
@@ -20,6 +27,24 @@ on:
         description: "Render even if nothing changed"
         type: boolean
         default: false
+      mode:
+        description: "render, or check (build every scene without rendering) or draft (render some beats, not published) one lecture"
+        type: choice
+        options: [render, check, draft]
+        default: render
+      beats:
+        description: "Draft: beat numbers, like 2,3 (empty: all)"
+        required: false
+        default: ""
+      scenes:
+        description: "Check or draft: scene class names, like IntroScene,Outro (empty: all)"
+        required: false
+        default: ""
+      quality:
+        description: "Draft: quality"
+        type: choice
+        options: [l, m, h, p]
+        default: l
 
 permissions:
   contents: write   # keep renders in the lecture-renders release
@@ -28,8 +53,11 @@ permissions:
 
 # One run at a time per branch: the release's state.json is read and written by each run.
 # A run that waits here and is replaced by a newer one loses nothing: the newer run renders whatever is out of date.
+# A check or a draft reads and writes no state, so each gets a group of its own and never waits for a render.
 concurrency:
-  group: lectures-${{ github.ref }}
+  group: >-
+    lectures-${{ github.ref }}-${{ (inputs.mode == 'check' || inputs.mode == 'draft')
+    && format('tool-{0}', github.run_id) || 'site' }}
   cancel-in-progress: false
 
 jobs:
@@ -39,6 +67,9 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
+      tool: ${{ steps.plan.outputs.tool }}
+      tool_count: ${{ steps.plan.outputs.tool_count }}
+      publish: ${{ steps.plan.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - name: Compare with the last renders
@@ -47,6 +78,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LECTURE: ${{ inputs.lecture }}
           FORCE: ${{ inputs.force }}
+          MODE: ${{ inputs.mode }}
+          BEATS: ${{ inputs.beats }}
+          SCENES: ${{ inputs.scenes }}
+          QUALITY: ${{ inputs.quality }}
         run: python3 .github/lectures/site.py plan
 
   render:
@@ -62,19 +97,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: manim-teaching/requirements.txt
-      - name: Install manim
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libcairo2-dev libpango1.0-dev pkg-config fonts-liberation
-          sudo cp .github/lectures/fontconfig.conf /etc/fonts/conf.d/48-lecture-default-font.conf
-          fc-cache -f > /dev/null
-          echo "Text with no font named uses: $(fc-match '')"
-          pip install -q -r manim-teaching/requirements.txt
+      - uses: ./.github/actions/install-manim
       - name: Render and package
         env:
           SLUG: ${{ matrix.slug }}
@@ -90,10 +113,39 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
+  tool:
+    name: ${{ matrix.verb }} ${{ matrix.slug }}
+    needs: plan
+    if: needs.plan.outputs.tool_count == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.tool) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/install-manim
+      - name: ${{ matrix.mode == 'check' && 'Build every scene' || 'Render the draft' }}
+        env:
+          SLUG: ${{ matrix.slug }}
+          MODE: ${{ matrix.mode }}
+          BEATS: ${{ matrix.beats }}
+          SCENES: ${{ matrix.scenes }}
+          QUALITY: ${{ matrix.quality }}
+        run: python .github/lectures/site.py tool "$SLUG"
+      - name: Keep the draft
+        if: matrix.mode == 'draft'
+        uses: actions/upload-artifact@v4
+        with:
+          name: draft-${{ matrix.slug }}
+          path: out/draft/${{ matrix.slug }}/
+          retention-days: 7
+          if-no-files-found: ignore
+
   publish:
     name: Build the website
     needs: [plan, render]
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

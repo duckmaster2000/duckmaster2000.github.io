@@ -1,5 +1,6 @@
 {
   "id": "accuracy-on-an-imbalanced-dataset",
+  "number": 1003,
   "title": "Accuracy on an Imbalanced Dataset",
   "statement": "A medical-image dataset contains 1,200 images: 60 contain a rare condition and 1,140 do not. Model A correctly classifies 48 positive images and 1,083 negative images. Model B correctly classifies 42 positive images and 1,112 negative images.\n\nCalculate each model's accuracy and recall for the positive class. Which model has the higher accuracy, and which has the higher positive-class recall?",
   "topics": [

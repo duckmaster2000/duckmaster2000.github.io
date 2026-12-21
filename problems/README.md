@@ -16,6 +16,7 @@ warning naming the file and what is wrong.
 ```json
 {
   "id": "one-gradient-descent-step",
+  "number": 1061,
   "title": "One Gradient-Descent Step",
   "statement": "A model has loss \\(L(w)=(w-3)^2\\) and starts at \\(w=0\\). ...",
   "topics": ["optimization"],
@@ -39,6 +40,7 @@ warning naming the file and what is wrong.
 | Field | What it holds |
 |---|---|
 | `id` | The file name without `.json`: lower-case letters, digits and `-`, at most 80 characters. |
+| `number` | The problem's number on the site, unique across the bank: its page is `problemset/?p=1061`. Take the next number after the highest one in use, and never reuse or change a number once it is published, since links and tests point to it. The Problemset editor numbers new problems itself. |
 | `title` | A short name, shown in lists. |
 | `statement` | The problem, in Markdown (below). |
 | `topics` | At least one topic. Tests balance by topic, and results link weak topics to practice and to lectures. Reuse the topics already in the bank where you can. |
@@ -81,7 +83,13 @@ written twice: `"\\(x^2\\)"`.
 
 - **Lectures**: a lecture's `meta.json` lists its problems, each pinned to a section (the beat's index) or to the
   whole lecture: `"problems": [{"id": "one-gradient-descent-step", "section": 8}, {"id": "...", "section": null}]`.
-  Set them on the Teacher page with **Problems** next to the lecture. Changing them needs no new render.
+  Set them, signed in as a teacher on the Teacher page, from any of three places: the Problemset tab in Edit mode
+  (**Add to a lecture** on a problem's page, or **Add problems** on a lecture's problem list); the Lessons tab in
+  Developer mode (**Add problems** under a Manim lecture); or the Teacher page (**Problems** next to the lecture).
+  Changing them needs no new render.
+- **Lessons**: under a Manim lecture on the Lessons tab, the lecture's problems are listed. In Developer mode,
+  anyone can add more to that lesson; like the rest of the Lessons tab, they are kept in that browser (and in its
+  exports).
 - **Class folders**: `problemset/folders.json`, `{"folders": [{"name": "...", "problems": ["id", ...]}]}`. Change
   them on the Problemset tab in Edit mode, signed in as a teacher, then **Publish**.
 - **Mock tests** are made from the bank in the browser. A test's link lists its problems, so everyone who opens

@@ -1,5 +1,6 @@
 {
   "id": "mean-loss-versus-sum-loss",
+  "number": 1023,
   "title": "Mean Loss Versus Sum Loss",
   "statement": "Consider the code:\n\n```python\nimport torch\n\nx = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)\nloss_sum = (x ** 2).sum()\nloss_mean = (x ** 2).mean()\n\nloss_sum.backward()\ng_sum = x.grad.clone()\n\nx.grad = None\nloss_mean.backward()\ng_mean = x.grad.clone()\n\nprint(g_sum)\nprint(g_mean)\n```\n\nDetermine both printed gradient vectors. State the exact relationship between them and explain why changing from a sum to a mean changes the gradient scale.",
   "topics": [

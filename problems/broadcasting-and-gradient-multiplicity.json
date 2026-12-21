@@ -1,5 +1,6 @@
 {
   "id": "broadcasting-and-gradient-multiplicity",
+  "number": 1028,
   "title": "Broadcasting and Gradient Multiplicity",
   "statement": "Consider:\n\n```python\nimport torch\n\nx = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)\na = torch.tensor([[2.0], [4.0]])\ny = a * x\nloss = y.sum()\n\nloss.backward()\nprint(y.shape)\nprint(x.grad)\n```\n\nDetermine both printed results. In particular, account for how broadcasting causes each element of \\(x\\) to be used more than once.",
   "topics": [

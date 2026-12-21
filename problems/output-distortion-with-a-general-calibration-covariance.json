@@ -1,5 +1,6 @@
 {
   "id": "output-distortion-with-a-general-calibration-covariance",
+  "number": 1059,
   "title": "Output Distortion with a General Calibration Covariance",
   "statement": "Let calibration inputs have zero mean and covariance matrix \\(\\Sigma\\succ0\\). For a linear layer \\(W\\), define the expected output distortion of a replacement \\(B\\) by\n\\[\nL(B)=\\mathbb E\\left[\\|(B-W)x\\|_2^2\\right].\n\\]\nShow that\n\\[\nL(B)=\\|(B-W)\\Sigma^{1/2}\\|_F^2.\n\\]\nThen characterize the optimal rank-\\(r\\) replacement in terms of the singular value decomposition of \\(W\\Sigma^{1/2}\\).",
   "topics": [

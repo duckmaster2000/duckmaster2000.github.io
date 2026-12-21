@@ -1,5 +1,6 @@
 {
   "id": "convolution-shape-through-two-layers",
+  "number": 1038,
   "title": "Convolution Shape Through Two Layers",
   "statement": "An image has spatial size \\(31\\times31\\). It passes through two convolutional layers, each with a \\(3\\times3\\) kernel, no padding, and stride 2. Use\n\\[\nn_{\\mathrm{out}}=\n\\left\\lfloor\\frac{n_{\\mathrm{in}}+2p-k}{s}\\right\\rfloor+1\n\\]\nto calculate the spatial dimensions after each layer.",
   "topics": [

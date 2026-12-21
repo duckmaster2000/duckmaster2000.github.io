@@ -1,5 +1,6 @@
 {
   "id": "a-rank-constrained-approximation-with-a-fractional-answer",
+  "number": 1060,
   "title": "A Rank-Constrained Approximation with a Fractional Answer",
   "statement": "Let\n\\[\nW=\\begin{pmatrix}5&0&0\\\\0&4&0\\\\0&0&2\\end{pmatrix},\n\\qquad\nX=\\begin{pmatrix}1&0&0\\\\0&2&0\\\\0&0&\\frac12\\end{pmatrix}.\n\\]\nA matrix \\(B\\in\\mathbb R^{3\\times3}\\) must satisfy \\(\\operatorname{rank}(B)\\leq1\\). The objective is\n\\[\nL(B)=\\frac13\\|(B-W)X\\|_F^2.\n\\]\nFind the minimum value of \\(L(B)\\) as a reduced fraction. Then report the sum of its numerator and denominator.",
   "topics": [

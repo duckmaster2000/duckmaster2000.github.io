@@ -1,5 +1,6 @@
 {
   "id": "schur-complement-and-block-invertibility",
+  "number": 1053,
   "title": "Schur Complement and Block Invertibility",
   "statement": "Consider\n\\[\nM=\\begin{pmatrix}A&B\\\\C&D\\end{pmatrix},\n\\]\nwhere \\(A\\) is invertible. Derive the factorization of \\(M\\) that gives\n\\[\n\\det(M)=\\det(A)\\det(D-CA^{-1}B).\n\\]\nUse the result to state a necessary and sufficient condition for \\(M\\) to be invertible.",
   "topics": [

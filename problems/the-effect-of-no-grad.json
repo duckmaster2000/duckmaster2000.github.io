@@ -1,5 +1,6 @@
 {
   "id": "the-effect-of-no-grad",
+  "number": 1026,
   "title": "The Effect of `no_grad`",
   "statement": "Determine the output and gradient behavior of this code:\n\n```python\nimport torch\n\nx = torch.tensor(3.0, requires_grad=True)\n\nwith torch.no_grad():\n    a = x ** 2\n\nb = x ** 3\nloss = a + b\nloss.backward()\n\nprint(a.requires_grad)\nprint(b.requires_grad)\nprint(x.grad.item())\n```\n\nExplain which computation is tracked by autograd.",
   "topics": [

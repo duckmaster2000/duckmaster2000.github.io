@@ -1,5 +1,6 @@
 {
   "id": "a-general-calibration-set-rank-bound",
+  "number": 1042,
   "title": "A General Calibration-Set Rank Bound",
   "statement": "Let \\(W\\in\\mathbb R^{d\\times d}\\), and let the calibration vectors be the columns of an invertible matrix \\(X\\in\\mathbb R^{d\\times d}\\). A compressed layer \\(B\\) must have rank at most \\(r\\), and its output distortion is\n\\[\nL(B)=\\|(B-W)X\\|_F^2.\n\\]\nProve that the minimum achievable loss equals the sum of the squares of all singular values of \\(WX\\) after the largest \\(r\\) singular values. State precisely where invertibility of \\(X\\) is used.",
   "topics": [

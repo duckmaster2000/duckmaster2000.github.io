@@ -1,5 +1,6 @@
 {
   "id": "wildlife-detector-f1-score",
+  "number": 1001,
   "title": "Wildlife Detector: F1 Score",
   "statement": "WildWatch evaluates a bird detector on 240 images. Its confusion matrix is:\n\n| | Bird present | Bird absent |\n|---|---:|---:|\n| Predicts present | 42 | 18 |\n| Predicts absent | 12 | 168 |\n\nThe system reports the harmonic mean of precision and recall, called the F1 score:\n\\[\nF_1=\\frac{2PR}{P+R}.\n\\]\nWhat is its F1 score, expressed as a percentage to one decimal place?",
   "topics": [

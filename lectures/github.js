@@ -16,9 +16,14 @@ export class GitHubError extends Error {
 function explain(status, data, headers) {
   const said = (data && data.message) || '';
   if (status === 401) return 'GitHub did not accept the token. It may have expired, been revoked or been mistyped.';
-  if ((status === 403 || status === 429) && headers.get('x-ratelimit-remaining') === '0') {
+  // the hourly limit (none left until x-ratelimit-reset), or GitHub asking to slow down for a while (its
+  // "secondary" limit: a retry-after in seconds, or only the message); neither is the token's fault
+  const used = headers.get('x-ratelimit-remaining') === '0';
+  const after = Number(headers.get('retry-after'));
+  if ((status === 403 || status === 429) && (used || after > 0 || /rate limit/i.test(said))) {
     const reset = Number(headers.get('x-ratelimit-reset')) * 1000;
-    const mins = reset ? Math.max(1, Math.ceil((reset - Date.now()) / 60000)) : 0;
+    const wait = after > 0 ? after * 1000 : used && reset ? reset - Date.now() : 0;
+    const mins = wait ? Math.max(1, Math.ceil(wait / 60000)) : 0;
     return `GitHub's limit on requests was reached. Try again${mins ? ` in ${mins} min` : ' later'}.`;
   }
   if (status === 403) {
@@ -52,9 +57,21 @@ export class GitHub {
       throw new GitHubError('Could not reach GitHub. Check the internet connection.', 0);
     }
     if (r.status === 204) return null;
+    let text = null;
+    try { text = await r.text(); } catch { /* the answer was cut off */ }
     let data = null;
-    try { data = await r.json(); } catch { /* empty or not JSON */ }
-    if (!r.ok) throw new GitHubError(explain(r.status, data, r.headers), r.status);
+    try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+    if (r.status === 401 && this.onUnauthorized) this.onUnauthorized();   // the token expired or was revoked
+    if (!r.ok) {
+      const said = explain(r.status, data, r.headers);
+      // a page that borrows another page's sign-in says where to sign in again
+      throw new GitHubError(r.status === 401 && this.signInAgain ? `${said} ${this.signInAgain}` : said, r.status);
+    }
+    // a success that isn't GitHub's JSON: a network's sign-in page in its place, or an answer cut off on the way
+    if (text === null || (text && data === null)) {
+      throw new GitHubError("GitHub's answer could not be read. Check the internet connection; if this network " +
+        'asks you to sign in on a web page first, do that, then try again.', 0);
+    }
     return data;
   }
 
@@ -83,10 +100,15 @@ export class GitHub {
     return tree.tree.filter(e => e.type === 'blob');
   }
 
-  async text(blobSha) {
+  async bytes(blobSha) {
+    if (blobSha === EMPTY_BLOB) return new Uint8Array(0);
     const blob = await this.req('GET', this.repoPath(`/git/blobs/${blobSha}`));
     const bin = atob(blob.content.replace(/\n/g, ''));
-    return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+    return Uint8Array.from(bin, c => c.charCodeAt(0));
+  }
+
+  async text(blobSha) {
+    return new TextDecoder().decode(await this.bytes(blobSha));
   }
 
   // One commit on `branch`: changes = Map(path -> text | Uint8Array | null to delete);
@@ -151,6 +173,12 @@ export class GitHub {
   async jobs(runId) {
     const data = await this.req('GET', this.repoPath(`/actions/runs/${runId}/jobs?per_page=50`));
     return data.jobs;
+  }
+
+  // The files a run kept (a draft's videos): [{id, name, size_in_bytes, expired}]
+  async artifacts(runId) {
+    const data = await this.req('GET', this.repoPath(`/actions/runs/${runId}/artifacts?per_page=50`));
+    return data.artifacts;
   }
 
   annotations(jobId) { return this.req('GET', this.repoPath(`/check-runs/${jobId}/annotations`)); }

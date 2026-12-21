@@ -12,10 +12,23 @@ const params = new URLSearchParams(location.search);
 const slug = params.get('lecture');
 const embed = params.get('embed') === '1';   // shown inside a lesson: only the player, no page around it
 
+// A failed fetch throws an Error whose status is the HTTP status, or 0 when the server could not be reached.
 async function getJSON(url) {
-  const r = await fetch(url, { cache: 'no-cache' });
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  let r;
+  try {
+    r = await fetch(url, { cache: 'no-cache' });
+  } catch {
+    throw Object.assign(new Error(`${url}: could not be reached`), { status: 0 });
+  }
+  if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { status: r.status });
   return r.json();
+}
+
+// Why `what` did not load, in words: no connection, an HTTP error, or a file that is not JSON.
+function loadProblem(e, what) {
+  if (e.status === 0) return 'The website could not be reached. Check the internet connection, then reload the page.';
+  if (e.status) return `${what} could not be loaded (error ${e.status}). Try again later.`;
+  return `${what} is damaged and could not be read.`;
 }
 
 function store(key, value) {
@@ -41,7 +54,12 @@ async function catalogue() {
   let list = [];
   try {
     list = await getJSON('rendered/index.json');
-  } catch { /* nothing published yet */ }
+  } catch (e) {
+    if (e.status !== 404) {   // 404: nothing published yet
+      notice(esc(loadProblem(e, 'The list of lectures')));
+      return;
+    }
+  }
   $('catalogue').hidden = false;
   if (!list.length) {
     $('empty').hidden = false;
@@ -84,7 +102,8 @@ function pickQuality() {
 
 function load(v, i) {
   const url = clipUrl(i);
-  if (v.dataset.url !== url) {
+  // A clip that failed (the connection dropped) is asked for again: its error never comes a second time.
+  if (v.dataset.url !== url || v.error) {
     v.dataset.url = url;
     v.src = url;
   }
@@ -321,8 +340,8 @@ async function player() {
   let index = [];
   try {
     [M, index] = await Promise.all([getJSON(`rendered/${slug}/manifest.json`), getJSON('rendered/index.json').catch(() => [])]);
-  } catch {
-    notice('This lecture is not on the website yet. <a href="./">See all lectures</a>.');
+  } catch (e) {
+    notice(`${e.status === 404 ? 'This lecture is not on the website yet.' : esc(loadProblem(e, 'This lecture'))} <a href="./">See all lectures</a>.`);
     return;
   }
   n = M.slides.length;
@@ -359,7 +378,7 @@ async function player() {
   $('viewer').hidden = false;
   if (embed) fitFrame();
   wire();
-  rest(Number(params.get('slide')) || 0);
+  rest(Math.floor(Number(params.get('slide'))) || 0);   // a whole slide: "10.7" would name a clip that does not exist
 }
 
 if (slug) {

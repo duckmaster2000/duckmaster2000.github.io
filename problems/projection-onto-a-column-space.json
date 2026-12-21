@@ -1,5 +1,6 @@
 {
   "id": "projection-onto-a-column-space",
+  "number": 1050,
   "title": "Projection onto a Column Space",
   "statement": "Let\n\\[\nA=\\begin{pmatrix}1&0\\\\1&1\\\\0&1\\end{pmatrix}.\n\\]\nCompute the orthogonal projection matrix\n\\[\nP=A(A^TA)^{-1}A^T.\n\\]\nVerify directly that \\(P^T=P\\) and \\(P^2=P\\), and determine the dimension of the subspace onto which it projects.",
   "topics": [

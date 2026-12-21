@@ -1,5 +1,6 @@
 {
   "id": "pseudoinverse-and-the-minimum-norm-solution",
+  "number": 1055,
   "title": "Pseudoinverse and the Minimum-Norm Solution",
   "statement": "Let \\(X\\in\\mathbb R^{n\\times d}\\) have rank less than \\(d\\), and suppose \\(Xw=y\\) is consistent. Explain why the solution is not unique. Show that the Moore-Penrose pseudoinverse solution \\(w=X^+y\\) is the unique solution with minimum Euclidean norm.",
   "topics": [

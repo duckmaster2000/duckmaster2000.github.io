@@ -1,5 +1,6 @@
 {
   "id": "chain-rule-through-two-layers",
+  "number": 1008,
   "title": "Chain Rule Through Two Layers",
   "statement": "A scalar neural network computes\n\\[\nh=2x-1,\\qquad y=h^2+3h.\n\\]\nFor input \\(x=2\\), calculate both the output \\(y\\) and the derivative \\(dy/dx\\).",
   "topics": [

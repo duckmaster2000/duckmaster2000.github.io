@@ -1,5 +1,6 @@
 {
   "id": "gradient-through-a-residual-connection",
+  "number": 1040,
   "title": "Gradient Through a Residual Connection",
   "statement": "A scalar computation uses\n\\[\nh=x^2,\\qquad y=h+x,\\qquad L=y^2.\n\\]\nFor \\(x=2\\), calculate \\(L\\) and \\(dL/dx\\). Then calculate the derivative again after removing the residual term, so that \\(y=h\\). Quantify how much the residual connection changes the derivative.",
   "topics": [

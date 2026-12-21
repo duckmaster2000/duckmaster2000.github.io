@@ -1,5 +1,6 @@
 {
   "id": "expected-classification-cost",
+  "number": 1012,
   "title": "Expected Classification Cost",
   "statement": "A classifier is used to flag defective components. A false negative costs 20 units, while a false positive costs 3 units. For a particular component, the model estimates a 0.08 probability of a defect.\n\nThere are two possible actions: flag the component as defective or accept it as non-defective. Assume a correct decision has cost zero. Which action minimizes expected cost, and what is that minimum expected cost?",
   "topics": [

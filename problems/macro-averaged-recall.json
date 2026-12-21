@@ -1,5 +1,6 @@
 {
   "id": "macro-averaged-recall",
+  "number": 1017,
   "title": "Macro-Averaged Recall",
   "statement": "A three-class classifier has the following numbers of correct and total predictions for each true class:\n\n| Class | Correct | Total |\n|---|---:|---:|\n| A | 72 | 80 |\n| B | 18 | 30 |\n| C | 9 | 10 |\n\nCalculate the recall for each class and the macro-averaged recall. Explain, in one sentence, why this differs from overall accuracy.",
   "topics": [

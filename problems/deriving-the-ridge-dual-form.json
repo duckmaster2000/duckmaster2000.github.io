@@ -1,5 +1,6 @@
 {
   "id": "deriving-the-ridge-dual-form",
+  "number": 1045,
   "title": "Deriving the Ridge Dual Form",
   "statement": "The ridge-regression solution is\n\\[\nw^*=(X^TX+\\lambda I_d)^{-1}X^Ty.\n\\]\nProve the identity\n\\[\nw^*=X^T(XX^T+\\lambda I_n)^{-1}y.\n\\]\nYour proof should not assume that \\(X\\) is square or has full rank.",
   "topics": [

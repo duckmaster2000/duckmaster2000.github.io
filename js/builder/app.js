@@ -138,43 +138,55 @@ function restore() {
     if ([10000, 20000, 30000, 40000, 50000].includes(raw.cifarSize)) state.cifarSize = raw.cifarSize;
     state.normalize = raw.normalize !== false;
     state.showShapes = raw.showShapes !== false;
-    if (raw.train) {
-      const t = raw.train;
-      if (OPTIMIZERS[t.optimizer]) state.train.optimizer = t.optimizer;
-      if (t.lr > 0 && t.lr < 10) state.train.lr = +t.lr;
-      if ([16, 32, 64, 128, 256, 512].includes(t.batchSize)) state.train.batchSize = t.batchSize;
-      if (t.epochs >= 1 && t.epochs <= 200) state.train.epochs = Math.round(t.epochs);
-      if ([0, 1000, 2000, 5000, 10000, 20000].includes(t.limit)) state.train.limit = t.limit;
-      state.train.earlyStop = t.earlyStop === true;
-      if (t.patience >= 1 && t.patience <= 20) state.train.patience = Math.round(t.patience);
-      if (LOSSES[t.loss]) state.train.loss = t.loss;
-      for (const L of Object.values(LOSSES)) {
-        const q = L.param;
-        if (q && Number.isFinite(t[q.key]) && t[q.key] >= q.min && t[q.key] <= q.max) state.train[q.key] = t[q.key];
-      }
-    }
+    if (raw.train) readTrain(raw.train, state.train);
     return true;
   } catch (e) {
     return false;
   }
 }
 
+// The training settings in t that make sense, written over `into`.
+function readTrain(t, into) {
+  if (!t || typeof t !== 'object') return into;
+  if (Object.hasOwn(OPTIMIZERS, t.optimizer)) into.optimizer = t.optimizer;
+  if (t.lr > 0 && t.lr < 10) into.lr = +t.lr;
+  if ([16, 32, 64, 128, 256, 512].includes(t.batchSize)) into.batchSize = t.batchSize;
+  if (t.epochs >= 1 && t.epochs <= 200) into.epochs = Math.round(t.epochs);
+  if ([0, 1000, 2000, 5000, 10000, 20000].includes(t.limit)) into.limit = t.limit;
+  into.earlyStop = t.earlyStop === true;
+  if (t.patience >= 1 && t.patience <= 20) into.patience = Math.round(t.patience);
+  if (Object.hasOwn(LOSSES, t.loss)) into.loss = t.loss;
+  for (const L of Object.values(LOSSES)) {
+    const q = L.param;
+    if (q && Number.isFinite(t[q.key]) && t[q.key] >= q.min && t[q.key] <= q.max) into[q.key] = t[q.key];
+  }
+  return into;
+}
+
 // Accepts a graph from storage or a file, keeping only what makes sense.
 function sanitizeGraph(g) {
   if (!g || !Array.isArray(g.nodes) || !Array.isArray(g.edges)) return null;
   const nodes = [];
-  const ids = new Set();
+  const idOf = new Map();       // a block's id in g -> its id here: a long id is shortened, and its wires follow it
+  const taken = new Set();
+  const at = (v) => (Number.isFinite(+v) ? Math.max(-1e5, Math.min(1e5, Math.round(+v))) : 0);   // 1e400 reads as Infinity
   for (const n of g.nodes.slice(0, 500)) {
-    if (!n || !BLOCK[n.type] || typeof n.id !== 'string' || ids.has(n.id)) continue;
-    ids.add(n.id);
-    nodes.push({ id: n.id.slice(0, 40), type: n.type, x: Math.round(+n.x || 0), y: Math.round(+n.y || 0), params: cleanParams(n.type, n.params) });
+    if (!n || !Object.hasOwn(BLOCK, n.type) || typeof n.id !== 'string' || idOf.has(n.id)) continue;   // not "constructor"
+    let id = n.id.slice(0, 40);
+    while (taken.has(id)) id = uid();
+    taken.add(id);
+    idOf.set(n.id, id);
+    nodes.push({ id, type: n.type, x: at(n.x), y: at(n.y), params: cleanParams(n.type, n.params) });
   }
   const out = { nodes, edges: [] };
   for (const e of g.edges.slice(0, 2000)) {
-    if (!e || !ids.has(e.from) || !ids.has(e.to)) continue;
-    if (out.edges.some((x) => x.from === e.from && x.to === e.to)) continue;
-    if (createsCycle(out, e.from, e.to)) continue;
-    out.edges.push({ id: typeof e.id === 'string' ? e.id.slice(0, 40) : uid('e'), from: e.from, to: e.to });
+    if (!e) continue;
+    const from = idOf.get(e.from);
+    const to = idOf.get(e.to);
+    if (from === undefined || to === undefined) continue;
+    if (out.edges.some((x) => x.from === from && x.to === to)) continue;
+    if (createsCycle(out, from, to)) continue;
+    out.edges.push({ id: typeof e.id === 'string' ? e.id.slice(0, 40) : uid('e'), from, to });
   }
   return out;
 }
@@ -1642,11 +1654,52 @@ let history = [];
 const compareSel = new Set();
 const RUN_COLORS = ['#e2a65a', '#7fa7e8', '#93c47d', '#d98fc4'];
 
+const TRAIN_DEFAULTS = JSON.stringify(state.train);
+const finite = (x) => typeof x === 'number' && Number.isFinite(x);
+// Curve points [x, y…]; a y can be null (a loss that blew up, saved from NaN), which the charts already draw.
+const points = (a, k) => (Array.isArray(a) ? a.filter((p) => Array.isArray(p) && p.length >= k && finite(p[0])
+  && p.slice(1, k).every((y) => y === null || finite(y))) : []);
+
+// A saved run as the history panel can draw it, or null when it's too damaged to show: one bad record
+// would otherwise stop the whole panel, and Load would put its settings straight into training.
+function cleanRun(r) {
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || !finite(r.time)) return null;
+  const graph = sanitizeGraph(r.graph);
+  const d = r.dataset;
+  const res = r.result;
+  if (!graph || !d || typeof d !== 'object' || typeof d.id !== 'string' || !r.settings || typeof r.settings !== 'object'
+    || !res || typeof res !== 'object' || !r.curves || typeof r.curves !== 'object') return null;
+  const n = finite(r.n) ? r.n : 0;
+  const orNull = (x) => (finite(x) ? x : null);
+  return {
+    ...r, n, graph,
+    name: typeof r.name === 'string' && r.name ? r.name : `Run ${n}`,
+    seconds: finite(r.seconds) ? r.seconds : 0,
+    params: finite(r.params) ? r.params : 0,
+    arch: typeof r.arch === 'string' ? r.arch : archText(graph),
+    dataset: { id: d.id, name: typeof d.name === 'string' ? d.name : d.id, train: finite(d.train) ? d.train : 0 },
+    settings: Object.assign(readTrain(r.settings, JSON.parse(TRAIN_DEFAULTS)), { normalize: r.settings.normalize !== false }),
+    curves: { train: points(r.curves.train, 2), test: points(r.curves.test, 3) },
+    result: {
+      reason: typeof res.reason === 'string' ? res.reason : null, epochs: finite(res.epochs) ? res.epochs : 0,
+      testAcc: orNull(res.testAcc), testLoss: orNull(res.testLoss), bestEpoch: orNull(res.bestEpoch),
+      trainLoss: orNull(res.trainLoss), trainAcc: orNull(res.trainAcc),
+    },
+  };
+}
+
 function loadHistory() {
+  let text = null;
   try {
-    const raw = JSON.parse(localStorage.getItem(HISTORY_STORE) || '[]');
-    history = Array.isArray(raw) ? raw.filter((r) => r && r.id && r.graph && r.settings && r.result) : [];
-  } catch (e) { history = []; }
+    text = localStorage.getItem(HISTORY_STORE);
+    const raw = JSON.parse(text || '[]');
+    const ids = new Set();
+    history = (Array.isArray(raw) ? raw : []).map(cleanRun).filter((r) => r && !ids.has(r.id) && ids.add(r.id));
+    if (!Array.isArray(raw) || history.length < raw.length) throw new Error('some runs dropped');
+  } catch (e) {
+    // Keep what couldn't be read aside, so the next save doesn't lose it for good.
+    if (text) try { localStorage.setItem(HISTORY_STORE + '.unreadable', text); } catch (e2) { /* full or blocked */ }
+  }
 }
 function saveHistory() {
   try { localStorage.setItem(HISTORY_STORE, JSON.stringify(history)); } catch (e) { /* full: keep it for this visit */ }
@@ -2202,8 +2255,12 @@ function init() {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
+    // A saved model is a few KB: a much larger file (a dataset chosen by mistake) is refused before it is read.
+    if (f.size > 10e6) { toast(`That file is too large to be a model saved from here (${Math.round(f.size / 1e6)} MB).`); return; }
+    let text;
+    try { text = await f.text(); } catch (err) { toast(`${f.name} couldn\u2019t be read.`); return; }
     try {
-      const raw = JSON.parse(await f.text());
+      const raw = JSON.parse(text);
       const g = sanitizeGraph(raw.graph || raw);
       if (!g || !g.nodes.length) throw new Error('empty');
       checkpoint();

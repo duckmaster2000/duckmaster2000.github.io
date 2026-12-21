@@ -65,6 +65,17 @@
                     <li>Click <b>Upload and render</b>. GitHub renders the lecture on its own computers and this page shows how far it has got: a few minutes for a short lecture, longer for a long one. If it fails, the error is shown here.</li>
                     <li>When it’s done, the lecture is on the <a href="./">Lectures</a> page. To put it in a lesson folder too, open <a href="../">Lessons</a>, switch to <b>Developer</b>, click <b>Add slide or video</b>, choose <b>Manim</b> and pick the lecture.</li>
                 </ol>
+                <p>No file yet? <b>Start from the template</b> makes a new lecture with a title page and one more section, ready to fill in on GitHub.</p>
+            </details>
+            <details class="help">
+                <summary>Checking, drafts and exporting</summary>
+                <p>Each lecture in the list below has <b>Details</b>, which shows how long it is and when it was last rendered, and offers what the Manim Teaching desktop app’s render window does:</p>
+                <ul>
+                    <li><b>Check</b> runs every scene without rendering anything, so a mistake shows up in a minute or two;</li>
+                    <li><b>Draft</b> renders only the sections (or scenes) you tick, at a low quality, as a video to download from GitHub. The website does not change;</li>
+                    <li><b>Export</b> downloads the lecture as one <code>.py</code> file for the desktop app’s <b>Import lecture…</b>, or for another copy of this site.</li>
+                </ul>
+                <p>The desktop app’s <b>Present live</b>, which runs Manim while you talk, needs Manim on your own computer, so a website cannot offer it.</p>
             </details>
             <details class="help">
                 <summary>Uploading without this page</summary>
@@ -131,6 +142,7 @@
             <div id="drop" class="file-pick">
                 <button id="choose" class="btn-quiet bordered" type="button">Choose file…</button>
                 <span id="file-what" class="what">or drop a .py file here</span>
+                <button id="from-template" class="btn-quiet" type="button">Start from the template</button>
                 <input id="file" type="file" accept=".py" hidden>
             </div>
             <div id="upload-form" hidden>
@@ -145,7 +157,7 @@
                     <div class="field">
                         <span class="field-label">Quality</span>
                         <div id="f-quality"></div>
-                        <small>720p suits most lectures; 1080p files are about twice as large and take longer to render.</small>
+                        <small>720p suits most lectures; 1080p files are about twice as large and take longer to render, and 1440p is only worth it for very large screens.</small>
                     </div>
                 </div>
                 <label class="field"><span>Description</span><textarea id="f-desc" rows="2"></textarea></label>
@@ -171,7 +183,7 @@
         </section>
 
         <section class="panel" id="runs-panel" hidden>
-            <h2 style="margin-bottom: 10px">Recent renders</h2>
+            <h2 style="margin-bottom: 10px">Recent runs</h2>
             <ul id="runs" class="runs"></ul>
         </section>
     </main>

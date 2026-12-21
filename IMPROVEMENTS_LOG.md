@@ -1,0 +1,417 @@
+# Improvements log
+
+Small fixes made one at a time on the `small-improvements` branch. Each line says what changed and what could
+not be fixed. This file stays in the repository; the website build leaves it out.
+
+## Changes
+
+1. **Teacher page, Export:** a title or description with a backslash (`C:\Notes`, `\x`, `\N`) made the exported
+   `.py` file invalid Python, so the desktop app could not import it. Backslashes are now doubled in the
+   file's docstring (the `TITLE` line was already safe), and a test checks such a file parses without warnings.
+   Not fixed: `manim-teaching/app/lecture_io.py` (the desktop app's own exporter, copied here) has the same bug;
+   it should be fixed in Manim Teaching itself and copied over, not changed only here.
+
+2. **Lectures page and player:** when the list of lectures or a lecture's manifest could not be loaded (offline,
+   a server error, a damaged file), the page said "No lectures are published yet" or "This lecture is not on the
+   website yet". It now says which it was: no connection, an error number, or a damaged file; only a real 404
+   keeps the old wording. Same notice element, no visual change.
+3. **Problemset tab and mock tests:** when the problem bank failed to load, the notice read like "Failed to fetch
+   Check the connection and reload the page." (the browser's own words, no full stop), and a damaged bank file
+   showed a JSON parser error followed by advice about the connection. `loadBank` now gives one whole sentence
+   for each case: no connection, an error number, or a damaged file. The Teacher page's Problems row shows the
+   same sentences. The Lessons tab's practice panel keeps its own message. While testing, the Problemset and
+   Lessons-panel browser suites each timed out once at 390 wide, in steps that wait for the mock GitHub server
+   started just after a long Teacher-page run; both passed when run again. Not a site problem as far as I can tell,
+   but worth knowing if they time out again.
+4. **Model builder:** downloading a dataset while offline, or losing the connection part way, showed the
+   browser's own "Failed to fetch" or "network error" in the toast. It now says the website could not be reached,
+   or that the download stopped part way, and to check the connection and try again. A new browser test
+   (download failures, at 1280 and 390) covers both. The Lessons suite timed out once at both widths, waiting for
+   a lecture video, right after two site rebuilds; it passed at both widths when run again.
+5. **Lessons tab, Import:** the chosen file was read whole before anything was checked, so picking a video by
+   mistake could freeze the tab; files over 25 MB are now refused at once (an export is the workspace from
+   localStorage, a few MB at most). And any failure, even one after the visitor had confirmed, was reported as
+   "That file isn't an exported workspace"; now only a bad file is, and a file that cannot be read says so.
+   The folders browser suite now tests Import: a file that is not an export, one far too large, and a real one.
+6. **Website build (`site.py`):** a lecture whose meta.json had a value of the wrong type stopped the whole build
+   (a numeric `"title"` made publish fail with `AttributeError`, so no page of the site was updated), or was sent
+   to render with a `"scene"` that is not a name. Such a lecture is now reported like any other bad meta.json
+   (on the run and on the Teacher page) and left out, and the rest of the site builds. Checked: title, author,
+   description, scene, scenes and requires. A new test covers each.
+7. **Problemset, problem pages:** ← and → now go to the previous and next problem of the list, like the
+   Previous and Next links (not while typing an answer, with a modifier key held, or with a dialog open). No
+   visible change; the links only gained a `data-step` attribute. Not done: telling visitors the keys exist
+   would need new text on the page (an idea for later).
+8. **Lecture player:** a link with a fractional slide number (`&slide=10.7`, from a hand-edited link) asked for a
+   clip named `9.7.mp4`, which does not exist, so the player showed its load error. The number is now rounded
+   down to a whole slide. The player test covers it. (While checking, one player run timed out once in an earlier
+   step and passed when run again.)
+9. **Teacher page:** when the GitHub token stopped working after sign-in (it expired or was revoked), the page
+   still looked signed in and every button failed with "GitHub did not accept the token". Now the first such
+   answer forgets the token and goes back to the sign-in form, saying why, so a new token can be pasted at once.
+   Not done: the Problemset tab's and Lessons tab's teacher tools use the same token but only read it, and keep
+   their current behaviour (their actions show GitHub's message).
+10. **Teacher page, upload:** GitHub refuses any file over 100 MB, but the page found out only while uploading,
+    after some files had already gone up, and then showed GitHub's own error. The upload plan now checks every
+    file first and names the ones that are too large, before anything is sent. A test covers 100 MB exactly and
+    one byte over. Not fixed: two runs of the teacher-page browser suite timed out, at different
+    steps that this change doesn't touch ("details" once, "new lecture from the template" once). The next run passed
+    all 22 steps at both widths. It looks like a timing problem in the test harness, but I haven't found the cause.
+11. **Teacher page, following a run:** after an upload, "Render again", a check or a draft, the page wrote the run
+    it was following straight into the browser's session storage. Where storage is switched off (blocked cookies
+    and site data, some private modes), that write threw, and the page never showed the run's progress. These
+    writes now go through the page's existing safe storage helper. The list of runs already followed is also kept
+    in memory, so with storage off a second click still follows its own run rather than the one just finished. A
+    new browser test follows two runs in a row with storage switched off; it fails on the old code with the
+    page's uncaught SecurityError. Not fully explained: the round 10 time-outs. In one stuck run the page had
+    finished its work while the test harness was still waiting, because the harness's connection to Chrome had
+    stopped delivering messages. In another, a request from the page to the local test server stayed open for
+    over 10 seconds. Chrome itself was idle both times. The harness (outside the repository) now reconnects when
+    Chrome stops answering, and prints any requests still open when a step fails.
+12. **Mock tests, shared links:** a test link (`test.html?set=…`) quietly dropped any problem that had since left
+    the bank, so a class could get 8 problems instead of the 10 the teacher picked, with no explanation. The
+    test's intro now adds one sentence saying how many problems are left out. Repeated or empty ids in the link are
+    not counted as missing. A Problemset browser test covers both cases.
+13. **Model builder, Open model:** any file was read whole into memory, so a dataset picked by mistake could
+    freeze the tab. A file that couldn't be read was also called "not a model saved from here". Files over 10 MB
+    (a saved model is a few KB) are now refused before reading, and a read failure says the file couldn't be
+    read. The builder's browser test now opens a too-large file, a broken file and a real saved model.
+14. **Problemset, list links:** problems were looked up by id in a plain object, so an id in the address that
+    happens to be a built-in property name (`?set=toString`, say, from a mistyped or damaged link) found a
+    JavaScript function instead of nothing. The page threw an error and stayed blank. The lookup now checks only
+    the page's own entries. A Problemset browser test opens such a link. (The build already rejects a meta.json
+    that isn't a JSON object, so nothing was needed there.)
+15. **Website build, state.json:** if the `state.json` kept in the lectures release were damaged (cut short, or
+    edited by hand into something other than a JSON object), every later run of the workflow would stop with a
+    Python traceback. It now stops with a sentence saying the file is damaged and what to do: delete it from the
+    release and run again, which renders every lecture once more. A build test covers broken JSON, a list, and
+    a "lectures" value that isn't an object. Not done: a state.json whose individual lecture entries have the
+    wrong shape is still not checked.
+16. **Website build, state.json records:** this finishes what change 15 left undone. A lecture's record in
+    state.json that isn't an object, or whose "ok" or "failed" part isn't one, used to crash every run. Such a
+    record is now dropped with a warning on the run's page naming the lecture, which then renders again and gets
+    a good record. A build test covers three kinds of damaged record.
+17. **Mock tests, time per problem:** a running test saved the time spent on the current problem only on
+    `beforeunload`, which phones often skip when they close a background tab. That time, shown per problem on
+    the results, was then lost. (Answers were already saved as they were typed.) The test now saves on
+    `pagehide` and whenever the tab goes into the background. A Problemset browser test hides the tab
+    mid-test and checks the time was saved.
+18. **Mock tests, keyboard:** problem pages already moved with ← and → (change 7), but a running test did not.
+    The arrow keys now go to the previous and next problem, like the Previous and Next buttons. They are
+    ignored in answer fields (where they move the cursor or change a choice), with a modifier held, or with a
+    dialog open. A Problemset browser test covers moving, the first problem, and typing in a field.
+19. **Lessons, practice problems:** when the problem bank couldn't be loaded, the list under a Manim lecture always
+    said "Check the connection", even when the website was answering with an error or the bank was damaged. It
+    now gives the same specific sentence as the Problemset pages (offline, error N, or damaged). Also, a bank whose
+    "problems" or "folders" wasn't a list made the loader throw a raw JavaScript TypeError; that now counts as a
+    damaged bank. Tests: two more loader cases in the problem checks, and a practice-panel browser test for
+    offline and error 503.
+20. **Adding problems to a lecture (Problemset and Lessons):** the change is a commit to the lecture's meta.json.
+    If that file on GitHub had been hand-edited into something unreadable, the teacher saw a raw parser error
+    such as "Unexpected token … in JSON". If it was valid JSON but not an object (a list, say), the change was
+    committed on top of it, writing the damaged file back. Both now stop before committing, with a sentence
+    saying the file can't be read and to fix it on GitHub; GitHub's own errors still pass through unchanged.
+    The problem checks now cover changeLecture with broken, list and null files, a good file, and an offline
+    error.
+21. **Teacher page, a meta.json that can't be read:** Edit and Problems build the new meta.json from what they
+    read, so on such a lecture they started from nothing. Saving wrote a file without the lecture's "scene" (or
+    with only its problems), and the lecture still couldn't be built. Both now explain instead, with a link to
+    edit meta.json on GitHub, and offer nothing to save. A Teacher-page browser test plants a broken meta.json
+    and checks that Edit and Problems explain and that nothing is committed. (This replaces an idea logged with
+    change 20.)
+    Still not fixed (test harness, not the site): in the full Teacher-page suite, the step that uploads the
+    15 MB exported lecture sometimes stalls for more than 20 seconds. Profiled on its own in the same browser,
+    that upload takes 0.4 s and the page always answers within 10 ms, so the cause is outside the page. It
+    passes on a rerun.
+22. **Website build, problem files:** Python's JSON reader accepts `NaN` and `Infinity`, but a browser's does
+    not. A problem file with one in a field the checks don't look at (an extra "notes", say) went into
+    bank.json as is, and every visitor's browser would then reject the whole problem bank as damaged. Problem
+    files are now read strictly, so such a file is left out and reported like any other invalid one. A build
+    test plants a `NaN` and checks that bank.json stays valid JSON.
+23. **Website build, a guard between the two problem checks:** problems are checked twice, by the build
+    (Python) and again in the browser (JavaScript), which silently drops what it rejects. If the browser were
+    ever stricter, a problem would pass the build and then vanish from the site with no warning. A new build
+    test runs both checks on every real problem plus 50 edge cases (wrong types, missing fields, bools, floats).
+    It fails if the browser would drop anything the build keeps. They agree today: where they differ, the build
+    is the stricter one, which is safe. The test does fail when a browser-only rule is added.
+24. **Problemset, publishing a new problem:** its file name and number were chosen from the page's bank.json,
+    which is only as new as the last website build. A problem published since then (by another teacher, or
+    from another tab) was invisible to it. A new problem with the same title then got the same file name, and
+    its commit overwrote the other problem. Or it got the same number, and the build dropped one of the two.
+    Before publishing a new problem, the page now lists problems/ on GitHub, reads any files newer than its
+    bank.json, and picks a free name and number. A Problemset browser test plants a newer problem and checks
+    that it is untouched and that the new one gets the next name and number.
+    Also found the cause of the stalls in the browser tests (changes 10, 11 and 21): this machine's disk
+    sometimes takes over 20 seconds to read a file it hasn't read lately (51 KB took 22 s). A local test server
+    waiting on such a read holds up the page, and the test times out with everything idle. The site's code was
+    not at fault. Reading the site's files once before a run avoids it.
+25. **Problemset, publishing the class folders:** this writes the whole problemset/folders.json from what the
+    page read, which comes from the last website build. A change another teacher (or another tab) had published
+    since was overwritten without a word. Before publishing, the page now reads the file on GitHub, tidies it
+    the way the build does, and compares it with what it started from. If they differ, it publishes nothing and
+    says to reload and make the change again; the unpublished change stays on screen. A Problemset browser test
+    renames a folder on GitHub mid-edit and checks that the rename survives. Not done: merging the two changes
+    automatically (a bigger change).
+
+26. **Teacher page, Edit and Problems:** both saved the whole meta.json from the copy the page read at its
+    last Refresh. A change made on GitHub since then was overwritten without a word: for example, problems
+    attached from the Lessons or Problemset tab, or another teacher's edit. Each save now reads meta.json from
+    GitHub first and changes only its own fields: title, author, description, quality and "show on the
+    website" for Edit, and the problem list for Problems. Whether Edit renders is decided from the file as it
+    is on GitHub. If the file has gone or can no longer be read, nothing is saved and the page says why. A
+    Teacher-page browser test changes meta.json on GitHub while each form is open and checks that the change
+    survives the save. Not done: when two people edit the same field, the later save still wins (warning about
+    that would be a bigger change). Test harness (outside the repository): when the connection to Chrome went
+    quiet, the reconnect took about 20 s and was counted against the step's wait. Samples showed Chrome itself
+    idle during this, so a wait now adds back the time lost to a reconnect.
+
+27. **Teacher page, an open Edit or Problems form:** the lecture list is drawn again whenever a run ends,
+    Refresh is pressed or a render is started, and that closed the open form. Whatever had been typed or
+    attached but not saved was lost: for example, a teacher editing one lecture while another one finished
+    rendering. An Edit or Problems form now stays open under its lecture through a redraw, with its contents.
+    Details, error rows and the "meta.json can't be read" notice still close, since what they show may have
+    changed, and a form closes if its lecture is gone. A Teacher-page browser test types into Edit and attaches
+    a problem, presses Refresh, and checks both survive while Details closes. Test harness (outside the
+    repository): the two local test servers accepted only 5 waiting connections, and a refresh opens about 7
+    at once. This was the cause of the occasional "ERR_SOCKET_NOT_CONNECTED" and "fetch failed" in the test
+    runs. In bursts of 60 requests about half failed before and none after raising the limit to 128.
+
+28. **Problemset and Lessons tabs, a sign-in that stopped working:** these tabs use the Teacher page's GitHub
+    sign-in. When GitHub stopped accepting it (expired or revoked), every teacher action there said only "GitHub
+    did not accept the token…", with nothing on this page to fix it. The message now ends "Sign in again on the
+    Teacher page, then reload this page." The Teacher page itself is unchanged: it already goes back to its
+    sign-in form. A Problemset browser test makes GitHub refuse the token mid-session, tries to add a problem
+    to a lecture, and checks the message and that nothing was committed. (This finishes what change 9 left out.)
+
+29. **Website build, class folders:** an entry in problemset/folders.json that wasn't a problem id stopped the
+    whole website build with "TypeError: unhashable type". For example, `{"id": "..."}` copied from the format of
+    a lecture's meta.json. Such an entry is now left out with a warning that says what a folder lists, and the
+    rest of the folder is kept. (The Problemset page's own check of the folders already ignored such entries.)
+    A build test covers an object, a list, a number and null. The built bank.json for the real repository is
+    unchanged. No page changed, so the browser suites were not rerun.
+
+30. **Website build, "website" in meta.json:** the build only asked whether the value was "truthy". So a
+    hand-written `"website": "false"`, in quotes, or `1`, counted as on: the lecture was rendered and
+    published. A value that isn't true or false is now reported like the other wrong types in meta.json: the
+    run and the Teacher page say `"website" must be true or false, without quotes, not "false"`, and the
+    lecture isn't rendered until it's fixed. (Edit on the Teacher page fixes it, since it saves true or false.)
+    Two cases were added to the build test for wrong types. Both real lectures are still published, and no page
+    changed.
+
+31. **Lessons, uploaded recordings when the browser's storage is full:** deleting an item or a folder,
+    importing a workspace and resetting to the template all deleted the uploaded recordings they no longer
+    needed, without checking whether the new workspace had actually been saved. With storage full, the save
+    failed (a "Could not save" note, then covered at once by "Deleted." or "Imported."), so the old copy came
+    back after a reload with its recordings gone. Now the recordings are deleted only after the save works.
+    If the save fails, the change is undone, the dialog stays open and "Could not save" stays on screen. With
+    storage blocked from the start (when the page already says changes won't be kept), these still work for
+    the visit and leave the recordings alone. A Lessons browser test plants a recording, fills the storage,
+    tries all four actions and checks that nothing changed. It then frees the storage and checks that a delete
+    removes the recording. Test harness note: the lesson suite's video steps time out when the clips haven't
+    been read from disk yet. Reading them first fixes it, and the old and new code then both pass.
+
+32. **Model builder, a dataset file that isn't what it should be:** if a download arrived as something else,
+    such as a Wi-Fi sign-in page (common on school and café networks) or a damaged copy, the visitor was told
+    "Offset is outside the bounds of the DataView" for MNIST, or "The source image could not be decoded" for
+    CIFAR-10. Each file is now checked: the gzip must unpack, the IDX header must say bytes with the right
+    number of dimensions, the data must be as long as the header says, there must be one label per image, and
+    the CIFAR pictures and label files must have their exact sizes. Otherwise the message is "Couldn't read
+    datasets/…: what arrived isn't the dataset file (a Wi-Fi sign-in page or a damaged download can do this).
+    Reload the page and try again." The real MNIST, Fashion-MNIST and CIFAR-10 files were checked against the
+    same limits. A Model-builder browser test serves a sign-in page and a damaged gzip, checks the message for
+    MNIST and CIFAR-10, and checks that the real MNIST and CIFAR-10 files still load.
+
+33. **Problemset, your own problems and folders kept in the browser:** when the saved copy couldn't be read
+    (damaged), or one of your problems failed a check (for example after a site update made a check
+    stricter), the page left it out without a word. The next change you saved then erased it for good. The
+    saved text is now kept aside under `prep.problemset.v1.unreadable` before anything can write over it,
+    as the Lessons tab already does with its workspace. Nothing on the page looks different. A Problemset
+    browser test plants a copy with a problem that fails a check, a folder that can't be read and a damaged
+    copy. It checks that the copy is kept aside and survives the next save, and that a copy which reads in
+    full sets nothing aside. Not done: a way to see or bring back what was set aside (that needs new UI; see
+    the ideas below).
+
+34. **Lessons, a saved workspace with parts the page can't use:** a copy that didn't parse at all was already
+    kept aside, but one that parsed while holding a folder, item or link the page leaves out was trimmed
+    silently. Examples are a YouTube item whose address isn't a video, or a link that isn't http(s). The next
+    save then erased those parts. Now, if loading leaves out any folder, item or link, the saved text is kept
+    under `prep.workspace.v1.unreadable` as well (the same place as before). Nothing on the page looks
+    different. A Lessons browser test plants a copy with a bad YouTube item and a `javascript:` link. It checks
+    that the copy is kept aside and survives the next save, and that a copy saved by the page sets nothing
+    aside.
+
+35. **Mock tests, a damaged saved test:** a test in progress is saved in the browser and picked up again when
+    its link is opened. Only the saved copy's name and problem list were checked. If anything else in it was
+    damaged, the page threw an error and stayed blank every time that test's link was opened, until the
+    browser's storage was cleared. The causes are a problem number past the end, or an answer, mark, time or
+    flag of the wrong type, such as a copy left by another version of the page. The saved copy is now mended
+    on reading. A wrong problem number goes back to the first. Answers are kept only if they fit their
+    problem (text for a written answer, a list for one in parts). Marks, times and flags of the wrong type
+    are dropped. Damaged entries in the list of finished tests are left out too. A Problemset browser test
+    plants such a copy and history, and checks that the test opens, keeps the usable answer, finishes and is
+    added to the history. While writing it I found that leaving the test page saves the test (change 17), so
+    a copy must be planted from another page. The first version of the test missed this.
+
+36. **Problemset, Lessons and mock tests, a damaged practice-progress record:** which problems a student
+    has solved is kept in the browser (`prep.practice.v1`). If that record held a number or a text instead of a
+    list of problems, every Check threw "Cannot create property … on number" and nothing was marked. If it held
+    a list, every result was silently lost when written back. Such a record now counts as no progress, so
+    checking works and progress is kept again from then on. A Problemset browser test plants a number, a text
+    and a list, answers a problem each time, and checks that it's marked solved and kept. One run of the
+    Teacher-page suite (which shares this file) logged two Google Fonts requests that timed out on the
+    internet connection. It passed cleanly on a rerun.
+
+37. **Website build, a support package that isn't there:** a lecture's meta.json can list support packages
+    (`"requires": ["_shared"]`, folders under manim-teaching/lectures/). If one was misspelt or never added, the
+    build sent the lecture to render anyway, and it failed minutes later with an import error. If a name wasn't a
+    plain folder name, changes to that package also didn't make the lecture render again. Planning a render, a
+    check or a draft now warns about each such entry on the run's page. The lecture is still rendered, because it
+    may not import the package at all. A new website-build test covers a missing folder, a name like "../x", a
+    package that exists, and a check run. The Teacher page shows only a failed run's errors, so it doesn't show
+    these warnings. That's left as it is.
+
+38. **Model builder, a damaged run history:** past training runs are kept in the browser
+    (`prep.builder.history.v1`). A record was kept if it merely had an id, a model, settings and a result. So a
+    record missing its dataset or curves, or holding a value of the wrong kind, threw while the Train tab drew
+    the history, and the whole panel stopped. Load also copied a record's settings straight into training, so
+    an odd learning rate or optimizer name would break the next run. Each saved run is now repaired the way the
+    saved model's settings already were: settings outside what the page offers go back to the defaults, and
+    missing numbers count as none. Runs that can't be shown are left out, and the stored text is kept aside
+    first (`prep.builder.history.v1.unreadable`), as the Lessons and Problemset tabs do. The saved settings
+    also no longer accept names like "constructor" as an optimizer or a loss. A Model builder browser test
+    plants a history with a good run, a run with wrong values, a run without its dataset, junk, and a repeated
+    id. It checks that two runs show, that Compare draws, and that Load puts back sensible settings.
+
+39. **Model builder, opening a model file with long block ids:** blocks in a model file are named by ids, and
+    the wires say which ids they join. Ids longer than 40 characters (from a hand-made or generated file) were
+    shortened, but the wires kept the long ids. So every wire pointed at a block that wasn't there: the model
+    opened with no wires, "Opened …" still showed, the code view said to finish the model, and the next reload
+    dropped the wires for good. Wires now follow their blocks to the shortened ids. Two ids that differ only
+    after the 40th character stay two blocks. A position written as 1e400 (Infinity to a browser) put a block
+    out of reach; positions are now kept to ±100,000. A Model builder browser test opens such a file and
+    checks that every wire is drawn and saved and that the PyTorch code covers the whole model.
+
+40. **Problemset, writing a multiple-choice answer:** the "Right:" menu remembered the right option by its
+    place in the list. Deleting a line above it, or adding one, quietly made a different option the right one.
+    With 3, 4 and 5 and "4" right, deleting "3" made "5" right, and saving stored that wrong answer. The menu
+    now follows the right option by its text when lines move. While its own line is being typed in, it keeps
+    its place. If the right option itself is deleted, the menu still moves to the line that takes its place,
+    as before. The Problemset browser test now deletes and adds lines around the right option, and edits it.
+
+41. **Lecture player, trying again after the connection drops:** when a slide's clip couldn't load, the player
+    said "Check the connection and try again". But trying again never worked: the player saw it already had
+    that clip's address, didn't ask for it again, and waited for an answer that never came. So with the
+    connection back, Next showed "Loading…" until the page was reloaded. The same happened to the next slide's
+    clip if it failed while being loaded ahead. A clip that failed is now asked for again. A new player browser
+    test blocks the clips while a lecture opens, checks the message, lets them through, and presses Next. The
+    Lessons tab, which shows the same player, passes its suite at both widths.
+
+42. **Teacher page, a damaged exported lecture:** an exported lecture is one .py file holding the lecture's
+    folder. If its meta.json held `null`, choosing the file stopped with "Cannot read properties of null", and
+    the form never opened. If it held a text, uploading stopped with "Cannot create property 'scene' on
+    string". If it held a list, the uploaded meta.json lost the scene and title. If a file inside wasn't
+    valid base64, the browser's own words showed ("Failed to execute 'atob'…"). A meta.json that isn't an
+    object is now read as empty, so the form fills in from the file's own title and class, as for one with
+    no meta.json. A damaged file inside, or a payload that isn't a list of files, now says "This exported
+    lecture is damaged: its contents cannot be unpacked." A Teacher-page browser test builds such files and
+    checks the form, the meta.json that would be uploaded, and the message.
+
+43. **Model builder, reading a model file strictly:** blocks of an unknown type are left out when a model
+    file is opened. But a type that happens to be a name every JavaScript object has ("constructor",
+    "__proto__") passed that check and then failed. The whole file was refused as "not a model saved from
+    here" over one odd block. Only the builder's own block types count now. On/off settings (bias, affine,
+    match the dataset…) were read with JavaScript's Boolean(), so "false" in quotes, in a hand-edited file,
+    turned the setting on. Now true and false count, with or without quotes, and anything else uses the
+    block's default. Everything the page saves already writes true or false, so models saved here open as
+    before. A Model builder browser test opens a file with both kinds of blocks and checks the blocks, the
+    saved setting and the PyTorch code (bias=False).
+
+44. **Lessons and Problemset, a lecture's sections after a moment offline:** both tabs ask for a lecture's
+    manifest to name its sections. When that request failed for lack of a connection, the failure was kept for
+    the rest of the visit. Practice problems under a lesson said "after section 18" instead of "after “Other
+    bases”". A teacher's "Add to a lecture" menu offered only "With the whole lecture", even once the
+    connection was back, until the page was reloaded. A request that couldn't reach the website is now
+    asked again the next time it's needed. A lecture that has no manifest (not published yet) is still asked
+    only once. Browser tests in both suites block the manifests, check the fallback, let them through, and
+    check that the titles and sections come back without a reload.
+
+45. **Problemset, the browser's problem check and the build's:** the two are meant to accept the same
+    problems. The browser looked a problem's type and source up in a plain object, so names every JavaScript
+    object has ("constructor", "toString", "hasOwnProperty") counted as valid there, while the build rejected
+    them. A teacher could publish such a problem from the Problemset tab, and the build then left it off the
+    site. The browser now accepts only the real types and sources. The website-build test that compares the
+    two checks now also tries these names. It checks that the browser drops what the build drops for them,
+    not only that it keeps what the build keeps. It can't check that second direction for every case,
+    because the browser rightly accepts problems without a number (your own) and can't tell 1.0 from 1.
+
+46. **Model builder, the code checker:** the "write the code" practice reads the student's PyTorch with a small
+    checker (js/builder/pycheck.js), which had no automated test. Trying it on odd code turned up three
+    faults. `nn.constructor(1)` threw a TypeError out of the checker, so Check did nothing and the console
+    showed the error. A name every JavaScript object has, like `bias=toString`, counted as defined, so code
+    that fails in Python passed. Very deep nesting overflowed the stack, with the same result as the first.
+    Names are now looked up only among those the code defines and the builder knows: nn.constructor isn't one
+    of the builder's blocks, and "toString" isn't defined. Any error that isn't the student's mistake is
+    reported as the checker's own limit ("nested too deeply", or "couldn't follow this code; it may still be
+    right"), and the page keeps working. A Model builder browser test types each of these and checks the
+    message. The answer box's small calculator has the same kind of lookup ("constructor(2)"), but there it
+    only ever gives back the same number or nothing, so it was left alone.
+
+47. **Model builder, the code checker knows int():** students often work a layer's size out with /, then
+    write it as `int(784 / 2)`. The checker answered "“int” isn't defined", although the code runs in
+    PyTorch. int() now works as in Python: on numbers (cut towards 0), True/False, whole-number text, and
+    x.size(0). Anything else, or the wrong number of values, gets a plain message. A Model builder browser
+    test checks both. Not fixed: the checker treats Python floats as plain numbers. So `nn.Linear(784,
+    784 / 2)` passes it, though PyTorch refuses a float size of 392.0. Telling floats from whole numbers
+    touches about twenty places in the checker, so it's in the ideas below instead.
+
+48. **Tests for the Model builder's code checker:** rounds 46 and 47 fixed three faults in the "write the
+    code" checker, and it still had no test of its own. The website-build tests (test_site.py) now include
+    CodeCheckerTest, which runs js/builder/pycheck.js in Node. It covers typical models (Sequential, a class
+    with conv, pool and F.relu, x.view(x.size(0), -1), a skip connection, torch.cat, int()) and common
+    mistakes. It checks what the checker says and on which line. The same command,
+    `python3 -m unittest test_site`, runs it, and it is skipped without Node. Against the checker from
+    before round 46 it fails: the nn.constructor case stops Node with a TypeError. This is a first step
+    towards the float work in the ideas list.
+
+49. **Mock tests, damaged saved form choices:** the form that makes a test remembers your last choices in the
+    browser (`prep.test.form`). If that copy held a value of the wrong kind (from a damaged copy or another
+    version of the page), the form could fail to open at all: a list of chosen lectures that wasn't a list stopped
+    the page with an error and left it blank, and an unknown "covers" value showed no choice selected while the test
+    was made from Everything. Each saved choice is now checked, and one that doesn't fit is replaced by the form's
+    usual choice. Problemset suite: a new step plants five damaged copies and checks that the form opens with the
+    usual choices and still makes a test (it fails on the old code). Nothing left undone.
+
+50. **Teacher page and Problemset, GitHub asking to slow down:** when many requests go to GitHub in a short time
+    (an upload of many files, say), GitHub can refuse for a while with its "secondary rate limit", which comes with a
+    wait in a `retry-after` header or only in its message. The pages read that as a token without rights and said
+    "The token is not allowed to do this … It needs to be able to change the repository's contents", sending the
+    teacher off to remake a token that was fine. Now it reads "GitHub's limit on requests was reached. Try again in
+    N min." (or "later" when GitHub gives no wait), as the hourly limit already did; a real refusal still says what
+    the token needs. Teacher page suite: a new step checks four answers (fails on the old code). Nothing left undone.
+
+51. **Teacher page and Problemset, an answer that isn't GitHub's:** on a network that puts its own sign-in page in
+    front of the internet (a café's or a school's), or when an answer was cut off on the way, a request "succeeded"
+    with something that wasn't GitHub's JSON, and the page showed a JavaScript error such as "Cannot read
+    properties of null (reading 'object')". Now it says "GitHub's answer could not be read. Check the internet
+    connection; if this network asks you to sign in on a web page first, do that, then try again." Teacher page
+    suite: a new step tries a sign-in page, a cut-off answer, an answer broken off while read, a good answer and an
+    empty one (the old code gives the JavaScript error for a sign-in page and a cut-off answer). Not done: an answer that is good JSON
+    of the wrong shape (`{}`, say) still ends in a JavaScript error further on; GitHub doesn't send those.
+
+## Ideas for bigger or visible changes (not made)
+
+- Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
+  the fixed file into `manim-teaching/`.
+- The Lessons tab loads Tailwind from `cdn.tailwindcss.com`, which warns in the console that it is not meant for
+  production, and makes the page depend on that site being up. Building the CSS once with the Tailwind CLI and
+  committing it would fix both, but must be checked carefully so nothing looks different.
+- The browser test suites (Lessons, folders, player, Teacher page, Problemset) live outside the repository.
+  Moving them into it, with a small script to run them, would let anyone run them before a merge.
+- The Lessons tab and the Problemset tab now keep saved data they can't read aside (`prep.workspace.v1.unreadable`,
+  `prep.problemset.v1.unreadable`), but nothing shows it. A small notice ("Some saved items couldn't be read; a
+  copy was kept"), with a way to download that copy, would let someone recover it without the browser's tools.
+- The Model builder's code checker (js/builder/pycheck.js) treats Python floats as plain numbers, so a size
+  written with / (`nn.Linear(784, 784 / 2)`, which is 392.0 in Python) passes, though PyTorch refuses it.
+  Keeping floats apart (a small wrapper for float values, read by num() and refused by intArg() with "use //
+  or int()") would catch this common mistake, but it touches every place the checker reads a number, so it
+  wants its own set of checker tests first.

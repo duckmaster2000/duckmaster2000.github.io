@@ -1,5 +1,6 @@
 {
   "id": "dimensions-of-a-linear-network",
+  "number": 1009,
   "title": "Dimensions of a Linear Network",
   "statement": "A fully connected network has layer widths\n\\[\n5\\longrightarrow 8\\longrightarrow 4\\longrightarrow 2.\n\\]\nEvery layer has a bias vector. Calculate the total number of trainable weights and biases. Do not count the input features as parameters.",
   "topics": [

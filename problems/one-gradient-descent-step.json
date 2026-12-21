@@ -1,5 +1,6 @@
 {
   "id": "one-gradient-descent-step",
+  "number": 1006,
   "title": "One Gradient-Descent Step",
   "statement": "A model has two trainable parameters and loss\n\\[\nL(w_1,w_2)=(w_1-3)^2+2(w_2+1)^2.\n\\]\nIt begins at \\((w_1,w_2)=(0,2)\\). One gradient-descent step is performed with learning rate \\(\\eta=0.1\\).\n\nCalculate the new parameter pair.",
   "topics": [

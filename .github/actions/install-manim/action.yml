@@ -1,0 +1,20 @@
+# Python, Manim and the fonts the lectures use.  Shared by the Render and the Check / Draft jobs of lectures.yml.
+name: Install manim
+description: Python 3.12, Manim and the lecture fonts
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: manim-teaching/requirements.txt
+    - name: Install manim
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q --no-install-recommends libcairo2-dev libpango1.0-dev pkg-config fonts-liberation
+        sudo cp .github/lectures/fontconfig.conf /etc/fonts/conf.d/48-lecture-default-font.conf
+        fc-cache -f > /dev/null
+        echo "Text with no font named uses: $(fc-match '')"
+        pip install -q -r manim-teaching/requirements.txt

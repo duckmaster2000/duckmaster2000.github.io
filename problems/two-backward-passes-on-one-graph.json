@@ -1,5 +1,6 @@
 {
   "id": "two-backward-passes-on-one-graph",
+  "number": 1025,
   "title": "Two Backward Passes on One Graph",
   "statement": "Consider:\n\n```python\nimport torch\n\nx = torch.tensor(2.0, requires_grad=True)\ny = x ** 3\n\ny.backward(retain_graph=True)\ng1 = x.grad.item()\n\ny.backward()\ng2 = x.grad.item()\n\nprint(g1, g2)\n```\n\nDetermine the two printed values. What would happen if `retain_graph=True` were removed from the first backward call?",
   "topics": [

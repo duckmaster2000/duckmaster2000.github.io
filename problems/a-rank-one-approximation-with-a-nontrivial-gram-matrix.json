@@ -1,5 +1,6 @@
 {
   "id": "a-rank-one-approximation-with-a-nontrivial-gram-matrix",
+  "number": 1047,
   "title": "A Rank-One Approximation with a Nontrivial Gram Matrix",
   "statement": "Let\n\\[\nA=\\begin{pmatrix}\n1&1\\\\\n1&-1\\\\\n2&0\n\\end{pmatrix}.\n\\]\nFind the singular values of \\(A\\). Then use the Eckart-Young theorem to calculate the minimum squared Frobenius error when approximating \\(A\\) by a rank-one matrix.",
   "topics": [

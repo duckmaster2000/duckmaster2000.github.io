@@ -1,5 +1,6 @@
 {
   "id": "ridge-regression-existence-and-uniqueness",
+  "number": 1044,
   "title": "Ridge Regression: Existence and Uniqueness",
   "statement": "For \\(X\\in\\mathbb R^{n\\times d}\\), \\(y\\in\\mathbb R^n\\), and \\(\\lambda>0\\), consider\n\\[\nJ(w)=\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2.\n\\]\nDerive the unique minimizer. Then prove that the matrix inverted in your expression is positive definite even if \\(X\\) is rank deficient.",
   "topics": [

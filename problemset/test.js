@@ -8,7 +8,7 @@
 
 import {
   TYPES, LEVELS, ROUNDS, roundOf, MINUTES, loadBank, loadLectures, allTopics, checkable, checkPart,
-  partPlaceholder, markdown, solutionHTML, progress, rng, shuffle,
+  partPlaceholder, markdown, solutionHTML, progress, rng, shuffle, pageHref,
 } from './problems.js';
 
 const $ = id => document.getElementById(id);
@@ -45,6 +45,58 @@ function forget(key) {
   try { localStorage.removeItem(key); } catch { /* off */ }
 }
 
+// The test left running, as saved. A copy that can't be used (damaged, or from another version of the page) is
+// mended where it can be and otherwise ignored, so it never stops the page from opening.
+function savedRun() {
+  const r = read(CURRENT, null);
+  if (!r || typeof r !== 'object' || typeof r.key !== 'string' || !Array.isArray(r.ids) || !r.ids.length
+      || !r.ids.every(id => typeof id === 'string')) return null;
+  const only = (o, ok) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).filter(([k, v]) => ok(v, k)));
+  // a written answer is text, an answer in parts a list of them
+  const fits = (v, id) => bank.has(id) && ((bank.get(id).answer.parts || []).length ? Array.isArray(v) : typeof v === 'string');
+  const when = v => (Number.isFinite(v) && v >= 0 ? v : 0);
+  return {
+    ...r,
+    title: typeof r.title === 'string' ? r.title : '',
+    time: when(r.time),
+    started: when(r.started) || Date.now(),
+    finished: when(r.finished),
+    current: Number.isInteger(r.current) && r.current >= 0 && r.current < r.ids.length ? r.current : 0,
+    answers: only(r.answers, fits),
+    spent: only(r.spent, v => Number.isFinite(v) && v >= 0),
+    marks: only(r.marks, v => [0, 0.5, 1].includes(v)),
+    flagged: Array.isArray(r.flagged) ? r.flagged.filter(x => typeof x === 'string') : [],
+  };
+}
+
+// Finished tests, oldest first; anything in the list that isn't one is left out.
+function pastTests() {
+  const h = read(HISTORY, []);
+  return Array.isArray(h) ? h.filter(t => t && typeof t === 'object' && Array.isArray(t.ids)) : [];
+}
+
+// The last choices in the form, as saved. A value of the wrong kind (a damaged copy, or one from another version
+// of the page) is left out, so the form opens with its usual choice there.
+function savedForm() {
+  const f = read(FORM, {});
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return {};
+  const level = v => (Number.isInteger(v) && Object.hasOwn(LEVELS, v) ? v : undefined);
+  const number = v => (Number.isFinite(v) && v > 0 ? v : undefined);
+  return {
+    cover: ['lectures', 'topics', 'folders', 'all'].includes(f.cover) ? f.cover : undefined,
+    chosen: Array.isArray(f.chosen) ? f.chosen.filter(x => typeof x === 'string') : [],
+    by: f.by === 'time' ? 'time' : 'count',
+    round: Number.isInteger(f.round) && Object.hasOwn(ROUNDS, f.round) ? f.round : 0,
+    count: number(f.count),
+    minutes: number(f.minutes),
+    min: level(f.min),
+    max: level(f.max),
+    olympiad: f.olympiad === true,
+    unreviewed: f.unreviewed !== false,
+    fresh: f.fresh !== false,
+  };
+}
+
 function ownFolders() {
   const ws = read('prep.problemset.v1', {});
   return (Array.isArray(ws.folders) ? ws.folders : []).filter(f => f && typeof f.name === 'string' && Array.isArray(f.problems));
@@ -60,7 +112,7 @@ function testURL({ ids, title, time }, extra = {}) {
 // ------------------------------------------------------------------------------------- making a test
 function formView(q) {
   document.title = 'Mock test · Problemset';
-  const saved = read(FORM, {});
+  const saved = savedForm();
   const withProblems = lectures.filter(l => (l.problems || []).length);
   const topics = allTopics([...bank.values()]);
   const folders = [...classFolders.map(f => ({ key: `c-${f.id}`, name: f.name, ids: f.problems })),
@@ -244,7 +296,7 @@ function make() {
     $('made').innerHTML = '';
     return;
   }
-  const recent = new Set(v.fresh ? read(HISTORY, []).slice(-RECENT_TESTS).flatMap(t => t.ids || []) : []);
+  const recent = new Set(v.fresh ? pastTests().slice(-RECENT_TESTS).flatMap(t => t.ids || []) : []);
   const ids = pick(candidates, { count: v.by === 'count' ? v.count : 0, minutes: v.by === 'time' ? v.minutes : 0, recent });
   if (!ids.length) {
     say('No problem fits in that time. Give the test more minutes.');
@@ -264,14 +316,14 @@ function previewHTML(t, note = '') {
   const est = minutesOf(t.ids);
   const topics = new Map();
   for (const id of t.ids) for (const x of bank.get(id).topics) topics.set(x, (topics.get(x) || 0) + 1);
-  const resume = read(CURRENT, null);
+  const resume = savedRun();
   const same = resume && !resume.finished && resume.key === keyOf(t);
   const url = new URL(testURL(t), location.href).href;
   return `<section class="preview-box" aria-live="polite">
       <h2>${esc(t.title)}</h2>
       <p class="facts">${plural(t.ids.length, 'problem')} · ${t.time ? `${t.time} min time limit` : `about ${est} min, no time limit`} · ${esc([...topics.keys()].slice(0, 6).join(', '))}${topics.size > 6 ? ` and ${topics.size - 6} more topics` : ''}</p>
       ${note ? `<p class="message">${esc(note)}</p>` : ''}
-      <ol>${t.ids.map(id => { const p = bank.get(id); return `<li>${esc(p.title)} <span>${esc(ROUNDS[roundOf(p)])} · ${esc(LEVELS[p.difficulty])}</span></li>`; }).join('')}</ol>
+      <ol>${t.ids.map(id => { const p = bank.get(id); return `<li>${esc(p.title)} <span>${p.number ? `${p.number} · ` : ''}${esc(ROUNDS[roundOf(p)])} · ${esc(LEVELS[p.difficulty])}</span></li>`; }).join('')}</ol>
       <div class="row">
         <button type="button" class="btn" data-act="start">${same ? 'Continue the test' : 'Start the test'}</button>
         ${same ? '<button type="button" class="btn-quiet bordered" data-act="restart">Start again</button>' : ''}
@@ -291,7 +343,7 @@ const keyOf = t => `${t.title}|${t.time}|${t.ids.join(',')}`;
 
 // --------------------------------------------------------------------------------------- taking it
 function start(t, fresh) {
-  const saved = read(CURRENT, null);
+  const saved = savedRun();
   if (!fresh && saved && !saved.finished && saved.key === keyOf(t)) {
     run = saved;
   } else {
@@ -301,7 +353,7 @@ function start(t, fresh) {
   write(CURRENT, run);
   const url = new URL(testURL(t), location.href).href;
   if (url === location.href) history.replaceState(null, '', url); else history.pushState(null, '', url);
-  window.addEventListener('beforeunload', save);
+  keepSaving(true);
   draw();
   clearInterval(tick);
   tick = setInterval(onTick, 500);
@@ -315,6 +367,15 @@ function save() {
     run.shownAt = Date.now();
   }
   write(CURRENT, run);
+}
+
+// Saved when the page goes away or into the background: a phone may close a background tab without warning,
+// and beforeunload does not fire then.
+const saveIfHidden = () => { if (document.visibilityState === 'hidden') save(); };
+function keepSaving(on) {
+  const how = on ? 'addEventListener' : 'removeEventListener';
+  window[how]('pagehide', save);
+  document[how]('visibilitychange', saveIfHidden);
 }
 
 const left = () => run.time * 60000 - (Date.now() - run.started);
@@ -403,8 +464,8 @@ function finish(timeUp) {
   run.timeUp = !!timeUp;
   write(CURRENT, run);
   clearInterval(tick);
-  window.removeEventListener('beforeunload', save);
-  const hist = read(HISTORY, []);
+  keepSaving(false);
+  const hist = pastTests();
   hist.push({ at: new Date().toISOString(), title: run.title, ids: run.ids, score: score().got, total: run.ids.length });
   write(HISTORY, hist.slice(-30));
   for (const id of run.ids) {
@@ -538,6 +599,7 @@ function reviewItem(id, k) {
         <div class="md statement">${markdown(p.statement)}</div>
         ${yours}
         ${solutionHTML(p)}
+        <p class="review-page"><a href="${esc(pageHref(p))}">Open problem ${p.number || ''} on its own page</a></p>
       </div>
     </details></li>`;
 }
@@ -555,7 +617,7 @@ function printHTML(t, key) {
         const p = bank.get(id);
         const parts = p.answer.parts || [];
         return `<section class="print-q">
-          <h2>${k + 1}. ${esc(p.title)}<span>${esc(LEVELS[p.difficulty])}</span></h2>
+          <h2>${k + 1}. ${esc(p.title)}<span>${p.number ? `Problem ${p.number} · ` : ''}${esc(LEVELS[p.difficulty])}</span></h2>
           <div class="md">${markdown(p.statement)}</div>
           ${key ? `<div class="key">${solutionHTML(p)}</div>`
             : parts.length ? `<dl class="answers" style="margin-top:14px">${parts.map(part => `<div><dt>${esc(part.label)}</dt><dd>${part.kind === 'choice' ? part.options.map((o, j) => `${String.fromCharCode(65 + j)}. ${esc(o)}`).join('&nbsp;&nbsp; ') : '______________________'}</dd></div>`).join('')}</dl>`
@@ -567,9 +629,11 @@ function printHTML(t, key) {
 
 // ------------------------------------------------------------------------------------------- views
 function fixed(q) {
-  const ids = (q.get('set') || '').split(',').filter(id => bank.has(id));
+  const asked = [...new Set((q.get('set') || '').split(',').filter(Boolean))];
+  const ids = asked.filter(id => bank.has(id));
   const time = Math.max(0, Math.min(600, Math.round(Number(q.get('time')) || 0)));
-  return { ids: [...new Set(ids)], title: (q.get('title') || 'Mock test').slice(0, 120), time };
+  // problems taken out of the bank since the link was made are left out, and the page says so
+  return { ids, title: (q.get('title') || 'Mock test').slice(0, 120), time, missing: asked.length - ids.length };
 }
 
 function draw() {
@@ -598,7 +662,7 @@ function draw() {
     made = t;
     document.title = `${t.title} · Problemset`;
     app.innerHTML = `<a class="back-link" href="./">← Problemset</a>
-      <div class="page-head"><h1>${esc(t.title)}</h1><p>Answer in any order. Nothing is marked until you finish, and there are no hints.${t.time ? ' The clock starts when you do.' : ''}</p></div>
+      <div class="page-head"><h1>${esc(t.title)}</h1><p>Answer in any order. Nothing is marked until you finish, and there are no hints.${t.time ? ' The clock starts when you do.' : ''}${t.missing ? ` ${t.missing === 1 ? 'One problem of this test is' : `${t.missing} problems of this test are`} no longer in the bank and ${t.missing === 1 ? 'is' : 'are'} left out.` : ''}</p></div>
       ${previewHTML(t)}`;
     return;
   }
@@ -615,6 +679,16 @@ function refreshResults() {
 
 function wire() {
   const app = $('app');
+  // While a test runs, ← and → go to the previous and next problem, like its Previous and Next buttons; not
+  // while in an answer field (arrows move the cursor there, or change the choice), with a modifier, or in a dialog.
+  document.addEventListener('keydown', e => {
+    if (!run || run.finished || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    go(run.current + (e.key === 'ArrowLeft' ? -1 : 1));
+  });
   app.addEventListener('submit', e => {
     e.preventDefault();
     if (e.target.id === 'make') make();
@@ -657,7 +731,7 @@ function wire() {
     else if (act === 'mark') {
       run.marks[b.dataset.id] = Number(b.dataset.v);
       write(CURRENT, run);
-      const hist = read(HISTORY, []);
+      const hist = pastTests();
       const last = hist[hist.length - 1];
       if (last && last.ids.join() === run.ids.join()) { last.score = score().got; write(HISTORY, hist); }
       progress.set(b.dataset.id, Number(b.dataset.v) === 1 ? 'solved' : 'tried');
@@ -702,7 +776,7 @@ async function main() {
   try {
     [data, lectures] = await Promise.all([loadBank(), loadLectures()]);
   } catch (e) {
-    $('notice').textContent = `${e.message} Check the connection and reload the page.`;
+    $('notice').textContent = e.message;   // a whole sentence: see loadBank()
     $('notice').hidden = false;
     return;
   }
@@ -710,13 +784,13 @@ async function main() {
   classFolders = data.folders;
   wire();
   // A test left running (the tab was closed or reloaded) carries on, if this is its address.
-  const saved = read(CURRENT, null);
+  const saved = savedRun();
   const q = new URLSearchParams(location.search);
   if (saved && q.has('set') && !q.get('print') && saved.key === keyOf(fixed(q)) && saved.ids.every(id => bank.has(id))) {
     run = saved;
     if (!run.finished) {
       run.shownAt = Date.now();
-      window.addEventListener('beforeunload', save);
+      keepSaving(true);
       tick = setInterval(onTick, 500);
       if (run.time && left() <= 0) { draw(); finish(true); return; }
     }

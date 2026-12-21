@@ -1,5 +1,6 @@
 {
   "id": "finite-difference-gradient-check",
+  "number": 1034,
   "title": "Finite-Difference Gradient Check",
   "statement": "A scalar loss is\n\\[\nL(w)=w^3-2w.\n\\]\nAt \\(w=2\\), estimate its derivative using the centered finite-difference formula\n\\[\nD_h=\\frac{L(w+h)-L(w-h)}{2h}\n\\]\nwith \\(h=0.01\\). Compare this with the exact derivative and calculate the absolute error.",
   "topics": [
