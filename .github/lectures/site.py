@@ -169,8 +169,14 @@ def load_state(rel):
     path = rel.download("state.json", REPO / ".downloads")
     if path is None:
         return empty
-    state = json.loads(path.read_text(encoding="utf-8"))
-    state.setdefault("lectures", {})
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(state, dict) or not isinstance(state.setdefault("lectures", {}), dict):
+            raise ValueError("it is not the expected JSON object")
+    except (ValueError, UnicodeDecodeError) as e:
+        # Every later run would stop here with a traceback; say what to do instead.
+        raise SystemExit(f"state.json in the {TAG} release is damaged ({e}). Delete it from the release and run "
+                         f"the workflow again: every lecture then renders once more and a new state.json is made.")
     return state
 
 

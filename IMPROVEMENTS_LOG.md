@@ -81,6 +81,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
     JavaScript function instead of nothing. The page threw an error and stayed blank. The lookup now checks only
     the page's own entries. A Problemset browser test opens such a link. (The build already rejects a meta.json
     that isn't a JSON object, so nothing was needed there.)
+15. **Website build, state.json:** if the `state.json` kept in the lectures release were damaged (cut short, or
+    edited by hand into something other than a JSON object), every later run of the workflow would stop with a
+    Python traceback. It now stops with a sentence saying the file is damaged and what to do: delete it from the
+    release and run again, which renders every lecture once more. A build test covers broken JSON, a list, and
+    a "lectures" value that isn't an object. Not done: a state.json whose individual lecture entries have the
+    wrong shape is still not checked.
 
 ## Ideas for bigger or visible changes (not made)
 

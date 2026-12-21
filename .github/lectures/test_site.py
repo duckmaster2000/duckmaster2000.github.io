@@ -287,6 +287,19 @@ class SiteTest(unittest.TestCase):
                 self.assertEqual(index, [])
                 self.meta(DEMO).write_text(json.dumps(good))
 
+    def test_a_damaged_state_file_stops_the_run_with_a_clear_message(self):
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        for damaged in ('{"version": 1, "lectures": {', '[1, 2]', '{"lectures": []}'):
+            with self.subTest(damaged=damaged):
+                (self.release / "state.json").write_text(damaged)
+                p, _ = self.run_site("plan")
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn("state.json in the", p.stderr)
+                self.assertIn("is damaged", p.stderr)
+                self.assertIn("Delete it from the release", p.stderr)
+                self.assertNotIn("Traceback", p.stderr)
+
     def test_failure_is_kept_and_not_retried_until_the_code_changes(self):
         job = self.plan()[DEMO]
         self.fake_render(DEMO, job)
