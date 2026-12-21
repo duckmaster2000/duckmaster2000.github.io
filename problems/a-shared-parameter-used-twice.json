@@ -1,5 +1,6 @@
 {
   "id": "a-shared-parameter-used-twice",
+  "number": 1022,
   "title": "A Shared Parameter Used Twice",
   "statement": "Without running the code, determine the gradient printed below.\n\n```python\nimport torch\n\nw = torch.tensor(2.0, requires_grad=True)\nx1 = torch.tensor(3.0)\nx2 = torch.tensor(-1.0)\n\ny1 = w * x1\ny2 = w * x2\nloss = y1 ** 2 + (y2 + 1) ** 2\n\nloss.backward()\nprint(w.grad.item())\n```\n\nYour answer should account for both paths from the shared parameter \\(w\\) to the loss.",
   "topics": [

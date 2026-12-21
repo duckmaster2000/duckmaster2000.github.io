@@ -415,6 +415,9 @@ def problem_error(p, stem):
         return "the file must hold one JSON object"
     if p.get("id") != stem or not PROBLEM_ID.match(stem):
         return f'"id" must be the file name without .json ("{stem}"), in lower case letters, digits and -'
+    n = p.get("number")
+    if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 999999:
+        return '"number" must be a whole number from 1 to 999999 (the problem\'s number on the site, e.g. 1061)'
     for k in ("title", "statement"):
         if not isinstance(p.get(k), str) or not p[k].strip():
             return f'"{k}" must be some text'
@@ -482,6 +485,10 @@ def load_problems():
             bad.append((f.name, f"not valid JSON: {e}"))
             continue
         err = problem_error(p, f.stem)
+        if not err:
+            same = next((q for q in good.values() if q["number"] == p["number"]), None)
+            if same:
+                err = f'number {p["number"]} is already used by {same["id"]}.json'
         if err:
             bad.append((f.name, err))
         else:

@@ -43,6 +43,10 @@ export function allTopics(problems) {
 
 export const checkable = p => (p.answer.parts || []).length > 0;
 
+// A problem's page, from inside problemset/: ?p=1001 for the bank's problems, ?p=<id> for your own.
+export const pageKey = p => (p.number ? String(p.number) : p.id);
+export const pageHref = p => `./?p=${encodeURIComponent(pageKey(p))}`;
+
 // -------------------------------------------------------------------------------------- the format
 // The same rules as problem_error() in .github/lectures/site.py: a problem that fails here is left off the site.
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -50,6 +54,8 @@ const isNum = v => typeof v === 'number' && Number.isFinite(v);
 export function problemError(p, id = p && p.id) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return 'the file must hold one JSON object';
   if (p.id !== id || !ID_RE.test(id || '')) return '“id” must be the file name, in lower case letters, digits and -';
+  // the bank's problems have a number (their address on the site); problems kept in a browser do not
+  if (p.number !== undefined && !(Number.isInteger(p.number) && p.number >= 1 && p.number <= 999999)) return '“number” must be a whole number from 1 to 999999';
   for (const k of ['title', 'statement']) if (typeof p[k] !== 'string' || !p[k].trim()) return `“${k}” must be some text`;
   if (!Array.isArray(p.topics) || !p.topics.length || !p.topics.every(t => typeof t === 'string' && t.trim())) return 'give at least one topic';
   if (![1, 2, 3, 4, 5].includes(p.difficulty)) return 'difficulty must be a whole number from 1 to 5';

@@ -1,5 +1,6 @@
 {
   "id": "recovering-a-confusion-matrix",
+  "number": 1004,
   "title": "Recovering a Confusion Matrix",
   "statement": "A binary classifier is evaluated on 500 examples. It makes 90 false-positive predictions and has recall 0.75. There are 160 actual positive examples.\n\nDetermine the numbers of true positives, false negatives, true negatives, and false positives. Then calculate the classifier's precision.",
   "topics": [

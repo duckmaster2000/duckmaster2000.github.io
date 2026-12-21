@@ -1,5 +1,6 @@
 {
   "id": "gradient-of-a-matrix-least-squares-loss",
+  "number": 1035,
   "title": "Gradient of a Matrix Least-Squares Loss",
   "statement": "Let\n\\[\nL(W)=\\frac12\\|WX-Y\\|_F^2,\n\\]\nwhere \\(W\\in\\mathbb R^{m\\times d}\\), \\(X\\in\\mathbb R^{d\\times n}\\), and \\(Y\\in\\mathbb R^{m\\times n}\\).\n\nDerive the gradient \\(\\nabla_W L\\), giving its dimensions as well. Your expression must use matrix multiplication in a dimensionally valid order.",
   "topics": [

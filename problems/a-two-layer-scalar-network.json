@@ -1,5 +1,6 @@
 {
   "id": "a-two-layer-scalar-network",
+  "number": 1031,
   "title": "A Two-Layer Scalar Network",
   "statement": "A network is defined by\n\\[\nh=wx+b,\\qquad \\hat y=vh,\n\\]\nwith loss\n\\[\nL=\\frac12(\\hat y-y)^2.\n\\]\nAt \\(x=2,y=5,w=1,b=1,v=2\\), calculate the forward-pass values and the gradients\n\\[\n\\frac{\\partial L}{\\partial w},\\quad\n\\frac{\\partial L}{\\partial b},\\quad\n\\frac{\\partial L}{\\partial v}.\n\\]",
   "topics": [

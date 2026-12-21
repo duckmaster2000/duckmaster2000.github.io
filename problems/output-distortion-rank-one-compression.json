@@ -1,5 +1,6 @@
 {
   "id": "output-distortion-rank-one-compression",
+  "number": 1041,
   "title": "Output-Distortion Rank-One Compression",
   "statement": "A linear layer computes \\(y=Wx\\), where\n\\[\nW=\\begin{pmatrix}\n3&-4&0\\\\\n4&3&0\\\\\n0&0&2\n\\end{pmatrix}.\n\\]\nThe layer is replaced by a matrix \\(B\\in\\mathbb R^{3\\times3}\\) with \\(\\operatorname{rank}(B)\\leq1\\). The calibration inputs are\n\\[\nx_0=\\begin{pmatrix}2\\\\0\\\\0\\end{pmatrix},\\quad\nx_1=\\begin{pmatrix}0\\\\1\\\\0\\end{pmatrix},\\quad\nx_2=\\begin{pmatrix}0\\\\0\\\\1\\end{pmatrix}.\n\\]\nDefine\n\\[\nL(B)=\\frac13\\sum_{i=0}^2\\|Bx_i-Wx_i\\|_2^2.\n\\]\nWrite the minimum achievable loss as a reduced fraction \\(a/b\\), with positive integers \\(a,b\\). Compute \\(a+b\\).",
   "topics": [

@@ -155,7 +155,8 @@ class SiteTest(unittest.TestCase):
         self.assertEqual([e["slug"] for e in index], [DEMO])
 
     def add_problem(self, pid, **changes):
-        p = {"id": pid, "title": f"Problem {pid}", "statement": "What is \\(2+2\\)?", "topics": ["arithmetic"],
+        SiteTest.numbers = getattr(SiteTest, "numbers", 0) + 1
+        p = {"id": pid, "number": SiteTest.numbers, "title": f"Problem {pid}", "statement": "What is \\(2+2\\)?", "topics": ["arithmetic"],
              "difficulty": 1, "type": "number", "answer": {"parts": [{"label": "Sum", "kind": "number", "value": 4,
              "tolerance": 0}]}, "hints": [], "explanation": "", "source": "hand-written", "status": "approved"}
         p.update(changes)
@@ -167,6 +168,8 @@ class SiteTest(unittest.TestCase):
         self.add_problem("fixed-by-teacher", difficulty=4, status="unreviewed")
         self.add_problem("no-topics", topics=[])
         self.add_problem("wrong-id", id="something-else")
+        self.add_problem("no-number", number=None)
+        self.add_problem("zz-same-number", number=json.loads((self.repo / "problems" / "two-plus-two.json").read_text())["number"])
         (self.repo / "problems" / "broken.json").write_text("{ not json")
         self.set_meta(DEMO, problems=[{"id": "two-plus-two", "section": 0}, "fixed-by-teacher",
                                       {"id": "no-topics"}, {"id": "gone"}, {"id": "two-plus-two"}])
@@ -176,7 +179,8 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(sorted(p["id"] for p in bank["problems"]), ["fixed-by-teacher", "two-plus-two"])
         left = json.loads((self.repo / "_site" / "lectures" / "status.json").read_text())["problems"]
         self.assertEqual(left["count"], 2)
-        self.assertEqual(sorted(e["file"] for e in left["left_out"]), ["broken.json", "no-topics.json", "wrong-id.json"])
+        self.assertEqual(sorted(e["file"] for e in left["left_out"]), ["broken.json", "no-number.json", "no-topics.json", "wrong-id.json", "zz-same-number.json"])
+        self.assertIn("already used by two-plus-two.json", next(e["error"] for e in left["left_out"] if e["file"] == "zz-same-number.json"))
         # unknown and left-out problems are dropped, duplicates kept once, a plain id has no section
         self.assertEqual(index[0]["problems"], [{"id": "two-plus-two", "section": 0}, {"id": "fixed-by-teacher", "section": None}])
         # attaching problems is a meta.json change that needs no new render

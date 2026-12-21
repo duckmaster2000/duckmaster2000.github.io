@@ -1,5 +1,6 @@
 {
   "id": "variance-of-a-linear-combination",
+  "number": 1013,
   "title": "Variance of a Linear Combination",
   "statement": "Let \\(X\\) and \\(Y\\) have variances 4 and 9, respectively, and covariance \\(\\operatorname{Cov}(X,Y)=2\\). Define\n\\[\nZ=2X-3Y.\n\\]\nCalculate \\(\\operatorname{Var}(Z)\\).",
   "topics": [

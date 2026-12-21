@@ -1,5 +1,6 @@
 {
   "id": "choosing-a-confidence-threshold",
+  "number": 1002,
   "title": "Choosing a Confidence Threshold",
   "statement": "A classifier assigns the following scores to six examples. A prediction is positive when its score is at least the threshold.\n\n| Example | True label | Score |\n|---|---:|---:|\n| A | 1 | 0.91 |\n| B | 0 | 0.82 |\n| C | 1 | 0.77 |\n| D | 0 | 0.61 |\n| E | 1 | 0.54 |\n| F | 0 | 0.28 |\n\nUsing threshold 0.70, calculate the classifier's precision, recall, and F1 score.",
   "topics": [

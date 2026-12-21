@@ -1,5 +1,6 @@
 {
   "id": "inverted-dropout",
+  "number": 1014,
   "title": "Inverted Dropout",
   "statement": "During training, a scalar activation \\(h=6\\) is kept with probability \\(p=0.8\\). Inverted dropout outputs \\(h/p\\) when the activation is kept and 0 otherwise.\n\nFind the expected output and variance of the output during training. Compare the expected output with the activation used at inference time.",
   "topics": [

@@ -1,5 +1,6 @@
 {
   "id": "a-constrained-quadratic-minimum",
+  "number": 1051,
   "title": "A Constrained Quadratic Minimum",
   "statement": "Find the global minimum of\n\\[\nf(x)=x^TAx\n\\]\nsubject to \\(c^Tx=1\\), where\n\\[\nA=\\begin{pmatrix}2&0\\\\0&8\\end{pmatrix},\n\\qquad\nc=\\begin{pmatrix}1\\\\2\\end{pmatrix}.\n\\]\nUse Lagrange multipliers and give both the minimizing vector and the minimum value.",
   "topics": [

@@ -1,5 +1,6 @@
 {
   "id": "low-rank-approximation-after-a-change-of-coordinates",
+  "number": 1043,
   "title": "Low-Rank Approximation After a Change of Coordinates",
   "statement": "Let \\(X\\in\\mathbb R^{d\\times d}\\) be invertible and define \\(C=BX\\). Show that minimizing\n\\[\n\\|(B-W)X\\|_F^2\n\\quad\\text{subject to}\\quad \\operatorname{rank}(B)\\leq r\n\\]\nis equivalent to an ordinary rank-\\(r\\) Frobenius approximation of \\(WX\\). Explain why the optimal compressed matrix need not be the truncated SVD of \\(W\\) itself.",
   "topics": [

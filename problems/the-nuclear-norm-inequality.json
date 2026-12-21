@@ -1,5 +1,6 @@
 {
   "id": "the-nuclear-norm-inequality",
+  "number": 1054,
   "title": "The Nuclear Norm Inequality",
   "statement": "Let a matrix \\(A\\) have singular values \\(\\sigma_1,\\ldots,\\sigma_r\\). Define\n\\[\n\\|A\\|_* =\\sum_i\\sigma_i,\n\\qquad\n\\|A\\|_F=\\sqrt{\\sum_i\\sigma_i^2}.\n\\]\nProve\n\\[\n\\|A\\|_F\\leq\\|A\\|_*\\leq\\sqrt r\\,\\|A\\|_F.\n\\]\nState when equality holds in each inequality.",
   "topics": [

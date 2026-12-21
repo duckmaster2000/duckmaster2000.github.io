@@ -1,5 +1,6 @@
 {
   "id": "validation-selection",
+  "number": 1020,
   "title": "Validation Selection",
   "statement": "Three models are evaluated on the same validation set:\n\n| Model | Correct predictions | Total examples |\n|---|---:|---:|\n| A | 184 | 200 |\n| B | 270 | 300 |\n| C | 351 | 390 |\n\nCalculate each model's validation accuracy. Which model should be selected if validation accuracy is the only selection criterion? If the test set is later used for final evaluation, should it also be used to choose among these models?",
   "topics": [

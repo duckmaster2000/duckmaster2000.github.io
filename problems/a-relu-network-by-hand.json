@@ -1,5 +1,6 @@
 {
   "id": "a-relu-network-by-hand",
+  "number": 1015,
   "title": "A ReLU Network by Hand",
   "statement": "A network computes\n\\[\nh_1=\\operatorname{ReLU}(2x-3),\\qquad\nh_2=\\operatorname{ReLU}(1-x),\\qquad\ny=4h_1-2h_2+1.\n\\]\nCalculate \\(y\\) for \\(x=-1\\), \\(x=1\\), and \\(x=3\\).",
   "topics": [

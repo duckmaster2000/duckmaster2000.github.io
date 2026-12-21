@@ -8,7 +8,7 @@
 
 import {
   TYPES, LEVELS, MINUTES, loadBank, loadLectures, allTopics, checkable, checkPart,
-  partPlaceholder, markdown, solutionHTML, progress, rng, shuffle,
+  partPlaceholder, markdown, solutionHTML, progress, rng, shuffle, pageHref,
 } from './problems.js';
 
 const $ = id => document.getElementById(id);
@@ -253,7 +253,7 @@ function previewHTML(t, note = '') {
       <h2>${esc(t.title)}</h2>
       <p class="facts">${plural(t.ids.length, 'problem')} · ${t.time ? `${t.time} min time limit` : `about ${est} min, no time limit`} · ${esc([...topics.keys()].slice(0, 6).join(', '))}${topics.size > 6 ? ` and ${topics.size - 6} more topics` : ''}</p>
       ${note ? `<p class="message">${esc(note)}</p>` : ''}
-      <ol>${t.ids.map(id => { const p = bank.get(id); return `<li>${esc(p.title)} <span>${esc(LEVELS[p.difficulty])}</span></li>`; }).join('')}</ol>
+      <ol>${t.ids.map(id => { const p = bank.get(id); return `<li>${esc(p.title)} <span>${p.number ? `${p.number} · ` : ''}${esc(LEVELS[p.difficulty])}</span></li>`; }).join('')}</ol>
       <div class="row">
         <button type="button" class="btn" data-act="start">${same ? 'Continue the test' : 'Start the test'}</button>
         ${same ? '<button type="button" class="btn-quiet bordered" data-act="restart">Start again</button>' : ''}
@@ -520,6 +520,7 @@ function reviewItem(id, k) {
         <div class="md statement">${markdown(p.statement)}</div>
         ${yours}
         ${solutionHTML(p)}
+        <p class="review-page"><a href="${esc(pageHref(p))}">Open problem ${p.number || ''} on its own page</a></p>
       </div>
     </details></li>`;
 }
@@ -537,7 +538,7 @@ function printHTML(t, key) {
         const p = bank.get(id);
         const parts = p.answer.parts || [];
         return `<section class="print-q">
-          <h2>${k + 1}. ${esc(p.title)}<span>${esc(LEVELS[p.difficulty])}</span></h2>
+          <h2>${k + 1}. ${esc(p.title)}<span>${p.number ? `Problem ${p.number} · ` : ''}${esc(LEVELS[p.difficulty])}</span></h2>
           <div class="md">${markdown(p.statement)}</div>
           ${key ? `<div class="key">${solutionHTML(p)}</div>`
             : parts.length ? `<dl class="answers" style="margin-top:14px">${parts.map(part => `<div><dt>${esc(part.label)}</dt><dd>${part.kind === 'choice' ? part.options.map((o, j) => `${String.fromCharCode(65 + j)}. ${esc(o)}`).join('&nbsp;&nbsp; ') : '______________________'}</dd></div>`).join('')}</dl>`

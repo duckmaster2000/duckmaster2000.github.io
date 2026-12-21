@@ -1,5 +1,6 @@
 {
   "id": "gradient-of-a-normalized-vector",
+  "number": 1037,
   "title": "Gradient of a Normalized Vector",
   "statement": "Let\n\\[\ny=\\frac{x}{\\|x\\|_2},\n\\]\nwhere \\(x\\in\\mathbb R^d\\) is nonzero. Derive the Jacobian matrix \\(\\partial y/\\partial x\\). Express your answer using \\(x\\), \\(\\|x\\|_2\\), and the identity matrix.",
   "topics": [

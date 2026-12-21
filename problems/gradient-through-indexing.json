@@ -1,5 +1,6 @@
 {
   "id": "gradient-through-indexing",
+  "number": 1027,
   "title": "Gradient Through Indexing",
   "statement": "Without executing the code, determine the gradient of \\(x\\) after backward.\n\n```python\nimport torch\n\nx = torch.tensor([1.0, 2.0, 3.0, 4.0], requires_grad=True)\ny = 2 * x[0] + x[1] ** 2 + 3 * x[3]\ny.backward()\n\nprint(x.grad)\n```\n\nGive all four gradient entries in order.",
   "topics": [

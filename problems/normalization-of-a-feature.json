@@ -1,5 +1,6 @@
 {
   "id": "normalization-of-a-feature",
+  "number": 1019,
   "title": "Normalization of a Feature",
   "statement": "A feature has training-set mean 10 and standard deviation 4. A training example has value 18. The model standardizes the feature using\n\\[\nz=\\frac{x-\\mu}{\\sigma}.\n\\]\nCalculate its standardized value. If the same transformation is applied at inference to a new value of 6, what is the result?",
   "topics": [

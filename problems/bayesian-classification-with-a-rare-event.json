@@ -1,5 +1,6 @@
 {
   "id": "bayesian-classification-with-a-rare-event",
+  "number": 1011,
   "title": "Bayesian Classification with a Rare Event",
   "statement": "A condition occurs in 2% of a population. A test returns positive for 95% of people who have the condition and returns negative for 90% of people who do not have it.\n\nA randomly selected person tests positive. Using Bayes' rule, calculate the probability that this person actually has the condition.",
   "topics": [

@@ -1,5 +1,6 @@
 {
   "id": "an-accidental-in-place-update",
+  "number": 1036,
   "title": "An Accidental In-Place Update",
   "statement": "Consider the following code:\n\n```python\nimport torch\n\nx = torch.tensor(2.0, requires_grad=True)\ny = x ** 2\nx.data.add_(1.0)\nz = y * x\nz.backward()\nprint(x.grad.item())\n```\n\nIs the printed gradient a reliable derivative of the mathematical expression obtained by substituting the updated value of `x`? Explain the role of modifying a tensor's underlying data after a computation has already been recorded by autograd.",
   "topics": [

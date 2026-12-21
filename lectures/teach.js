@@ -335,7 +335,7 @@ async function showProblems(row, lec) {
     <p class="help" style="margin: 0 0 12px">Students see these on the <a href="../problemset/?lecture=${encodeURIComponent(lec.slug)}">Problemset tab</a>, and in the player at the end of the section each one is pinned to. To write new problems, use the Problemset tab in Edit mode.${beats.length ? '' : ' Sections can be chosen once the lecture has been rendered.'}</p>
     <ol class="attached"></ol>
     <div class="attach-find">
-      <input type="search" placeholder="Find a problem in the bank" aria-label="Find a problem in the bank">
+      <input type="search" placeholder="Find a problem by name or number" aria-label="Find a problem in the bank">
       <select aria-label="Topic"><option value="">Every topic</option>${topics.map(t => `<option>${esc(t)}</option>`).join('')}</select>
     </div>
     <ul class="bank-list"></ul>
@@ -355,7 +355,7 @@ async function showProblems(row, lec) {
     box.querySelector('.attached').innerHTML = list.map((x, k) => {
       const p = bank.get(x.id);
       return `<li>
-        <span class="t">${p ? esc(p.title) : `<code>${esc(x.id)}</code> <span class="help">not on the website yet</span>`}${p ? `<span class="slug">${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}</span>` : ''}</span>
+        <span class="t">${p ? `${p.number ? `${p.number}. ` : ''}${esc(p.title)}` : `<code>${esc(x.id)}</code> <span class="help">not on the website yet</span>`}${p ? `<span class="slug">${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}</span>` : ''}</span>
         ${sectionPicker(x, k)}
         <span class="moves">
           <button class="btn-quiet" type="button" data-move="${k}" data-by="-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>↑</button>
@@ -368,10 +368,10 @@ async function showProblems(row, lec) {
     const t = box.querySelector('.attach-find select').value;
     const have = new Set(list.map(x => x.id));
     const found = [...bank.values()].filter(p => !have.has(p.id) && (!t || p.topics.includes(t))
-      && (!q || `${p.title}\n${p.statement}\n${p.topics.join(' ')}`.toLowerCase().includes(q)))
+      && (!q || String(p.number) === q || `${p.title}\n${p.statement}\n${p.topics.join(' ')}`.toLowerCase().includes(q)))
       .sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));
     box.querySelector('.bank-list').innerHTML = found.slice(0, 40).map(p => `<li>
-        <span class="t">${esc(p.title)}<span class="slug">${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}${p.status === 'approved' ? '' : ' · answer not checked yet'}</span></span>
+        <span class="t">${p.number ? `${p.number}. ` : ''}${esc(p.title)}<span class="slug">${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}${p.status === 'approved' ? '' : ' · answer not checked yet'}</span></span>
         <button class="btn-quiet bordered" type="button" data-add="${esc(p.id)}">Attach</button>
       </li>`).join('') + (found.length > 40 ? `<li class="help">and ${found.length - 40} more: narrow the search.</li>` : '')
       || '<li class="help">Nothing in the bank matches.</li>';

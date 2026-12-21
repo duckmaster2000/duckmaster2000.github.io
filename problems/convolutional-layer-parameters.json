@@ -1,5 +1,6 @@
 {
   "id": "convolutional-layer-parameters",
+  "number": 1010,
   "title": "Convolutional Layer Parameters",
   "statement": "A convolutional layer receives an input with 12 channels and produces 20 output channels. It uses 3\\(\\times\\)3 kernels, stride 1, and one bias per output channel.\n\nCalculate the number of trainable parameters. Then recalculate it if the convolution is changed to 4 groups, with the same input and output channel counts.",
   "topics": [

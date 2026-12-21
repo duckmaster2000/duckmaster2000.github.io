@@ -1,5 +1,6 @@
 {
   "id": "effect-of-shifting-logits",
+  "number": 1016,
   "title": "Effect of Shifting Logits",
   "statement": "A classifier has logits \\(z=(1,2,-1)\\). A second implementation adds the same constant 7 to every logit.\n\nProve that the softmax probabilities are unchanged by this operation. Then calculate the probability of class 2 in either implementation.",
   "topics": [

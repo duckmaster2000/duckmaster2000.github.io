@@ -14,6 +14,7 @@
   var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim' };
   // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
   var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
+  var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
   function lecturePage(slug, embed) {
     return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
   }
@@ -245,6 +246,11 @@
         } else if (raw.type === 'manim') {
           if (typeof raw.lecture !== 'string' || !LECTURE_SLUG.test(raw.lecture)) return;
           item.lecture = raw.lecture;
+          // practice problems added to this lesson (bank ids), besides the ones the lecture itself has
+          item.problems = [];
+          list(raw.problems).forEach(function (pid) {
+            if (typeof pid === 'string' && PROBLEM_ID.test(pid) && item.problems.indexOf(pid) === -1 && item.problems.length < 100) item.problems.push(pid);
+          });
         }
         folder.items.push(item);
       });
@@ -603,9 +609,30 @@
         isDev() && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openItemDialog(item.id); } }, 'Edit'),
         el('button', { type: 'button', class: 'btn-quiet', onclick: toggleFullscreen, title: 'Full screen (F)' },
           isFullscreen() ? 'Exit full screen' : 'Full screen')
-      )
+      ),
+      item.type === 'manim' && practiceBox(item)
     );
     fitSlides();
+  }
+
+  // A Manim lecture's practice problems, under the player: js/lesson-problems.js fills the box.  A lesson can have
+  // problems of its own besides the lecture's, saved with the lessons in this browser.
+  function practiceBox(item) {
+    var box = el('section', { class: 'lesson-problems', 'aria-label': 'Practice problems' });
+    var api = {
+      item: item,
+      dev: isDev(),
+      setProblems: function (ids) {
+        var backup = item.problems;
+        item.problems = ids.slice(0, 100);
+        if (save()) return true;
+        item.problems = backup;
+        return false;
+      }
+    };
+    if (window.LessonProblems) window.LessonProblems.mount(box, api);
+    else (window.LessonProblemsQueue = window.LessonProblemsQueue || []).push([box, api]);
+    return box;
   }
 
   // Shrink a slide's text step by step until it fits its 16:9 frame.
@@ -1155,6 +1182,8 @@
     } else if (type === 'manim') {
       item.lecture = field(itemForm, 'lecture').value;
       if (!LECTURE_SLUG.test(item.lecture)) { showError(itemForm, 'Choose a lecture.'); field(itemForm, 'lecture').focus(); return Promise.resolve(); }
+      // the practice problems added to it stay while it shows the same lecture
+      item.problems = oldItem && oldItem.type === 'manim' && oldItem.lecture === item.lecture && oldItem.problems ? oldItem.problems.slice() : [];
     }
 
     if (oldItem && oldItem.fileId && oldItem.fileId !== item.fileId) oldFileToRemove = oldItem.fileId;

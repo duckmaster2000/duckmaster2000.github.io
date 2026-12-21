@@ -1,5 +1,6 @@
 {
   "id": "a-low-rank-update-to-a-positive-definite-matrix",
+  "number": 1058,
   "title": "A Low-Rank Update to a Positive-Definite Matrix",
   "statement": "Let \\(A\\) be symmetric positive definite and let \\(u\\in\\mathbb R^n\\). Determine whether \\(A+uu^T\\) must be positive definite. Prove your answer. Then determine whether \\(A-uu^T\\) must be positive definite, and give an exact condition involving \\(u^TA^{-1}u\\).",
   "topics": [

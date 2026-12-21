@@ -1,5 +1,6 @@
 {
   "id": "adam-with-bias-correction",
+  "number": 1033,
   "title": "Adam with Bias Correction",
   "statement": "Adam starts with \\(m_0=v_0=0\\) and uses\n\\[\nm_t=\\beta_1m_{t-1}+(1-\\beta_1)g_t,\n\\]\n\\[\nv_t=\\beta_2v_{t-1}+(1-\\beta_2)g_t^2.\n\\]\nIt applies bias corrections \\(\\hat m_t=m_t/(1-\\beta_1^t)\\) and \\(\\hat v_t=v_t/(1-\\beta_2^t)\\).\n\nFor \\(g_1=2\\), \\(\\beta_1=0.9\\), and \\(\\beta_2=0.99\\), calculate \\(m_1,v_1,\\hat m_1,\\hat v_1\\). Then calculate the first parameter update for learning rate 0.01 and epsilon 0, starting from \\(w_0=1\\).",
   "topics": [

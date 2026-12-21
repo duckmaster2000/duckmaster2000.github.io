@@ -1,5 +1,6 @@
 {
   "id": "momentum-across-three-updates",
+  "number": 1032,
   "title": "Momentum Across Three Updates",
   "statement": "Momentum gradient descent is defined by\n\\[\nv_t=\\beta v_{t-1}+g_t,\\qquad\nw_t=w_{t-1}-\\eta v_t.\n\\]\nStarting from \\(w_0=4,v_0=0\\), use \\(\\beta=0.5\\), \\(\\eta=0.2\\), and gradients\n\\[\ng_1=2,\\quad g_2=-1,\\quad g_3=3.\n\\]\nCalculate \\(v_1,v_2,v_3\\) and \\(w_3\\).",
   "topics": [

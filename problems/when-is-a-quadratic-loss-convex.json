@@ -1,5 +1,6 @@
 {
   "id": "when-is-a-quadratic-loss-convex",
+  "number": 1039,
   "title": "When Is a Quadratic Loss Convex?",
   "statement": "Consider\n\\[\nL(w)=\\frac12 w^T A w-b^T w,\n\\]\nwhere \\(A\\) is a real symmetric matrix.\n\nDerive the gradient and Hessian. State the necessary and sufficient condition on the eigenvalues of \\(A\\) for \\(L\\) to be convex, and the stronger condition for it to have a unique global minimizer for every \\(b\\).",
   "topics": [
