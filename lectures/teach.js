@@ -103,6 +103,7 @@ async function connect(token, repoFull, keep, quiet = false) {
     }
     gh = client;
     me = user;
+    client.onUnauthorized = () => { if (gh === client) tokenRejected(); };
     store.drop('lectures.token');
     store.set('lectures.token', token, keep);
     store.set('lectures.repo', repoFull.trim());
@@ -137,6 +138,14 @@ function disconnect() {
   $('signed-in').hidden = true;
   for (const id of ['add', 'lectures', 'runs-panel']) $(id).hidden = true;
   say('setup-msg', '');
+}
+
+// GitHub stopped accepting the token after it had been accepted (it expired or was revoked): back to the
+// sign-in form, saying why, instead of every button failing with the same message.
+function tokenRejected() {
+  disconnect();
+  say('access-msg', 'GitHub no longer accepts this token: it may have expired or been revoked. Paste a new one to carry on.', 'bad');
+  $('token').focus();
 }
 
 // Warn about the one-time GitHub settings the website needs.

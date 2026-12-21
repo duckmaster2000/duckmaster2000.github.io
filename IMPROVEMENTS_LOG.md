@@ -46,6 +46,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
    clip named `9.7.mp4`, which does not exist, so the player showed its load error. The number is now rounded
    down to a whole slide. The player test covers it. (While checking, one player run timed out once in an earlier
    step and passed when run again.)
+9. **Teacher page:** when the GitHub token stopped working after sign-in (it expired or was revoked), the page
+   still looked signed in and every button failed with "GitHub did not accept the token". Now the first such
+   answer forgets the token and goes back to the sign-in form, saying why, so a new token can be pasted at once.
+   Not done: the Problemset tab's and Lessons tab's teacher tools use the same token but only read it, and keep
+   their current behaviour (their actions show GitHub's message).
 
 ## Ideas for bigger or visible changes (not made)
 

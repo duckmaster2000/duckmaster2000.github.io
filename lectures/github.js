@@ -54,6 +54,7 @@ export class GitHub {
     if (r.status === 204) return null;
     let data = null;
     try { data = await r.json(); } catch { /* empty or not JSON */ }
+    if (r.status === 401 && this.onUnauthorized) this.onUnauthorized();   // the token expired or was revoked
     if (!r.ok) throw new GitHubError(explain(r.status, data, r.headers), r.status);
     return data;
   }
