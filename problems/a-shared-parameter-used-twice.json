@@ -1,0 +1,29 @@
+{
+  "id": "a-shared-parameter-used-twice",
+  "title": "A Shared Parameter Used Twice",
+  "statement": "Without running the code, determine the gradient printed below.\n\n```python\nimport torch\n\nw = torch.tensor(2.0, requires_grad=True)\nx1 = torch.tensor(3.0)\nx2 = torch.tensor(-1.0)\n\ny1 = w * x1\ny2 = w * x2\nloss = y1 ** 2 + (y2 + 1) ** 2\n\nloss.backward()\nprint(w.grad.item())\n```\n\nYour answer should account for both paths from the shared parameter \\(w\\) to the loss.",
+  "topics": [
+    "PyTorch autograd",
+    "backpropagation"
+  ],
+  "difficulty": 3,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "w.grad",
+        "kind": "number",
+        "value": 38.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Write the loss as a function of w alone: (3w)² + (1 − w)²."
+  ],
+  "explanation": "\\(L=9w^2+(1-w)^2\\), so \\(L'=18w-2(1-w)\\). At \\(w=2\\): \\(36+2=38\\).\nAutograd adds the contributions of both paths: \\(36\\) through \\(y_1\\) and \\(2\\) through \\(y_2\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

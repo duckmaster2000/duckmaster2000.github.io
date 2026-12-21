@@ -1,0 +1,23 @@
+{
+  "id": "when-does-a-linear-system-have-a-unique-least-squares-solution",
+  "title": "When Does a Linear System Have a Unique Least-Squares Solution?",
+  "statement": "For \\(X\\in\\mathbb R^{n\\times d}\\), consider minimizing \\(\\|Xw-y\\|_2^2\\). Prove that the minimizer is unique for every \\(y\\) if and only if the columns of \\(X\\) are linearly independent. Relate this condition to invertibility of \\(X^TX\\).",
+  "topics": [
+    "least squares",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "Minimizers solve \\(X^TXw=X^Ty\\) (always solvable). Unique for every \\(y\\) \\(\\iff\\ker X^TX=\\{0\\}\\iff\\ker X=\\{0\\}\\iff\\) independent columns \\(\\iff X^TX\\) invertible."
+  },
+  "hints": [
+    "\\(X^TXv=0\\Rightarrow\\|Xv\\|^2=v^TX^TXv=0\\)."
+  ],
+  "explanation": "The objective is convex, and its minimizers are exactly the solutions of the normal equations \\(X^TXw=X^Ty\\), which always have a solution (\\(X^Ty\\) lies in the column space of \\(X^T=\\) that of \\(X^TX\\)).\nThe solution is unique iff \\(\\ker(X^TX)=\\{0\\}\\). And \\(X^TXv=0\\Rightarrow v^TX^TXv=\\|Xv\\|^2=0\\Rightarrow Xv=0\\), so \\(\\ker(X^TX)=\\ker X\\). Hence: unique for every \\(y\\) \\(\\iff\\ker X=\\{0\\}\\iff\\) the columns are independent \\(\\iff X^TX\\) is invertible.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

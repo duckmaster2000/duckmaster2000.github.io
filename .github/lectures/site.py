@@ -394,6 +394,155 @@ def stamp_versions(root: Path) -> None:
             page.write_text(new, encoding="utf-8")
 
 
+# ------------------------------------------------------------------------------------------- problem bank
+# problems/<id>.json, one problem per file (format: problems/README.md).  The site gets them all in one file,
+# problems/bank.json; a file that does not follow the format is left out and reported.
+PROBLEMS = REPO / "problems"
+CLASS_FOLDERS = REPO / "problemset" / "folders.json"   # the folders everyone sees on the Problemset tab
+PROBLEM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
+PROBLEM_TYPES = ("choice", "number", "formula", "code", "explain")
+PROBLEM_SOURCES = ("hand-written", "olympiad", "ai")
+PROBLEM_STATUSES = ("approved", "unreviewed")
+
+
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+
+
+def problem_error(p, stem):
+    """Why problem p (read from problems/<stem>.json) cannot go on the site, or None."""
+    if not isinstance(p, dict):
+        return "the file must hold one JSON object"
+    if p.get("id") != stem or not PROBLEM_ID.match(stem):
+        return f'"id" must be the file name without .json ("{stem}"), in lower case letters, digits and -'
+    for k in ("title", "statement"):
+        if not isinstance(p.get(k), str) or not p[k].strip():
+            return f'"{k}" must be some text'
+    t = p.get("topics")
+    if not isinstance(t, list) or not t or not all(isinstance(x, str) and x.strip() for x in t):
+        return '"topics" must be a list of at least one topic name'
+    if p.get("difficulty") not in (1, 2, 3, 4, 5) or isinstance(p.get("difficulty"), bool):
+        return '"difficulty" must be a whole number from 1 to 5'
+    if p.get("type") not in PROBLEM_TYPES:
+        return f'"type" must be one of {", ".join(PROBLEM_TYPES)}'
+    a = p.get("answer")
+    if not isinstance(a, dict) or not isinstance(a.get("parts", []), list):
+        return '"answer" must be an object with a list of "parts"'
+    for i, part in enumerate(a.get("parts", []), 1):
+        bad = f"answer part {i}"
+        if not isinstance(part, dict) or not isinstance(part.get("label"), str) or not part["label"].strip():
+            return f"{bad} needs a label"
+        kind = part.get("kind")
+        tol = part.get("tolerance", 0)
+        if kind in ("number", "vector") and (not _is_num(tol) or tol < 0):
+            return f'{bad}: "tolerance" must be a number, 0 or more'
+        if kind == "number":
+            if not _is_num(part.get("value")):
+                return f'{bad}: "value" must be a number'
+        elif kind == "vector":
+            v = part.get("values")
+            if not isinstance(v, list) or not v or not all(_is_num(x) for x in v):
+                return f'{bad}: "values" must be a list of numbers'
+        elif kind == "choice":
+            o = part.get("options")
+            if not isinstance(o, list) or len(o) < 2 or not all(isinstance(x, str) and x.strip() for x in o):
+                return f'{bad}: "options" must list at least two choices'
+            c = part.get("correct")
+            if isinstance(c, bool) or c not in range(len(o)):
+                return f'{bad}: "correct" must be the number of the right option, counting from 0'
+        elif kind == "text":
+            acc = part.get("accept")
+            if not isinstance(acc, list) or not acc or not all(isinstance(x, str) and x.strip() for x in acc):
+                return f'{bad}: "accept" must list the accepted answers'
+        else:
+            return f'{bad}: "kind" must be number, vector, choice or text'
+    if not a.get("parts") and not (isinstance(a.get("text"), str) and a["text"].strip()):
+        return 'the answer needs either parts that can be checked or a model answer ("text")'
+    if "text" in a and not isinstance(a["text"], str):
+        return '"answer.text" must be text'
+    h = p.get("hints", [])
+    if not isinstance(h, list) or not all(isinstance(x, str) and x.strip() for x in h):
+        return '"hints" must be a list of texts'
+    if not isinstance(p.get("explanation", ""), str):
+        return '"explanation" must be text'
+    if p.get("source") not in PROBLEM_SOURCES:
+        return f'"source" must be one of {", ".join(PROBLEM_SOURCES)}'
+    if p.get("status") not in PROBLEM_STATUSES:
+        return '"status" must be "approved" or "unreviewed"'
+    return None
+
+
+def load_problems():
+    """({id: problem}, [(file name, error)]) for problems/*.json."""
+    good, bad = {}, []
+    for f in sorted(PROBLEMS.glob("*.json")) if PROBLEMS.is_dir() else []:
+        try:
+            p = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            bad.append((f.name, f"not valid JSON: {e}"))
+            continue
+        err = problem_error(p, f.stem)
+        if err:
+            bad.append((f.name, err))
+        else:
+            good[f.stem] = p
+    return good, bad
+
+
+def lecture_problems(slug, meta, bank):
+    """The problems attached to a lecture in its meta.json, as [{"id", "section"}]; unknown ids are reported."""
+    out = []
+    raw = meta.get("problems", [])
+    if not isinstance(raw, list):
+        annotate("warning", f"{slug}: problems", '"problems" in meta.json must be a list.')
+        return out
+    for item in raw:
+        pid = item.get("id") if isinstance(item, dict) else item
+        if not isinstance(pid, str) or pid not in bank:
+            annotate("warning", f"{slug}: unknown problem", f'meta.json lists the problem "{pid}", which is not in problems/.')
+            continue
+        section = item.get("section") if isinstance(item, dict) else None
+        if isinstance(section, bool) or not isinstance(section, int) or section < 0:
+            section = None
+        if all(e["id"] != pid for e in out):
+            out.append({"id": pid, "section": section})
+    return out
+
+
+def class_folders(bank):
+    """problemset/folders.json as [{"id", "name", "problems"}]; unknown problems are left out and reported."""
+    if not CLASS_FOLDERS.is_file():
+        return []
+    try:
+        raw = json.loads(CLASS_FOLDERS.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        annotate("warning", "problemset/folders.json left out", f"not valid JSON: {e}")
+        return []
+    raw = raw.get("folders") if isinstance(raw, dict) else None
+    if not isinstance(raw, list):
+        annotate("warning", "problemset/folders.json left out", 'It must hold {"folders": [...]}.')
+        return []
+    out, used = [], set()
+    for f in raw:
+        name = f.get("name") if isinstance(f, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            annotate("warning", "problemset/folders.json", "A folder without a name was left out.")
+            continue
+        base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:60] or "folder"
+        fid, k = base, 2
+        while fid in used:
+            fid, k = f"{base}-{k}", k + 1
+        used.add(fid)
+        ids = []
+        for pid in f.get("problems") if isinstance(f.get("problems"), list) else []:
+            if pid not in bank:
+                annotate("warning", f"problemset/folders.json: {name}", f'The problem "{pid}" is not in problems/.')
+            elif pid not in ids:
+                ids.append(pid)
+        out.append({"id": fid, "name": name.strip(), "problems": ids})
+    return out
+
+
 def _template():
     """The new-lecture template, filled in, for the teacher page's download link."""
     import ast  # read, not imported: importing it would need manim, which this job does not install
@@ -431,6 +580,12 @@ def cmd_publish():
     # 2. build the site
     _copy_site_files()
     stamp_versions(SITE)
+    bank, bad_problems = load_problems()
+    for name, err in bad_problems:
+        annotate("warning", f"problems/{name} left out", err)
+    (SITE / "problems").mkdir(exist_ok=True)
+    (SITE / "problems" / "bank.json").write_text(json.dumps(
+        {"updated": now(), "problems": list(bank.values()), "folders": class_folders(bank)}, indent=1, ensure_ascii=False), encoding="utf-8")
     lec_site = SITE / "lectures"
     rendered = lec_site / "rendered"
     rendered.mkdir(parents=True, exist_ok=True)
@@ -474,6 +629,7 @@ def cmd_publish():
                     "variants": {k: v["bytes"] for k, v in man["variants"].items()},
                     "rendered": ok.get("at", ""), "thumb": f"rendered/{slug}/thumbs/000.jpg",
                     "source": f"{server}/{repo}/blob/{branch}/manim-teaching/lectures/{slug}/lecture.py" if repo else "",
+                    "problems": lecture_problems(slug, meta, bank),
                 })
                 info.update(rendered_at=ok.get("at"), rendered_commit=ok.get("commit"), bytes=ok.get("bytes"))
         info["live"] = live
@@ -481,7 +637,8 @@ def cmd_publish():
     index.sort(key=lambda e: e["title"].lower())
     (rendered / "index.json").write_text(json.dumps(index, indent=1), encoding="utf-8")
     (lec_site / "status.json").write_text(json.dumps(
-        {"updated": now(), "commit": os.environ.get("GITHUB_SHA", ""), "run": run_url(), "lectures": status},
+        {"updated": now(), "commit": os.environ.get("GITHUB_SHA", ""), "run": run_url(), "lectures": status,
+         "problems": {"count": len(bank), "left_out": [{"file": n, "error": e} for n, e in bad_problems]}},
         indent=1), encoding="utf-8")
     (lec_site / "template.py").write_text(_template(), encoding="utf-8")
 

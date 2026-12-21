@@ -1,0 +1,32 @@
+{
+  "id": "reconstructing-a-model-s-output",
+  "title": "Reconstructing a Model's Output",
+  "statement": "A linear model has input \\(x=(2,-1,3)^T\\), weight matrix\n\\[\nW=\\begin{pmatrix}\n1&2&0\\\\\n-1&0&1\n\\end{pmatrix},\n\\]\nand bias \\(b=(1,-2)^T\\). It computes \\(y=Wx+b\\).\n\nCalculate the output vector.",
+  "topics": [
+    "linear algebra",
+    "network architecture"
+  ],
+  "difficulty": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "y = Wx + b",
+        "kind": "vector",
+        "values": [
+          1.0,
+          -1.0
+        ],
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Each output entry is one row of W dotted with x, plus its bias."
+  ],
+  "explanation": "\\(Wx=(2-2+0,\\ -2+0+3)=(0,1)\\), so \\(y=(0+1,\\ 1-2)=(1,-1)\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

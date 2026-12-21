@@ -1,0 +1,35 @@
+{
+  "id": "a-rank-constrained-approximation-with-a-fractional-answer",
+  "title": "A Rank-Constrained Approximation with a Fractional Answer",
+  "statement": "Let\n\\[\nW=\\begin{pmatrix}5&0&0\\\\0&4&0\\\\0&0&2\\end{pmatrix},\n\\qquad\nX=\\begin{pmatrix}1&0&0\\\\0&2&0\\\\0&0&\\frac12\\end{pmatrix}.\n\\]\nA matrix \\(B\\in\\mathbb R^{3\\times3}\\) must satisfy \\(\\operatorname{rank}(B)\\leq1\\). The objective is\n\\[\nL(B)=\\frac13\\|(B-W)X\\|_F^2.\n\\]\nFind the minimum value of \\(L(B)\\) as a reduced fraction. Then report the sum of its numerator and denominator.",
+  "topics": [
+    "low-rank approximation",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Minimum L(B)",
+        "kind": "number",
+        "value": 8.6666666667,
+        "tolerance": 0.001
+      },
+      {
+        "label": "Numerator + denominator",
+        "kind": "number",
+        "value": 29.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "WX is diagonal; its singular values are the absolute values of its diagonal."
+  ],
+  "explanation": "\\(WX=\\operatorname{diag}(5,8,1)\\), so the singular values are \\(8,5,1\\). The best rank-one approximation keeps 8, leaving error \\(5^2+1^2=26\\). So \\(\\min L=26/3\\), and \\(26+3=29\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

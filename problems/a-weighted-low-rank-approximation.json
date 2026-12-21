@@ -1,0 +1,23 @@
+{
+  "id": "a-weighted-low-rank-approximation",
+  "title": "A Weighted Low-Rank Approximation",
+  "statement": "Let \\(M\\) and \\(N\\) be symmetric positive definite matrices, and consider\n\\[\nL(B)=\\operatorname{tr}\\left((B-W)^TM(B-W)N\\right),\n\\qquad \\operatorname{rank}(B)\\leq r.\n\\]\nFind invertible transformations of \\(B\\) and \\(W\\) that turn the objective into a standard Frobenius-norm low-rank approximation. State how the optimal solution can be recovered from the truncated SVD.",
+  "topics": [
+    "low-rank approximation",
+    "linear algebra"
+  ],
+  "difficulty": 5,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "\\(L(B)=\\|M^{1/2}(B-W)N^{1/2}\\|_F^2\\). With \\(\\tilde B=M^{1/2}BN^{1/2}\\), \\(\\tilde W=M^{1/2}WN^{1/2}\\): \\(B^*=M^{-1/2}[\\tilde W]_rN^{-1/2}\\)."
+  },
+  "hints": [
+    "Use \\(M=M^{1/2}M^{1/2}\\), \\(N=N^{1/2}N^{1/2}\\) and the cyclic property of the trace."
+  ],
+  "explanation": "\\(\\operatorname{tr}((B-W)^TM(B-W)N)=\\operatorname{tr}(N^{1/2}(B-W)^TM^{1/2}M^{1/2}(B-W)N^{1/2})=\\|M^{1/2}(B-W)N^{1/2}\\|_F^2\\).\nThe map \\(B\\mapsto\\tilde B=M^{1/2}BN^{1/2}\\) is invertible and preserves rank, so we minimize \\(\\|\\tilde B-\\tilde W\\|_F^2\\) over \\(\\operatorname{rank}\\tilde B\\le r\\): the truncated SVD \\([\\tilde W]_r\\). Then \\(B^*=M^{-1/2}[\\tilde W]_rN^{-1/2}\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

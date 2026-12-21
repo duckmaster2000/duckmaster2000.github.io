@@ -1,0 +1,41 @@
+{
+  "id": "a-rank-one-approximation-with-a-nontrivial-gram-matrix",
+  "title": "A Rank-One Approximation with a Nontrivial Gram Matrix",
+  "statement": "Let\n\\[\nA=\\begin{pmatrix}\n1&1\\\\\n1&-1\\\\\n2&0\n\\end{pmatrix}.\n\\]\nFind the singular values of \\(A\\). Then use the Eckart-Young theorem to calculate the minimum squared Frobenius error when approximating \\(A\\) by a rank-one matrix.",
+  "topics": [
+    "low-rank approximation",
+    "linear algebra"
+  ],
+  "difficulty": 3,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "σ₁",
+        "kind": "number",
+        "value": 2.4494897428,
+        "tolerance": 0.001
+      },
+      {
+        "label": "σ₂",
+        "kind": "number",
+        "value": 1.4142135624,
+        "tolerance": 0.001
+      },
+      {
+        "label": "Minimum squared error",
+        "kind": "number",
+        "value": 2.0,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "Compute \\(A^TA\\); its eigenvalues are \\(\\sigma_i^2\\)."
+  ],
+  "explanation": "\\(A^TA=\\begin{pmatrix}6&0\\\\0&2\\end{pmatrix}\\), so \\(\\sigma_1=\\sqrt6\\), \\(\\sigma_2=\\sqrt2\\). The best rank-one error is \\(\\sigma_2^2=2\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

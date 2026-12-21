@@ -1,0 +1,22 @@
+{
+  "id": "schur-complement-and-block-invertibility",
+  "title": "Schur Complement and Block Invertibility",
+  "statement": "Consider\n\\[\nM=\\begin{pmatrix}A&B\\\\C&D\\end{pmatrix},\n\\]\nwhere \\(A\\) is invertible. Derive the factorization of \\(M\\) that gives\n\\[\n\\det(M)=\\det(A)\\det(D-CA^{-1}B).\n\\]\nUse the result to state a necessary and sufficient condition for \\(M\\) to be invertible.",
+  "topics": [
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "\\(M=\\begin{pmatrix}I&0\\\\CA^{-1}&I\\end{pmatrix}\\begin{pmatrix}A&0\\\\0&D-CA^{-1}B\\end{pmatrix}\\begin{pmatrix}I&A^{-1}B\\\\0&I\\end{pmatrix}\\); with \\(A\\) invertible, \\(M\\) is invertible iff \\(D-CA^{-1}B\\) is."
+  },
+  "hints": [
+    "Eliminate C with a block row operation, then B with a block column operation."
+  ],
+  "explanation": "Multiplying out confirms\n\\[M=\\begin{pmatrix}I&0\\\\CA^{-1}&I\\end{pmatrix}\\begin{pmatrix}A&0\\\\0&S\\end{pmatrix}\\begin{pmatrix}I&A^{-1}B\\\\0&I\\end{pmatrix},\\qquad S=D-CA^{-1}B.\\]\nThe outer factors are block triangular with identity blocks, so their determinants are 1, and \\(\\det M=\\det A\\det S\\). Given \\(\\det A\\ne0\\), \\(M\\) is invertible \\(\\iff\\det S\\ne0\\iff\\) the Schur complement \\(S\\) is invertible.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

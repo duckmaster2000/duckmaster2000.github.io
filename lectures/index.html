@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="lectures.css">
     <script type="module" src="player.js"></script>
+    <script defer src="../js/nav.js"></script>
 </head>
 <body>
     <header class="site-header">
@@ -20,6 +21,7 @@
                 <a href="../builder.html">Model builder</a>
                 <a href="../#tab-2">Study materials</a>
                 <a href="./" aria-current="page">Lectures</a>
+                <a href="../problemset/">Problemset</a>
             </nav>
         </div>
     </header>
@@ -41,6 +43,7 @@
                 <a class="back" href="./">← All lectures</a>
                 <h1 id="title"></h1>
                 <span id="by" class="by"></span>
+                <a id="practice" class="practice" hidden></a>
             </div>
             <div id="player" class="player">
                 <div id="stage" class="stage">
@@ -57,6 +60,7 @@
                         <button id="prev" class="btn-quiet" type="button" title="Back (←)">← Back</button>
                         <button id="next" class="btn-quiet" type="button" title="Next (→ or Space)">Next →</button>
                         <span id="where" class="where"></span>
+                        <a id="practice-chip" class="practice-chip" hidden></a>
                         <button id="sections-btn" class="btn-quiet push" type="button" title="Sections (G)">Sections</button>
                         <select id="quality" aria-label="Quality" title="Quality"></select>
                         <a id="code" class="btn-quiet" target="_blank" rel="noopener" hidden>Code</a>

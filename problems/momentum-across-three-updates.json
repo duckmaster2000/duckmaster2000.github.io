@@ -1,0 +1,46 @@
+{
+  "id": "momentum-across-three-updates",
+  "title": "Momentum Across Three Updates",
+  "statement": "Momentum gradient descent is defined by\n\\[\nv_t=\\beta v_{t-1}+g_t,\\qquad\nw_t=w_{t-1}-\\eta v_t.\n\\]\nStarting from \\(w_0=4,v_0=0\\), use \\(\\beta=0.5\\), \\(\\eta=0.2\\), and gradients\n\\[\ng_1=2,\\quad g_2=-1,\\quad g_3=3.\n\\]\nCalculate \\(v_1,v_2,v_3\\) and \\(w_3\\).",
+  "topics": [
+    "optimization"
+  ],
+  "difficulty": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "v₁",
+        "kind": "number",
+        "value": 2.0,
+        "tolerance": 0.001
+      },
+      {
+        "label": "v₂",
+        "kind": "number",
+        "value": 0.0,
+        "tolerance": 0.001
+      },
+      {
+        "label": "v₃",
+        "kind": "number",
+        "value": 3.0,
+        "tolerance": 0.001
+      },
+      {
+        "label": "w₃",
+        "kind": "number",
+        "value": 3.0,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "Update v first, then w, three times."
+  ],
+  "explanation": "\\(v_1=2,\\ w_1=3.6\\); \\(v_2=1-1=0,\\ w_2=3.6\\); \\(v_3=0+3=3,\\ w_3=3.6-0.6=3.0\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

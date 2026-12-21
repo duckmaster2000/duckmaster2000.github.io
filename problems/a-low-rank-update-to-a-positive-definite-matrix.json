@@ -1,0 +1,23 @@
+{
+  "id": "a-low-rank-update-to-a-positive-definite-matrix",
+  "title": "A Low-Rank Update to a Positive-Definite Matrix",
+  "statement": "Let \\(A\\) be symmetric positive definite and let \\(u\\in\\mathbb R^n\\). Determine whether \\(A+uu^T\\) must be positive definite. Prove your answer. Then determine whether \\(A-uu^T\\) must be positive definite, and give an exact condition involving \\(u^TA^{-1}u\\).",
+  "topics": [
+    "linear algebra",
+    "convexity"
+  ],
+  "difficulty": 4,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "\\(A+uu^T\\) is always positive definite. \\(A-uu^T\\) is positive definite iff \\(u^TA^{-1}u<1\\)."
+  },
+  "hints": [
+    "For the minus case, use the matrix determinant lemma, or the substitution v = A^{1/2}w."
+  ],
+  "explanation": "\\(v^T(A+uu^T)v=v^TAv+(u^Tv)^2>0\\) for \\(v\\ne0\\).\nFor \\(A-uu^T\\): write \\(A-uu^T=A^{1/2}(I-zz^T)A^{1/2}\\) with \\(z=A^{-1/2}u\\). The eigenvalues of \\(I-zz^T\\) are \\(1\\) (repeated) and \\(1-\\|z\\|^2\\). So \\(A-uu^T\\succ0\\iff1-\\|z\\|^2>0\\iff u^TA^{-1}u<1\\). It need not hold, e.g. \\(A=I\\), \\(u=(2,0,\\dots)\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

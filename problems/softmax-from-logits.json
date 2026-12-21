@@ -1,0 +1,46 @@
+{
+  "id": "softmax-from-logits",
+  "title": "Softmax from Logits",
+  "statement": "A three-class classifier produces logits\n\\[\nz=(\\ln 2,\\ln 5,\\ln 3).\n\\]\nThe softmax probability of class \\(i\\) is\n\\[\np_i=\\frac{e^{z_i}}{\\sum_j e^{z_j}}.\n\\]\nFind all three class probabilities and the cross-entropy loss if the correct class is class 2. Give the loss as a natural logarithm.",
+  "topics": [
+    "softmax and cross-entropy"
+  ],
+  "difficulty": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "p₁",
+        "kind": "number",
+        "value": 0.2,
+        "tolerance": 0.001
+      },
+      {
+        "label": "p₂",
+        "kind": "number",
+        "value": 0.5,
+        "tolerance": 0.001
+      },
+      {
+        "label": "p₃",
+        "kind": "number",
+        "value": 0.3,
+        "tolerance": 0.001
+      },
+      {
+        "label": "Cross-entropy loss",
+        "kind": "number",
+        "value": 0.6931471806,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "\\(e^{\\ln a}=a\\), so the exponentials are just 2, 5 and 3."
+  ],
+  "explanation": "The exponentials are \\(2,5,3\\), summing to 10, so \\(p=(0.2,\\,0.5,\\,0.3)\\).\nThe loss for class 2 is \\(-\\ln 0.5=\\ln 2\\approx0.693\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

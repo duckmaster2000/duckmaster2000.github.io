@@ -1,0 +1,46 @@
+{
+  "id": "the-effect-of-no-grad",
+  "title": "The Effect of `no_grad`",
+  "statement": "Determine the output and gradient behavior of this code:\n\n```python\nimport torch\n\nx = torch.tensor(3.0, requires_grad=True)\n\nwith torch.no_grad():\n    a = x ** 2\n\nb = x ** 3\nloss = a + b\nloss.backward()\n\nprint(a.requires_grad)\nprint(b.requires_grad)\nprint(x.grad.item())\n```\n\nExplain which computation is tracked by autograd.",
+  "topics": [
+    "PyTorch autograd"
+  ],
+  "difficulty": 2,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "a.requires_grad",
+        "kind": "choice",
+        "options": [
+          "True",
+          "False"
+        ],
+        "correct": 1
+      },
+      {
+        "label": "b.requires_grad",
+        "kind": "choice",
+        "options": [
+          "True",
+          "False"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "x.grad",
+        "kind": "number",
+        "value": 27.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Inside `no_grad`, results are not connected to the graph."
+  ],
+  "explanation": "`a` is computed under `no_grad`, so it is a constant with `requires_grad=False`. Only `b = x**3` is tracked, so \\(x.\\text{grad}=3x^2=27\\). The output is `False`, `True`, `27.0`.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "softmax-cross-entropy-gradient",
+  "title": "Softmax Cross-Entropy Gradient",
+  "statement": "For logits \\(z\\in\\mathbb R^3\\), let \\(p=\\operatorname{softmax}(z)\\). The cross-entropy loss for correct class 2 is\n\\[\nL=-\\log p_2.\n\\]\nDerive \\(\\partial L/\\partial z_i\\) for all three logits. Then evaluate the gradient when\n\\[\np=(0.2,0.5,0.3).\n\\]",
+  "topics": [
+    "softmax and cross-entropy",
+    "backpropagation"
+  ],
+  "difficulty": 3,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "∂L/∂z",
+        "kind": "vector",
+        "values": [
+          0.2,
+          -0.5,
+          0.3
+        ],
+        "tolerance": 0.001
+      }
+    ],
+    "text": "\\(\\partial L/\\partial z_i=p_i-\\mathbb 1[i=2]\\)."
+  },
+  "hints": [
+    "\\(\\log p_2=z_2-\\log\\sum_j e^{z_j}\\)."
+  ],
+  "explanation": "\\(L=-z_2+\\log\\sum_j e^{z_j}\\), so \\(\\partial L/\\partial z_i=p_i-\\mathbb 1[i=2]\\).\nAt \\(p=(0.2,0.5,0.3)\\): \\((0.2,\\,-0.5,\\,0.3)\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

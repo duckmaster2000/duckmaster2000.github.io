@@ -1,0 +1,46 @@
+{
+  "id": "macro-averaged-recall",
+  "title": "Macro-Averaged Recall",
+  "statement": "A three-class classifier has the following numbers of correct and total predictions for each true class:\n\n| Class | Correct | Total |\n|---|---:|---:|\n| A | 72 | 80 |\n| B | 18 | 30 |\n| C | 9 | 10 |\n\nCalculate the recall for each class and the macro-averaged recall. Explain, in one sentence, why this differs from overall accuracy.",
+  "topics": [
+    "evaluation metrics"
+  ],
+  "difficulty": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Recall, class A",
+        "kind": "number",
+        "value": 0.9,
+        "tolerance": 0.001
+      },
+      {
+        "label": "Recall, class B",
+        "kind": "number",
+        "value": 0.6,
+        "tolerance": 0.001
+      },
+      {
+        "label": "Recall, class C",
+        "kind": "number",
+        "value": 0.9,
+        "tolerance": 0.001
+      },
+      {
+        "label": "Macro-averaged recall",
+        "kind": "number",
+        "value": 0.8,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "Macro averaging is the plain mean of the three recalls."
+  ],
+  "explanation": "Recalls: \\(0.9,\\ 0.6,\\ 0.9\\); macro average \\(=2.4/3=0.8\\).\nOverall accuracy is \\(99/120=0.825\\): it weights each class by its size, so the large class A counts most, while the macro average gives every class equal weight.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

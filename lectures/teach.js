@@ -4,6 +4,7 @@
 
 import { GitHub, GitHubError } from './github.js';
 import { inspectLecture, unpackBundle, planUpload, LECTURES_DIR, SLUG_RE } from './lecture-file.js';
+import { loadBank, allTopics, LEVELS } from '../problemset/problems.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -213,6 +214,7 @@ function drawLectures() {
       <td class="actions">
         <button class="btn-quiet" type="button" data-act="render"${onSite ? '' : ' disabled title="Only lectures on the website are rendered"'}>Render again</button>
         <button class="btn-quiet" type="button" data-act="edit">Edit</button>
+        <button class="btn-quiet" type="button" data-act="problems">Problems${Array.isArray(lec.meta.problems) && lec.meta.problems.length ? ` (${lec.meta.problems.length})` : ''}</button>
         <button class="btn-quiet danger" type="button" data-act="delete">Delete</button>
       </td>
     </tr>`;
@@ -235,7 +237,7 @@ function showError(row, lec) {
 }
 
 function showEdit(row, lec) {
-  const open = row.classList.contains('editing');
+  const open = row.classList.contains('editing') && !row.nextElementSibling.classList.contains('problems-row');
   closeExtraRows();
   if (open) return;
   const m = lec.meta;
@@ -285,6 +287,130 @@ function showEdit(row, lec) {
       e.target.disabled = false;
     }
   };
+}
+
+// ------------------------------------------------------------------------------------- practice problems
+// A lecture's meta.json lists its problems from the bank (problems/), each pinned to a section or to the whole
+// lecture: "problems": [{"id": "...", "section": 3 | null}].  Students find them on the Problemset tab and at the
+// end of each section in the player.  Saving needs no new render.
+let bankCache = null;
+
+async function bankProblems() {
+  if (!bankCache) bankCache = loadBank(new URL('../problems/bank.json', location.href)).then(d => new Map(d.problems.map(p => [p.id, p])));
+  try {
+    return await bankCache;
+  } catch (e) {
+    bankCache = null;
+    throw e;
+  }
+}
+
+async function showProblems(row, lec) {
+  const open = row.classList.contains('editing') && row.nextElementSibling && row.nextElementSibling.classList.contains('problems-row');
+  closeExtraRows();
+  if (open) return;
+  row.classList.add('editing');
+  const extra = document.createElement('tr');
+  extra.className = 'extra problems-row';
+  extra.innerHTML = '<td colspan="4" class="edit-cell"><div class="edit-box"><p class="help" style="margin: 0 0 12px">Loading the problem bank…</p></div></td>';
+  row.after(extra);
+  let bank;
+  let beats = [];
+  try {
+    bank = await bankProblems();
+  } catch (e) {
+    extra.querySelector('.edit-box').innerHTML = `<p class="message bad" style="margin: 0 0 12px">${esc(e.message)}</p>`;
+    return;
+  }
+  try {
+    const r = await fetch(`rendered/${encodeURIComponent(lec.slug)}/manifest.json`, { cache: 'no-cache' });
+    if (r.ok) beats = (await r.json()).beats || [];
+  } catch { /* not rendered yet: problems can still go with the whole lecture */ }
+  if (!extra.isConnected) return;
+  let list = (Array.isArray(lec.meta.problems) ? lec.meta.problems : [])
+    .map(x => (typeof x === 'string' ? { id: x, section: null } : { id: x && x.id, section: Number.isInteger(x && x.section) ? x.section : null }))
+    .filter(x => typeof x.id === 'string');
+  const topics = allTopics([...bank.values()]);
+  extra.querySelector('td').innerHTML = `<div class="edit-box attach">
+    <p class="help" style="margin: 0 0 12px">Students see these on the <a href="../problemset/?lecture=${encodeURIComponent(lec.slug)}">Problemset tab</a>, and in the player at the end of the section each one is pinned to. To write new problems, use the Problemset tab in Edit mode.${beats.length ? '' : ' Sections can be chosen once the lecture has been rendered.'}</p>
+    <ol class="attached"></ol>
+    <div class="attach-find">
+      <input type="search" placeholder="Find a problem in the bank" aria-label="Find a problem in the bank">
+      <select aria-label="Topic"><option value="">Every topic</option>${topics.map(t => `<option>${esc(t)}</option>`).join('')}</select>
+    </div>
+    <ul class="bank-list"></ul>
+    <div class="row" style="margin: 14px 0 12px">
+      <button class="btn" type="button" data-act="save-problems">Save</button>
+      <button class="btn-quiet" type="button" data-act="cancel">Cancel</button>
+      <span class="help">Saving needs no new render.</span>
+    </div>
+  </div>`;
+  const box = extra.querySelector('.attach');
+  const sectionPicker = (x, k) => `<select data-k="${k}" aria-label="Section">
+      <option value=""${x.section === null ? ' selected' : ''}>The whole lecture</option>
+      ${beats.map(b => `<option value="${b.index}"${b.index === x.section ? ' selected' : ''}>After “${esc(b.title)}”</option>`).join('')}
+      ${x.section !== null && !beats.some(b => b.index === x.section) ? `<option value="${x.section}" selected>Section ${x.section + 1}</option>` : ''}
+    </select>`;
+  const draw = () => {
+    box.querySelector('.attached').innerHTML = list.map((x, k) => {
+      const p = bank.get(x.id);
+      return `<li>
+        <span class="t">${p ? esc(p.title) : `<code>${esc(x.id)}</code> <span class="help">not on the website yet</span>`}${p ? `<span class="slug">${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}</span>` : ''}</span>
+        ${sectionPicker(x, k)}
+        <span class="moves">
+          <button class="btn-quiet" type="button" data-move="${k}" data-by="-1" aria-label="Move up"${k === 0 ? ' disabled' : ''}>↑</button>
+          <button class="btn-quiet" type="button" data-move="${k}" data-by="1" aria-label="Move down"${k === list.length - 1 ? ' disabled' : ''}>↓</button>
+          <button class="btn-quiet danger" type="button" data-drop="${k}">Remove</button>
+        </span>
+      </li>`;
+    }).join('') || '<li class="help">No problems yet. Find some below.</li>';
+    const q = box.querySelector('.attach-find input').value.trim().toLowerCase();
+    const t = box.querySelector('.attach-find select').value;
+    const have = new Set(list.map(x => x.id));
+    const found = [...bank.values()].filter(p => !have.has(p.id) && (!t || p.topics.includes(t))
+      && (!q || `${p.title}\n${p.statement}\n${p.topics.join(' ')}`.toLowerCase().includes(q)))
+      .sort((a, b) => a.difficulty - b.difficulty || a.title.localeCompare(b.title));
+    box.querySelector('.bank-list').innerHTML = found.slice(0, 40).map(p => `<li>
+        <span class="t">${esc(p.title)}<span class="slug">${esc(LEVELS[p.difficulty])} · ${esc(p.topics.join(', '))}${p.status === 'approved' ? '' : ' · answer not checked yet'}</span></span>
+        <button class="btn-quiet bordered" type="button" data-add="${esc(p.id)}">Attach</button>
+      </li>`).join('') + (found.length > 40 ? `<li class="help">and ${found.length - 40} more: narrow the search.</li>` : '')
+      || '<li class="help">Nothing in the bank matches.</li>';
+  };
+  draw();
+  box.querySelector('.attach-find input').addEventListener('input', draw);
+  box.querySelector('.attach-find select').addEventListener('change', draw);
+  box.addEventListener('change', e => {
+    if (e.target.dataset.k !== undefined) list[Number(e.target.dataset.k)].section = e.target.value === '' ? null : Number(e.target.value);
+  });
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.add) { list.push({ id: b.dataset.add, section: null }); draw(); return; }
+    if (b.dataset.drop !== undefined) { list.splice(Number(b.dataset.drop), 1); draw(); return; }
+    if (b.dataset.move !== undefined) {
+      const i = Number(b.dataset.move);
+      const j = i + Number(b.dataset.by);
+      [list[i], list[j]] = [list[j], list[i]];
+      draw();
+      const again = box.querySelector(`[data-move="${j}"][data-by="${b.dataset.by}"]`);
+      if (again && !again.disabled) again.focus();
+      return;
+    }
+    if (b.dataset.act === 'cancel') { closeExtraRows(); return; }
+    if (b.dataset.act !== 'save-problems') return;
+    const meta = { ...lec.meta, problems: list.map(x => ({ id: x.id, section: x.section })) };
+    b.disabled = true;
+    try {
+      const made = await gh.commit(BRANCH, new Map([[`${LECTURES_DIR}/${lec.slug}/meta.json`, JSON.stringify(meta, null, 2) + '\n']]),
+        `Practice problems for: ${meta.title || lec.slug}`);
+      closeExtraRows();
+      follow({ kind: 'push', sha: made.sha, slugs: [], label: `Updating the problems of “${meta.title || lec.slug}”` });
+      await refresh();
+    } catch (err) {
+      say('lec-msg', err.message, 'bad');
+      b.disabled = false;
+    }
+  });
 }
 
 async function renderAgain(lec) {
@@ -621,6 +747,7 @@ function start() {
     say('lec-msg', '');
     if (b.dataset.act === 'render') renderAgain(lec);
     else if (b.dataset.act === 'edit') showEdit(row, lec);
+    else if (b.dataset.act === 'problems') showProblems(row, lec);
     else if (b.dataset.act === 'delete') remove(lec);
     else if (b.dataset.act === 'error') showError(row, lec);
   });

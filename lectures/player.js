@@ -65,6 +65,7 @@ let gen = 0;                // every navigation bumps this; work for an older on
 let shown = $('v0');
 let spare = $('v1');
 let beats = new Map();
+let pinned = new Map();     // section (beat index) -> number of practice problems pinned to it
 let loadingTimer = 0;
 let lastPointer = 'mouse';
 
@@ -161,6 +162,14 @@ function update() {
   $('where').innerHTML = `${beat ? `<b>${esc(beat.title)}</b> · ` : ''}slide ${Math.max(pos, 1)} of ${n}`;
   $('prev').disabled = pos === 0;
   $('next').disabled = pos >= n;
+  // At the end of a section that has practice problems, offer them.
+  const count = beat ? pinned.get(beat.index) || 0 : 0;
+  const ending = pos > 0 && (pos === n || M.slides[pos].beat !== slide.beat);
+  $('practice-chip').hidden = !(count && ending);
+  if (count && ending) {
+    $('practice-chip').href = `../problemset/?lecture=${encodeURIComponent(slug)}#s${beat.index}`;
+    $('practice-chip').textContent = `Practise this part: ${count} problem${count === 1 ? '' : 's'}`;
+  }
   history.replaceState(null, '', `?lecture=${encodeURIComponent(slug)}${embed ? '&embed=1' : ''}${pos ? `&slide=${pos}` : ''}`);
 }
 
@@ -324,6 +333,14 @@ async function player() {
   $('title').textContent = M.title;
   $('by').textContent = M.author || '';
   if (/^#?[0-9a-zA-Z]+$/.test(M.background || '')) $('player').style.setProperty('--stage-bg', M.background);
+  const problems = Array.isArray(entry.problems) ? entry.problems : [];
+  for (const p of problems) if (Number.isInteger(p.section)) pinned.set(p.section, (pinned.get(p.section) || 0) + 1);
+  if (problems.length) {
+    $('practice').href = `../problemset/?lecture=${encodeURIComponent(slug)}`;
+    $('practice').textContent = `${problems.length} practice problem${problems.length === 1 ? '' : 's'}`;
+    $('practice').hidden = false;
+  }
+  if (embed) $('practice-chip').target = '_blank';   // inside a lesson: keep the lesson open
   if (entry.source) {
     $('code').href = entry.source;
     $('code').hidden = false;

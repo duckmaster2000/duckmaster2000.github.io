@@ -1,0 +1,63 @@
+{
+  "id": "validation-selection",
+  "title": "Validation Selection",
+  "statement": "Three models are evaluated on the same validation set:\n\n| Model | Correct predictions | Total examples |\n|---|---:|---:|\n| A | 184 | 200 |\n| B | 270 | 300 |\n| C | 351 | 390 |\n\nCalculate each model's validation accuracy. Which model should be selected if validation accuracy is the only selection criterion? If the test set is later used for final evaluation, should it also be used to choose among these models?",
+  "topics": [
+    "model selection",
+    "evaluation metrics"
+  ],
+  "difficulty": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Accuracy A",
+        "kind": "number",
+        "value": 0.92,
+        "tolerance": 0.001,
+        "percent": true
+      },
+      {
+        "label": "Accuracy B",
+        "kind": "number",
+        "value": 0.9,
+        "tolerance": 0.001,
+        "percent": true
+      },
+      {
+        "label": "Accuracy C",
+        "kind": "number",
+        "value": 0.9,
+        "tolerance": 0.001,
+        "percent": true
+      },
+      {
+        "label": "Model to select",
+        "kind": "choice",
+        "options": [
+          "A",
+          "B",
+          "C"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "Use the test set to choose?",
+        "kind": "choice",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "Compare 184/200, 270/300 and 351/390."
+  ],
+  "explanation": "A: \\(0.92\\); B: \\(0.90\\); C: \\(0.90\\). Select **A**.\n**No**: choosing with the test set makes it part of model selection, so its score would no longer be an unbiased estimate of performance on new data.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

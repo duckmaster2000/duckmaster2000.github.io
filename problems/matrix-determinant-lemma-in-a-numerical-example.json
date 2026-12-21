@@ -1,0 +1,28 @@
+{
+  "id": "matrix-determinant-lemma-in-a-numerical-example",
+  "title": "Matrix Determinant Lemma in a Numerical Example",
+  "statement": "Let\n\\[\nA=\\begin{pmatrix}2&0\\\\0&3\\end{pmatrix},\n\\quad\nu=\\begin{pmatrix}1\\\\2\\end{pmatrix},\n\\quad\nv=\\begin{pmatrix}3\\\\-1\\end{pmatrix}.\n\\]\nUse the matrix determinant lemma\n\\[\n\\det(A+uv^T)=\\det(A)(1+v^TA^{-1}u)\n\\]\nto calculate \\(\\det(A+uv^T)\\). Do not expand the updated determinant directly.",
+  "topics": [
+    "linear algebra"
+  ],
+  "difficulty": 3,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "det(A + uvᵀ)",
+        "kind": "number",
+        "value": 11.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "\\(A^{-1}u=(1/2,\\,2/3)\\)."
+  ],
+  "explanation": "\\(\\det A=6\\), \\(v^TA^{-1}u=3\\cdot\\tfrac12-1\\cdot\\tfrac23=\\tfrac56\\). So \\(\\det(A+uv^T)=6\\cdot\\tfrac{11}6=11\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

@@ -1,0 +1,68 @@
+{
+  "id": "accuracy-on-an-imbalanced-dataset",
+  "title": "Accuracy on an Imbalanced Dataset",
+  "statement": "A medical-image dataset contains 1,200 images: 60 contain a rare condition and 1,140 do not. Model A correctly classifies 48 positive images and 1,083 negative images. Model B correctly classifies 42 positive images and 1,112 negative images.\n\nCalculate each model's accuracy and recall for the positive class. Which model has the higher accuracy, and which has the higher positive-class recall?",
+  "topics": [
+    "evaluation metrics"
+  ],
+  "difficulty": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Model A accuracy",
+        "kind": "number",
+        "value": 0.9425,
+        "tolerance": 0.0005,
+        "percent": true
+      },
+      {
+        "label": "Model A recall",
+        "kind": "number",
+        "value": 0.8,
+        "tolerance": 0.0005,
+        "percent": true
+      },
+      {
+        "label": "Model B accuracy",
+        "kind": "number",
+        "value": 0.9616666667,
+        "tolerance": 0.0005,
+        "percent": true
+      },
+      {
+        "label": "Model B recall",
+        "kind": "number",
+        "value": 0.7,
+        "tolerance": 0.0005,
+        "percent": true
+      },
+      {
+        "label": "Higher accuracy",
+        "kind": "choice",
+        "options": [
+          "Model A",
+          "Model B"
+        ],
+        "correct": 1
+      },
+      {
+        "label": "Higher positive-class recall",
+        "kind": "choice",
+        "options": [
+          "Model A",
+          "Model B"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "Accuracy counts every correct image; recall only looks at the 60 positive images."
+  ],
+  "explanation": "Model A: accuracy \\((48+1083)/1200=0.9425\\), recall \\(48/60=0.80\\).\nModel B: accuracy \\((42+1112)/1200\\approx0.9617\\), recall \\(42/60=0.70\\).\n**B** has the higher accuracy, but **A** finds more of the rare cases. On an imbalanced dataset, accuracy is dominated by the majority class.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

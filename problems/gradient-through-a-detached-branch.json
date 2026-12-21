@@ -1,0 +1,28 @@
+{
+  "id": "gradient-through-a-detached-branch",
+  "title": "Gradient Through a Detached Branch",
+  "statement": "Without running the code, determine the printed gradient.\n\n```python\nimport torch\n\nx = torch.tensor(2.0, requires_grad=True)\nu = x ** 2\nv = u.detach()\nloss = u * v + v ** 3\n\nloss.backward()\nprint(x.grad.item())\n```\n\nWhich appearances of \\(x\\) contribute to the derivative, and which do not?",
+  "topics": [
+    "PyTorch autograd"
+  ],
+  "difficulty": 3,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "x.grad",
+        "kind": "number",
+        "value": 16.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "v is a constant (4) as far as autograd is concerned."
+  ],
+  "explanation": "Only \\(u\\) carries a gradient. \\(\\frac{\\partial}{\\partial x}(u\\cdot v)=v\\cdot2x=4\\cdot4=16\\). The term \\(v^3\\) contributes nothing, and neither does the dependence of \\(v\\) on \\(x\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

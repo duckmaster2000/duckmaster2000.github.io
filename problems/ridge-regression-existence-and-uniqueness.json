@@ -1,0 +1,25 @@
+{
+  "id": "ridge-regression-existence-and-uniqueness",
+  "title": "Ridge Regression: Existence and Uniqueness",
+  "statement": "For \\(X\\in\\mathbb R^{n\\times d}\\), \\(y\\in\\mathbb R^n\\), and \\(\\lambda>0\\), consider\n\\[\nJ(w)=\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2.\n\\]\nDerive the unique minimizer. Then prove that the matrix inverted in your expression is positive definite even if \\(X\\) is rank deficient.",
+  "topics": [
+    "regularization",
+    "least squares",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "\\(w^*=(X^TX+\\lambda I)^{-1}X^Ty\\); \\(v^T(X^TX+\\lambda I)v=\\|Xv\\|^2+\\lambda\\|v\\|^2>0\\) for \\(v\\ne0\\)."
+  },
+  "hints": [
+    "Set the gradient to zero.",
+    "Look at \\(v^T(X^TX+\\lambda I)v\\)."
+  ],
+  "explanation": "\\(\\nabla J=2X^T(Xw-y)+2\\lambda w=0\\) gives \\((X^TX+\\lambda I)w=X^Ty\\).\nFor \\(v\\ne0\\): \\(v^T(X^TX+\\lambda I)v=\\|Xv\\|^2+\\lambda\\|v\\|^2\\ge\\lambda\\|v\\|^2>0\\), even if \\(Xv=0\\). So the matrix is positive definite, hence invertible, and \\(J\\) is strictly convex: \\(w^*=(X^TX+\\lambda I)^{-1}X^Ty\\) is the unique minimizer.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}
