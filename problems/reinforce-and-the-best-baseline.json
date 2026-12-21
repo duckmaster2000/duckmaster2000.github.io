@@ -1,0 +1,57 @@
+{
+  "id": "reinforce-and-the-best-baseline",
+  "number": 1142,
+  "title": "REINFORCE and the Best Baseline",
+  "statement": "A policy chooses between two actions with \\(\\pi_\\theta(a_1) = \\sigma(\\theta)\\) and \\(\\pi_\\theta(a_2) = 1 - \\sigma(\\theta)\\), where \\(\\sigma\\) is the logistic function. The rewards are fixed: \\(r(a_1) = 10\\), \\(r(a_2) = 8\\). Currently \\(\\pi_\\theta(a_1) = 0.8\\).\n\nREINFORCE estimates \\(\\nabla_\\theta J\\), where \\(J = \\mathbb E[r]\\), from one sampled action \\(a\\) by\n\\[\\hat g = \\big(r(a) - b\\big)\\,\\nabla_\\theta\\log\\pi_\\theta(a)\\]\nfor a constant baseline \\(b\\).\n\n**(a)** What is the true gradient \\(\\nabla_\\theta J\\)?\n\n**(b)** What is the variance of \\(\\hat g\\) with \\(b = 0\\)?\n\n**(c)** With \\(b\\) equal to the expected reward?\n\n**(d)** Show that \\(\\hat g\\) is unbiased for any constant \\(b\\), and that the variance is smallest at \\(b^* = \\dfrac{\\mathbb E[(\\nabla_\\theta\\log\\pi)^2\\,r]}{\\mathbb E[(\\nabla_\\theta\\log\\pi)^2]}\\). What is \\(b^*\\) here?\n\n**(e)** What is the variance at \\(b^*\\)?",
+  "topics": [
+    "reinforcement learning",
+    "probability"
+  ],
+  "difficulty": 5,
+  "round": 2,
+  "type": "formula",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) True gradient",
+        "kind": "number",
+        "value": 0.32,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) Variance, b = 0",
+        "kind": "number",
+        "value": 11.2896,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(c) Variance, b = E[r]",
+        "kind": "number",
+        "value": 0.2304,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) b*",
+        "kind": "number",
+        "value": 8.4,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(e) Variance at b*",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0.0001
+      }
+    ],
+    "text": "**Unbiased.** \\(\\mathbb E[b\\,\\nabla\\log\\pi(a)] = b\\sum_a \\pi(a)\\frac{\\nabla\\pi(a)}{\\pi(a)} = b\\,\\nabla\\sum_a\\pi(a) = b\\,\\nabla 1 = 0\\), so \\(\\mathbb E[\\hat g] = \\nabla J\\) for any constant \\(b\\).\n\n**Best baseline.** Since the mean does not depend on \\(b\\), minimizing the variance means minimizing\n\\(\\mathbb E[\\hat g^2] = \\mathbb E[s^2 r^2] - 2b\\,\\mathbb E[s^2 r] + b^2\\,\\mathbb E[s^2]\\), with \\(s = \\nabla\\log\\pi(a)\\).\nThis quadratic in \\(b\\) is smallest at \\(b^* = \\mathbb E[s^2 r]/\\mathbb E[s^2]\\): an average of the rewards weighted by \\(s^2\\), not the plain expected reward."
+  },
+  "hints": [
+    "\\(\\frac{d}{d\\theta}\\log\\sigma(\\theta) = 1 - \\sigma(\\theta) = 0.2\\) and \\(\\frac{d}{d\\theta}\\log(1-\\sigma(\\theta)) = -\\sigma(\\theta) = -0.8\\).",
+    "\\(\\hat g\\) takes only two values, with probabilities 0.8 and 0.2."
+  ],
+  "explanation": "The scores are \\(s_1 = 0.2\\) for \\(a_1\\) and \\(s_2 = -0.8\\) for \\(a_2\\).\n\n**(a)** \\(\\nabla J = 0.8\\cdot10\\cdot0.2 + 0.2\\cdot8\\cdot(-0.8) = 1.6 - 1.28 = 0.32\\). (Check: \\(J = 8 + 2\\sigma\\), so \\(J' = 2\\sigma(1-\\sigma) = 0.32\\).)\n\n**(b)** \\(\\hat g\\) is \\(2\\) or \\(-6.4\\): \\(\\mathbb E[\\hat g^2] = 0.8\\cdot4 + 0.2\\cdot40.96 = 11.392\\), variance \\(11.392 - 0.32^2 = 11.2896\\).\n\n**(c)** \\(b = 9.6\\): \\(\\hat g\\) is \\(0.4\\cdot0.2 = 0.08\\) or \\((-1.6)(-0.8) = 1.28\\). \\(\\mathbb E[\\hat g^2] = 0.00512 + 0.32768 = 0.3328\\), variance \\(0.2304\\): almost 50 times smaller.\n\n**(d)** \\(b^* = \\frac{0.8\\cdot0.04\\cdot10 + 0.2\\cdot0.64\\cdot8}{0.8\\cdot0.04 + 0.2\\cdot0.64} = \\frac{1.344}{0.16} = 8.4\\) (derivation in the model answer).\n\n**(e)** At \\(b = 8.4\\), \\(\\hat g\\) is \\(1.6\\cdot0.2 = 0.32\\) or \\((-0.4)(-0.8) = 0.32\\): always the true gradient, variance 0. With two actions one baseline can make both outcomes agree; with more actions it can only reduce the variance. Actor–critic methods learn a state-dependent baseline for the same reason.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

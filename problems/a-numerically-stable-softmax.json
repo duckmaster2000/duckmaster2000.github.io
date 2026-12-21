@@ -1,0 +1,63 @@
+{
+  "id": "a-numerically-stable-softmax",
+  "number": 1104,
+  "title": "A Numerically Stable Softmax",
+  "statement": "What does this print?\n\n```python\nimport numpy as np\nz = np.array([1000.0, 1001.0])\nnaive = np.exp(z) / np.exp(z).sum()\nprint(naive)\nm = z.max()\nstable = np.exp(z - m) / np.exp(z - m).sum()\nprint(stable.round(4))\nprint(round(m + np.log(np.exp(z - m).sum()), 4))\n```\n\n**(a)** Why is the first line not a valid probability vector?\n\n**(b)** The second line.\n\n**(c)** The third line, \\(\\log\\sum_i e^{z_i}\\).\n\n**(d)** Why does subtracting the maximum not change the softmax?",
+  "topics": [
+    "numerical computing",
+    "softmax and cross-entropy"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) The first line",
+        "kind": "choice",
+        "options": [
+          "The values are rounded to zero",
+          "The sum is zero",
+          "exp(1000) overflows to inf, and inf/inf is nan",
+          "NumPy cannot divide arrays"
+        ],
+        "correct": 2
+      },
+      {
+        "label": "(b) Stable softmax",
+        "kind": "vector",
+        "values": [
+          0.2689,
+          0.7311
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) log-sum-exp",
+        "kind": "number",
+        "value": 1001.3133,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Subtracting the maximum",
+        "kind": "choice",
+        "options": [
+          "Softmax is linear",
+          "It does change it slightly",
+          "The factor e^(−m) appears in the numerator and the denominator and cancels",
+          "The maximum is always zero"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "\\(e^{1000}\\) is far beyond the largest float64, about \\(1.8\\times10^{308}\\).",
+    "\\(\\log\\sum e^{z_i} = m + \\log\\sum e^{z_i - m}\\)."
+  ],
+  "explanation": "**(a)** \\(e^{1000}\\) overflows to `inf` (NumPy warns), and `inf/inf` is `nan`.\n\n**(b)** \\(z - m = (-1, 0)\\): \\((e^{-1}, 1)/(1 + e^{-1}) = (0.2689, 0.7311)\\).\n\n**(c)** \\(1001 + \\ln(1 + e^{-1}) = 1001.3133\\).\n\n**(d)** \\(\\frac{e^{z_i - m}}{\\sum_j e^{z_j - m}} = \\frac{e^{-m}e^{z_i}}{e^{-m}\\sum_j e^{z_j}}\\). After the shift the largest exponent is 0, so nothing overflows. PyTorch's `softmax`, `log_softmax` and `logsumexp` do this for you.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

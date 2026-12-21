@@ -1,0 +1,55 @@
+{
+  "id": "crossentropyloss-takes-logits",
+  "number": 1097,
+  "title": "CrossEntropyLoss Takes Logits",
+  "statement": "What does this print?\n\n```python\nimport torch\nimport torch.nn as nn\nlogits = torch.tensor([[2.0, 1.0, 0.0],\n                       [0.0, 0.0, 3.0]])\ntarget = torch.tensor([0, 2])\nloss_fn = nn.CrossEntropyLoss()\nprint(round(loss_fn(logits, target).item(), 4))\nprint(round(loss_fn(torch.softmax(logits, dim=1), target).item(), 4))\nprint(round(nn.CrossEntropyLoss(reduction=\"sum\")(logits, target).item(), 4))\n```\n\n**(a)** The first line.\n\n**(b)** The second line.\n\n**(c)** The third line.\n\n**(d)** What is wrong with the second call?",
+  "topics": [
+    "PyTorch training",
+    "softmax and cross-entropy"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Loss on logits",
+        "kind": "number",
+        "value": 0.2513,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) Loss on softmax outputs",
+        "kind": "number",
+        "value": 0.7042,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Summed loss",
+        "kind": "number",
+        "value": 0.5025,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) The second call",
+        "kind": "choice",
+        "options": [
+          "CrossEntropyLoss applies log-softmax itself, so passing probabilities applies softmax twice and flattens the loss",
+          "The targets must be one-hot vectors",
+          "Probabilities must be passed as float64",
+          "Nothing: the two calls are equivalent"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "Row 1: \\(-\\log\\operatorname{softmax}(2,1,0)_0\\); row 2: \\(-\\log\\operatorname{softmax}(0,0,3)_2\\).",
+    "The default reduction is the mean over the batch."
+  ],
+  "explanation": "**(a)** Row losses: \\(-\\ln\\frac{e^2}{e^2+e+1} = 0.4076\\) and \\(-\\ln\\frac{e^3}{2+e^3} = 0.0949\\); mean \\(0.2513\\).\n\n**(b)** Softmax outputs are between 0 and 1, so a second softmax over them is nearly uniform and the loss stays high (0.7042) however confident the model is. Gradients become small too.\n\n**(c)** The sum of the two: \\(0.5025\\).\n\n**(d)** `CrossEntropyLoss` combines `log_softmax` and `NLLLoss`: give it raw logits, and integer class indices as targets.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

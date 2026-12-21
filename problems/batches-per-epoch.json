@@ -1,0 +1,59 @@
+{
+  "id": "batches-per-epoch",
+  "number": 1095,
+  "title": "Batches per Epoch",
+  "statement": "A `DataLoader` serves a dataset of 1000 examples with `batch_size=64` and `shuffle=True`.\n\n**(a)** How many batches are there in one epoch?\n\n**(b)** How many examples are in the last batch?\n\n**(c)** With `drop_last=True`, how many batches are there per epoch?\n\n**(d)** Without `drop_last`, how many optimizer steps do 10 epochs take?\n\n**(e)** What does `shuffle=True` change from one epoch to the next?",
+  "topics": [
+    "PyTorch training"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Batches per epoch",
+        "kind": "number",
+        "value": 16,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Size of the last batch",
+        "kind": "number",
+        "value": 40,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Batches with drop_last",
+        "kind": "number",
+        "value": 15,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) Steps in 10 epochs",
+        "kind": "number",
+        "value": 160,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) shuffle=True",
+        "kind": "choice",
+        "options": [
+          "The order of the examples, and so the composition of the batches",
+          "Which examples are in the dataset",
+          "Nothing after the first epoch",
+          "The number of batches"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "\\(1000 = 15\\cdot64 + 40\\)."
+  ],
+  "explanation": "**(a)** \\(\\lceil 1000/64\\rceil = 16\\).\n\n**(b)** \\(1000 - 15\\cdot64 = 40\\).\n\n**(c)** The short batch is dropped: 15.\n\n**(d)** One step per batch: \\(10\\cdot16 = 160\\).\n\n**(e)** A fresh random order each epoch, so batches are mixed differently every time.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

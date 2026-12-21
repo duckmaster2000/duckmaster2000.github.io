@@ -1,0 +1,49 @@
+{
+  "id": "parameters-of-a-module-with-a-shared-layer",
+  "number": 1098,
+  "title": "Parameters of a Module With a Shared Layer",
+  "statement": "What does this print?\n\n```python\nimport torch.nn as nn\n\nclass Twice(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.inp = nn.Linear(10, 20)\n        self.hidden = nn.Linear(20, 20)\n        self.out = nn.Linear(20, 2)\n\n    def forward(self, x):\n        x = self.inp(x).relu()\n        x = self.hidden(x).relu()\n        x = self.hidden(x).relu()\n        return self.out(x)\n\nmodel = Twice()\nprint(sum(p.numel() for p in model.parameters()))\nprint(len(list(model.parameters())))\n```\n\n**(a)** The first line.\n\n**(b)** The second line.\n\n**(c)** The forward pass uses `self.hidden` twice. During training, how does its weight receive gradients?",
+  "topics": [
+    "PyTorch training",
+    "network architecture"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Number of parameters",
+        "kind": "number",
+        "value": 682,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Number of parameter tensors",
+        "kind": "number",
+        "value": 6,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Gradients for the shared layer",
+        "kind": "choice",
+        "options": [
+          "The gradients from both uses are added together into one .grad",
+          "It raises an error because a module cannot be called twice",
+          "PyTorch makes a copy of the layer for the second use",
+          "Only the second use contributes a gradient"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "`nn.Linear(a, b)` has \\(ab + b\\) parameters.",
+    "`parameters()` lists each parameter once, however often it is used."
+  ],
+  "explanation": "**(a)** \\((10\\cdot20 + 20) + (20\\cdot20 + 20) + (20\\cdot2 + 2) = 220 + 420 + 42 = 682\\). Calling `hidden` twice does not create new parameters.\n\n**(b)** A weight and a bias for each of the 3 layers: 6.\n\n**(c)** Autograd adds the contributions of every path from the loss to a parameter, so the shared weight's gradient is the sum over both uses.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

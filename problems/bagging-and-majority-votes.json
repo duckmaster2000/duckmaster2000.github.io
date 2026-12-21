@@ -1,0 +1,55 @@
+{
+  "id": "bagging-and-majority-votes",
+  "number": 1087,
+  "title": "Bagging and Majority Votes",
+  "statement": "**(a)** A bootstrap sample draws \\(n\\) examples with replacement from \\(n\\). For \\(n = 10\\), what is the probability that a given example is never drawn?\n\n**(b)** What does that probability approach as \\(n\\to\\infty\\)?\n\n**(c)** Five classifiers are each right with probability 0.7, independently. What is the probability that their majority vote is right?\n\n**(d)** In practice bagged models are not independent. What does a random forest do to make its trees less correlated?",
+  "topics": [
+    "ensemble methods",
+    "probability"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Never drawn, n = 10",
+        "kind": "number",
+        "value": 0.348678,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) Limit",
+        "kind": "number",
+        "value": 0.367879,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Majority right",
+        "kind": "number",
+        "value": 0.83692,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Random forests",
+        "kind": "choice",
+        "options": [
+          "Trees are trained one after another on the previous trees' errors",
+          "Each tree is trained on the full dataset",
+          "Each split considers only a random subset of the features",
+          "All trees use the same random seed"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "\\((1 - 1/n)^n\\).",
+    "Majority right means 3, 4 or 5 correct: a binomial sum."
+  ],
+  "explanation": "**(a)** \\((0.9)^{10} = 0.3487\\).\n\n**(b)** \\(e^{-1} = 0.3679\\): about 37% of examples are left out of each bootstrap sample, and they serve as a free validation set (the out-of-bag estimate).\n\n**(c)** \\(\\binom53 0.7^3 0.3^2 + \\binom54 0.7^4 0.3 + 0.7^5 = 0.3087 + 0.3602 + 0.1681 = 0.8369\\).\n\n**(d)** Random feature subsets at each split decorrelate the trees, so averaging them removes more variance. (Training on previous errors is boosting, a different idea.)",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "the-margin-of-a-linear-svm",
+  "number": 1091,
+  "title": "The Margin of a Linear SVM",
+  "statement": "A linear SVM classifies by the sign of \\(f(x) = w\\cdot x + b\\) with \\(w = (3, 4)\\), \\(b = -5\\), and is trained with the hinge loss \\(\\max(0, 1 - y f(x))\\).\n\n**(a)** What is the width of the margin, \\(2/\\|w\\|\\)?\n\n**(b)** What is the signed distance from the point \\((2, 1)\\) to the decision boundary?\n\n**(c)** Give the hinge losses of these four examples: \\(((1, 1), +1)\\), \\(((2, 1), +1)\\), \\(((0, 0), -1)\\), \\(((1, 0.5), -1)\\).\n\n**(d)** In a soft-margin SVM, making the regularization constant \\(C\\) larger does what?",
+  "topics": [
+    "support vector machines",
+    "classical machine learning"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Margin width",
+        "kind": "number",
+        "value": 0.4,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Distance",
+        "kind": "number",
+        "value": 1,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) Hinge losses",
+        "kind": "vector",
+        "values": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Larger C",
+        "kind": "choice",
+        "options": [
+          "Penalizes margin violations more, giving a narrower margin that fits the training data more closely",
+          "Widens the margin",
+          "Changes the kernel",
+          "Has no effect on a linear SVM"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "\\(\\|w\\| = 5\\).",
+    "Distance to the boundary is \\(f(x)/\\|w\\|\\)."
+  ],
+  "explanation": "**(a)** \\(2/5 = 0.4\\).\n\n**(b)** \\(f(2,1) = 6 + 4 - 5 = 5\\), distance \\(5/5 = 1\\).\n\n**(c)** \\(f\\) values: 2, 5, \\(-5\\), 0. The first three are correctly classified with \\(yf \\ge 1\\): loss 0. The last sits on the boundary (\\(yf = 0\\)): loss 1.\n\n**(d)** The objective is \\(\\tfrac12\\|w\\|^2 + C\\sum\\text{hinge}\\). A larger \\(C\\) weights violations more, so the margin shrinks to classify more training points correctly: lower bias, higher variance.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

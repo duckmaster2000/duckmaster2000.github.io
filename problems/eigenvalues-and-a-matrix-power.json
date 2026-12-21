@@ -1,0 +1,55 @@
+{
+  "id": "eigenvalues-and-a-matrix-power",
+  "number": 1065,
+  "title": "Eigenvalues and a Matrix Power",
+  "statement": "Let \\(A = \\begin{pmatrix}4 & 1\\\\ 2 & 3\\end{pmatrix}\\).\n\n**(a)** Find the eigenvalues of \\(A\\), largest first.\n\n**(b)** Give an eigenvector for the largest eigenvalue, scaled so its first entry is 1.\n\n**(c)** Using \\(A = PDP^{-1}\\), find the top-left entry of \\(A^5\\).\n\n**(d)** What is the trace of \\(A^5\\)?",
+  "topics": [
+    "linear algebra"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Eigenvalues",
+        "kind": "vector",
+        "values": [
+          5,
+          2
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Eigenvector",
+        "kind": "vector",
+        "values": [
+          1,
+          1
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) (A⁵)₁₁",
+        "kind": "number",
+        "value": 2094,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) trace(A⁵)",
+        "kind": "number",
+        "value": 3157,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "The eigenvalues solve \\(\\lambda^2 - (\\operatorname{tr}A)\\lambda + \\det A = 0\\).",
+    "For \\(\\lambda = 2\\), an eigenvector is \\((1, -2)\\). The trace of \\(A^5\\) is the sum of the eigenvalues to the fifth power."
+  ],
+  "explanation": "**(a)** \\(\\operatorname{tr}A = 7\\), \\(\\det A = 10\\): \\(\\lambda^2 - 7\\lambda + 10 = 0\\), so \\(\\lambda = 5, 2\\).\n\n**(b)** \\((A - 5I)v = 0\\): \\(-v_1 + v_2 = 0\\), so \\(v = (1, 1)\\).\n\n**(c)** With \\(P = \\begin{pmatrix}1&1\\\\1&-2\\end{pmatrix}\\), \\(D = \\operatorname{diag}(5, 2)\\): \\(A^5 = PD^5P^{-1}\\). Writing \\(e_1 = \\tfrac23(1,1) + \\tfrac13(1,-2)\\), \\(A^5e_1 = \\tfrac23\\cdot3125\\,(1,1) + \\tfrac13\\cdot32\\,(1,-2)\\), whose first entry is \\(2083.33 + 10.67 = 2094\\).\n\n**(d)** \\(5^5 + 2^5 = 3157\\) (check: \\(2094 + 1063\\)).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

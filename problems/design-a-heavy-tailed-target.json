@@ -1,0 +1,57 @@
+{
+  "id": "design-a-heavy-tailed-target",
+  "number": 1140,
+  "title": "Design: A Heavy-Tailed Target",
+  "statement": "An open-ended task. You predict how many times each of 20,000 new apps is downloaded in its first week, from tabular features (category, price, size, developer history) and a short description. Most apps get under 100 downloads; a few get millions. The score is the root mean squared logarithmic error,\n\\[\\text{RMSLE} = \\sqrt{\\frac1n\\sum_i\\big(\\ln(1+\\hat y_i) - \\ln(1+y_i)\\big)^2},\\]\nrelative to a baseline that predicts a constant.\n\n**(a)** Three apps have \\(y = (0, 9, 99)\\) and you predict \\(\\hat y = (1, 9, 49)\\). What is the RMSLE?\n\n**(b)** Which constant prediction minimizes the RMSLE on those three apps?\n\n**(c)** Which constant minimizes the ordinary RMSE on them?\n\n**(d)** How should a model trained with a squared-error loss handle this target?\n\n**(e)** Describe the model you would build and how you would validate it: features (including the text), model choice, loss, validation split, and what goes in the report.",
+  "topics": [
+    "model selection",
+    "evaluation metrics",
+    "data preprocessing"
+  ],
+  "difficulty": 5,
+  "round": 2,
+  "type": "explain",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) RMSLE",
+        "kind": "number",
+        "value": 0.565952,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(b) Best constant for RMSLE",
+        "kind": "number",
+        "value": 9,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Best constant for RMSE",
+        "kind": "number",
+        "value": 36,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Training with squared error",
+        "kind": "choice",
+        "options": [
+          "Train on y directly; the metric takes the logarithm afterwards",
+          "Train on log(1 + y) and turn predictions back with exp(z) − 1, so the loss is exactly the squared log error",
+          "Drop the apps with millions of downloads as outliers",
+          "Train on y and take log(1 + ŷ) of the predictions only at the end"
+        ],
+        "correct": 1
+      }
+    ],
+    "text": "1. **Target.** Train on \\(\\ln(1+y)\\) with mean squared error; predict \\(e^{\\hat z} - 1\\), clipped at 0.\n2. **Features.** Category (one-hot or target encoding computed inside the training folds only), log price, log size, developer history (number of past apps, their median log downloads, time since the last release). For the description: TF-IDF with a linear model, or sentence embeddings from a small encoder trained from scratch if pretrained models are not allowed; feed its out-of-fold prediction as one feature.\n3. **Model.** Gradient-boosted trees on the tabular features plus the text feature are a strong default for tabular data; compare with a small MLP and blend the two by validated weights.\n4. **Validation.** K-fold, grouped by developer so one developer's apps never sit on both sides; if the data have release dates, also check a time-based split. Report the exact competition score against the constant baseline \\(\\exp(\\overline{\\ln(1+y)}) - 1\\).\n5. **Report.** The final pipeline; the models and features tried and their validation scores; ablations (with and without the text); error analysis of the largest misses (viral apps); and the leakage checks made."
+  },
+  "hints": [
+    "\\(\\ln1 - \\ln2\\), \\(0\\), and \\(\\ln50 - \\ln100\\).",
+    "The best constant for RMSLE makes \\(\\ln(1+c)\\) the mean of \\(\\ln(1+y_i)\\)."
+  ],
+  "explanation": "**(a)** The log errors are \\(\\ln 2,\\ 0,\\ -\\ln2\\): \\(\\sqrt{(2\\cdot0.4805)/3} = 0.5660\\).\n\n**(b)** \\(\\ln(1+c) = \\frac13(\\ln1 + \\ln10 + \\ln100) = \\ln10\\), so \\(c = 9\\): a geometric-mean kind of answer.\n\n**(c)** The mean, \\(36\\), pulled far up by the single large app.\n\n**(d)** Squared error on \\(z = \\ln(1+y)\\) is exactly the metric's loss, so train on \\(z\\) and predict \\(\\hat y = e^{\\hat z} - 1\\). Training on \\(y\\) itself would let the few huge apps dominate the loss.\n\n**(e)** See the model answer.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

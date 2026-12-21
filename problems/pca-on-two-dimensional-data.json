@@ -1,0 +1,68 @@
+{
+  "id": "pca-on-two-dimensional-data",
+  "number": 1089,
+  "title": "PCA on Two-Dimensional Data",
+  "statement": "Four centred data points: \\((3, 1), (1, 3), (-1, -3), (-3, -1)\\). Use the covariance matrix \\(C = \\frac1n X^\\top X\\).\n\n**(a)** Give \\(C\\), row by row.\n\n**(b)** Give its eigenvalues, largest first.\n\n**(c)** What fraction of the variance does the first principal component explain?\n\n**(d)** Give the first principal direction as a unit vector with positive entries.\n\n**(e)** What is the coordinate of the point \\((3, 1)\\) along the first principal component?",
+  "topics": [
+    "dimensionality reduction",
+    "linear algebra"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) C, row by row",
+        "kind": "vector",
+        "values": [
+          5,
+          3,
+          3,
+          5
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Eigenvalues",
+        "kind": "vector",
+        "values": [
+          8,
+          2
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) Explained fraction",
+        "kind": "number",
+        "value": 0.8,
+        "tolerance": 1e-09,
+        "percent": true
+      },
+      {
+        "label": "(d) First direction",
+        "kind": "vector",
+        "values": [
+          0.707107,
+          0.707107
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(e) Coordinate of (3, 1)",
+        "kind": "number",
+        "value": 2.828427,
+        "tolerance": 0.0001
+      }
+    ]
+  },
+  "hints": [
+    "\\(C_{11} = (9 + 1 + 1 + 9)/4\\).",
+    "For \\(\\begin{pmatrix}a&b\\\\b&a\\end{pmatrix}\\) the eigenvalues are \\(a \\pm b\\), with eigenvectors \\((1, 1)\\) and \\((1, -1)\\)."
+  ],
+  "explanation": "**(a)** \\(C_{11} = C_{22} = 20/4 = 5\\), \\(C_{12} = (3 + 3 + 3 + 3)/4 = 3\\).\n\n**(b)** \\(5 \\pm 3\\): 8 and 2.\n\n**(c)** \\(8/(8 + 2) = 0.8\\).\n\n**(d)** \\((1, 1)/\\sqrt2\\).\n\n**(e)** \\((3 + 1)/\\sqrt2 = 2.828\\). Keeping only this coordinate reduces each point to one number while keeping 80% of the variance.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

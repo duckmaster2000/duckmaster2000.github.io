@@ -764,8 +764,7 @@
           ? el('a', { href: problemPage(item.problem), class: 'meta-link' }, 'Open on the Problemset page')
           : null;
 
-    // append() leaves out the parts that don't apply (false); the DOM's own box.append would show them as "false"
-    append(box, [
+    box.append(
       el('header', { class: 'viewer-head' },
         el('p', { class: 'viewer-meta' },
           el('span', { text: TYPES[item.type] }),
@@ -792,7 +791,7 @@
           isFullscreen() ? 'Exit full screen' : 'Full screen')
       ),
       item.type === 'manim' && practiceBox(item)
-    ]);
+    );
     fitSlides();
   }
 

@@ -1,0 +1,61 @@
+{
+  "id": "grouped-query-attention-and-the-kv-cache",
+  "number": 1126,
+  "title": "Grouped-Query Attention and the KV Cache",
+  "statement": "A decoder has \\(d_{\\text{model}} = 1024\\), \\(H = 16\\) query heads of size \\(d_h = 64\\), and 24 layers. Projections have no biases. In **grouped-query attention** (GQA) the query heads are split into \\(G\\) groups, and each group shares one key head and one value head, so the key and value projections each output \\(G\\cdot d_h\\) numbers. \\(G = H\\) is ordinary multi-head attention.\n\n**(a)** How many parameters do one layer's four attention projections (query, key, value, output) have with \\(G = 16\\)?\n\n**(b)** And with \\(G = 4\\)?\n\n**(c)** During generation the model keeps every layer's keys and values for every past token (the KV cache). In 16-bit floats, how many GiB (\\(2^{30}\\) bytes) does the cache take for a batch of 8 sequences of 4096 tokens, with \\(G = 4\\)?\n\n**(d)** How many times smaller is that cache than with \\(G = 16\\)?\n\n**(e)** With \\(G = 1\\) (multi-query attention), what is the shape of the key tensor of one layer for that batch, as \\((B, G, T, d_h)\\)?",
+  "topics": [
+    "transformers",
+    "network architecture"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Parameters, G = 16",
+        "kind": "number",
+        "value": 4194304,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Parameters, G = 4",
+        "kind": "number",
+        "value": 2621440,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) KV cache in GiB",
+        "kind": "number",
+        "value": 0.75,
+        "tolerance": 0.001
+      },
+      {
+        "label": "(d) Times smaller",
+        "kind": "number",
+        "value": 4,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) Key tensor shape",
+        "kind": "vector",
+        "values": [
+          8,
+          1,
+          4096,
+          64
+        ],
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "The query and output projections are \\(1024\\times1024\\) whatever \\(G\\) is.",
+    "Cache: 2 tensors (K and V) × layers × batch × tokens × \\(G\\) × \\(d_h\\) × 2 bytes."
+  ],
+  "explanation": "**(a)** Four \\(1024\\times1024\\) matrices: \\(4\\cdot1024^2 = 4{,}194{,}304\\).\n\n**(b)** The query and output projections stay \\(1024\\times1024\\); the key and value projections become \\(1024\\times256\\): \\(2\\cdot1024^2 + 2\\cdot1024\\cdot256 = 2{,}621{,}440\\).\n\n**(c)** \\(2\\cdot24\\cdot8\\cdot4096\\cdot4\\cdot64\\cdot2 = 805{,}306{,}368\\) bytes \\(= 0.75\\) GiB.\n\n**(d)** The cache is proportional to \\(G\\): \\(16/4 = 4\\) times smaller (3 GiB with \\(G = 16\\)). The cache, not the weights, often limits batch size and context length at inference, which is why GQA is popular. Each query head still has its own query projection, so the loss in quality is small.\n\n**(e)** One shared key head: \\((8, 1, 4096, 64)\\). It is broadcast to all 16 query heads when the scores are computed.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

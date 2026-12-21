@@ -1,0 +1,61 @@
+{
+  "id": "k-nearest-neighbours-and-the-choice-of-k",
+  "number": 1086,
+  "title": "k-Nearest Neighbours and the Choice of k",
+  "statement": "Training points on a line, with labels:\n\n| \\(x\\) | 1 | 2 | 4 | 5 | 7 | 8 | 10 |\n|---|--:|--:|--:|--:|--:|--:|--:|\n| label | 0 | 0 | 1 | 0 | 1 | 1 | 1 |\n\nA query point is \\(x = 4.6\\). Classify it by majority vote of its \\(k\\) nearest neighbours.\n\n**(a)** With \\(k = 1\\)?\n\n**(b)** With \\(k = 3\\)?\n\n**(c)** With \\(k = 5\\)?\n\n**(d)** With \\(k = 3\\) and each vote weighted by \\(1/\\text{distance}\\)?\n\n**(e)** As \\(k\\) grows to all 7 points, what does the classifier predict for every query?",
+  "topics": [
+    "k-nearest neighbours",
+    "classical machine learning"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) k = 1",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) k = 3",
+        "kind": "number",
+        "value": 1,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) k = 5",
+        "kind": "number",
+        "value": 1,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) Weighted k = 3",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) k = 7",
+        "kind": "choice",
+        "options": [
+          "The label of the nearest point",
+          "Always class 0",
+          "A tie every time",
+          "Always class 1, the majority class"
+        ],
+        "correct": 3
+      }
+    ]
+  },
+  "hints": [
+    "Distances from 4.6: 5 is 0.4 away, 4 is 0.6, 7 is 2.4, 2 is 2.6, 8 is 3.4.",
+    "Weighted votes: class 0 gets \\(1/0.4\\); class 1 gets \\(1/0.6 + 1/2.4\\)."
+  ],
+  "explanation": "Nearest first: 5 (label 0), 4 (1), 7 (1), 2 (0), 8 (1).\n\n**(a)** The nearest point, 5: class 0.\n\n**(b)** Labels 0, 1, 1: class 1.\n\n**(c)** 0, 1, 1, 0, 1: class 1.\n\n**(d)** Class 0: \\(1/0.4 = 2.5\\). Class 1: \\(1/0.6 + 1/2.4 = 1.667 + 0.417 = 2.083\\). Class 0 wins.\n\n**(e)** Every query gets the same 4-to-3 vote: class 1. Small \\(k\\) follows noise (high variance); large \\(k\\) smooths everything away (high bias). Choose \\(k\\) by cross-validation.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

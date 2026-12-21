@@ -1,0 +1,56 @@
+{
+  "id": "adaboost-weights-after-one-round",
+  "number": 1092,
+  "title": "AdaBoost Weights After One Round",
+  "statement": "AdaBoost starts with 10 training examples of weight 0.1 each. The first weak classifier misclassifies 3 of them.\n\n**(a)** What is its weighted error \\(\\varepsilon\\)?\n\n**(b)** Its vote is \\(\\alpha = \\tfrac12\\ln\\dfrac{1-\\varepsilon}{\\varepsilon}\\). What is \\(\\alpha\\)?\n\n**(c)** Weights are multiplied by \\(e^{\\alpha}\\) for misclassified examples and \\(e^{-\\alpha}\\) for correct ones, then normalized to sum to 1. What is the new weight of one misclassified example?\n\n**(d)** And of one correctly classified example?\n\n**(e)** What is the total new weight of the misclassified examples, and why is that useful?",
+  "topics": [
+    "ensemble methods",
+    "classical machine learning"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) ε",
+        "kind": "number",
+        "value": 0.3,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) α",
+        "kind": "number",
+        "value": 0.423649,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Misclassified weight",
+        "kind": "number",
+        "value": 0.16666666666666666,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Correct weight",
+        "kind": "number",
+        "value": 0.07142857142857142,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(e) Total misclassified weight",
+        "kind": "number",
+        "value": 0.5,
+        "tolerance": 1e-06
+      }
+    ]
+  },
+  "hints": [
+    "\\(e^{\\alpha} = \\sqrt{0.7/0.3}\\).",
+    "Before normalizing: misclassified \\(0.1\\sqrt{7/3}\\) each, correct \\(0.1\\sqrt{3/7}\\) each."
+  ],
+  "explanation": "**(a)** \\(3\\cdot0.1 = 0.3\\).\n\n**(b)** \\(\\tfrac12\\ln(0.7/0.3) = 0.4236\\).\n\n**(c)–(d)** Unnormalized totals: misclassified \\(0.3\\sqrt{7/3} = \\sqrt{0.21}\\); correct \\(0.7\\sqrt{3/7} = \\sqrt{0.21}\\). They are equal, so each group gets half: misclassified \\(0.5/3 = 0.1667\\) each, correct \\(0.5/7 = 0.0714\\) each.\n\n**(e)** 0.5: under the new weights the last classifier is exactly as good as a coin flip, so the next weak classifier must find something new.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

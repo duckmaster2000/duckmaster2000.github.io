@@ -1,0 +1,56 @@
+{
+  "id": "matplotlib-subplots-and-axes",
+  "number": 1075,
+  "title": "matplotlib: Subplots and Axes",
+  "statement": "What does this print?\n\n```python\nimport matplotlib\nmatplotlib.use(\"Agg\")\nimport matplotlib.pyplot as plt\nfig, axes = plt.subplots(2, 3, figsize=(9, 5))\nprint(axes.shape)\nprint(len(axes.flatten()))\naxes[1, 2].plot([1, 2, 3], [4, 5, 6])\nprint(len(axes[1, 2].lines), len(axes[0, 0].lines))\nfig2, ax = plt.subplots()\nprint(type(ax).__name__)\n```\n\n**(a)** The first line.\n\n**(b)** The second line.\n\n**(c)** The third line.\n\n**(d)** The fourth line.",
+  "topics": [
+    "matplotlib"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) axes.shape",
+        "kind": "vector",
+        "values": [
+          2,
+          3
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Number of axes",
+        "kind": "number",
+        "value": 6,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Lines in axes[1, 2] and axes[0, 0]",
+        "kind": "vector",
+        "values": [
+          1,
+          0
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(d) Type of ax",
+        "kind": "text",
+        "accept": [
+          "Axes"
+        ]
+      }
+    ]
+  },
+  "hints": [
+    "`plt.subplots(2, 3)` returns a 2×3 array of axes.",
+    "With one subplot, `plt.subplots()` returns a single Axes, not an array."
+  ],
+  "explanation": "**(a)** A grid of 2 rows and 3 columns: \\((2, 3)\\). (`figsize` is in inches and does not change the grid.)\n\n**(b)** 6.\n\n**(c)** Only `axes[1, 2]` was plotted on: one line there, none in `axes[0, 0]`.\n\n**(d)** `Axes`: a single subplot is returned as one object, so `ax[0]` would fail. Pass `squeeze=False` to always get an array.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

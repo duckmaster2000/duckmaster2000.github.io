@@ -1,0 +1,71 @@
+{
+  "id": "value-iteration-on-a-tiny-mdp",
+  "number": 1138,
+  "title": "Value Iteration on a Tiny MDP",
+  "statement": "An agent lives in two states and acts with discount \\(\\gamma = 0.9\\):\n\n- In \\(S_1\\): **stay** earns 1 and stays in \\(S_1\\); **go** earns 0 and moves to \\(S_2\\).\n- In \\(S_2\\): **cash in** earns 12 and ends the episode (the end has value 0); **back** earns 0 and moves to \\(S_1\\).\n\nValue iteration starts from \\(V_0 = (0, 0)\\) and repeats \\(V_{k+1}(s) = \\max_a\\big[r(s,a) + \\gamma V_k(s')\\big]\\) for both states at once.\n\n**(a)** Give \\(V_1 = (V_1(S_1), V_1(S_2))\\).\n\n**(b)** Give \\(V_2\\).\n\n**(c)** What is the optimal action in \\(S_1\\), and its value \\(V^*(S_1)\\)?\n\n**(d)** For a discount close to 1, staying forever beats going for the 12. Above what \\(\\gamma\\) does **stay** become optimal in \\(S_1\\)?\n\n**(e)** Q-learning with learning rate \\(\\alpha = 0.5\\) has \\(Q(S_1, \\text{go}) = 0\\) and \\(\\max_a Q(S_2, a) = 4\\). The agent takes **go** in \\(S_1\\). What is the new \\(Q(S_1, \\text{go})\\)?",
+  "topics": [
+    "reinforcement learning",
+    "dynamic programming"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) V₁",
+        "kind": "vector",
+        "values": [
+          1,
+          12
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) V₂",
+        "kind": "vector",
+        "values": [
+          10.8,
+          12
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) V*(S₁)",
+        "kind": "number",
+        "value": 10.8,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Optimal action in S₁",
+        "kind": "choice",
+        "options": [
+          "go",
+          "stay"
+        ],
+        "correct": 0
+      },
+      {
+        "label": "(d) γ above which stay is optimal",
+        "kind": "number",
+        "value": 0.908248,
+        "tolerance": 0.0005
+      },
+      {
+        "label": "(e) New Q(S₁, go)",
+        "kind": "number",
+        "value": 1.8,
+        "tolerance": 0.0001
+      }
+    ]
+  },
+  "hints": [
+    "Staying forever is worth \\(1 + \\gamma + \\gamma^2 + \\dots = 1/(1-\\gamma)\\); going and cashing in is worth \\(12\\gamma\\).",
+    "Set \\(1/(1-\\gamma) = 12\\gamma\\) and solve the quadratic."
+  ],
+  "explanation": "**(a)** From zero: \\(V_1(S_1) = \\max(1 + 0, 0 + 0) = 1\\), \\(V_1(S_2) = \\max(12, 0) = 12\\).\n\n**(b)** \\(V_2(S_1) = \\max(1 + 0.9\\cdot1,\\ 0.9\\cdot12) = 10.8\\); \\(V_2(S_2) = \\max(12,\\ 0.9\\cdot1) = 12\\). Another iteration changes nothing: \\(V_3(S_1) = \\max(1 + 9.72, 10.8)\\). So \\(V^* = (10.8, 12)\\).\n\n**(c)** **Go** (\\(10.8\\)) beats staying forever (\\(1/(1-0.9) = 10\\)).\n\n**(d)** Stay is better when \\(1/(1-\\gamma) > 12\\gamma\\), i.e. \\(12\\gamma^2 - 12\\gamma + 1 > 0\\). The roots are \\(\\gamma = \\tfrac12 \\pm \\tfrac{\\sqrt{96}}{24}\\), that is \\(0.0918\\) and \\(0.9082\\). Above \\(0.9082\\) a steady 1 per step is worth more than a delayed 12. (Below \\(0.0918\\) staying wins too, because the 12 is a step away and barely counts.)\n\n**(e)** \\(Q \\leftarrow 0 + 0.5\\,(0 + 0.9\\cdot4 - 0) = 1.8\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

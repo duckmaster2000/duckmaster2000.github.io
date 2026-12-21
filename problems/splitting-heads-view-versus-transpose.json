@@ -1,0 +1,89 @@
+{
+  "id": "splitting-heads-view-versus-transpose",
+  "number": 1130,
+  "title": "Splitting Heads: view Versus transpose",
+  "statement": "Multi-head attention splits each token's \\(H\\cdot d_h\\) features into \\(H\\) heads of size \\(d_h\\). Two ways to get a tensor of shape \\((B, H, T, d_h)\\):\n\n```python\nimport torch\nB, T, H, dh = 1, 2, 2, 3\nx = torch.arange(B * T * H * dh).float().reshape(B, T, H * dh)\nright = x.view(B, T, H, dh).transpose(1, 2)\nwrong = x.view(B, H, T, dh)\nprint(right[0, 1].tolist())\nprint(wrong[0, 1].tolist())\nprint(right.is_contiguous())\n```\n\n**(a)** What is `x[0]`? Give its rows one after the other, as one list of numbers.\n\n**(b)** What does the first `print` show? Give the numbers in order.\n\n**(c)** What does the second `print` show? Give the numbers in order.\n\n**(d)** What does the third `print` show?\n\n**(e)** After attention, the heads are merged back to shape \\((B, T, H\\cdot d_h)\\). Which line does it correctly?",
+  "topics": [
+    "PyTorch tensors",
+    "transformers"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) x[0], row by row",
+        "kind": "vector",
+        "values": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) right[0, 1]",
+        "kind": "vector",
+        "values": [
+          3,
+          4,
+          5,
+          9,
+          10,
+          11
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(c) wrong[0, 1]",
+        "kind": "vector",
+        "values": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(d) is_contiguous()",
+        "kind": "text",
+        "accept": [
+          "False"
+        ]
+      },
+      {
+        "label": "(e) Merging the heads",
+        "kind": "choice",
+        "options": [
+          "out.view(B, T, H * dh)",
+          "out.transpose(1, 2).view(B, T, H * dh)",
+          "out.reshape(B, H * dh, T).transpose(1, 2)",
+          "out.transpose(1, 2).contiguous().view(B, T, H * dh)"
+        ],
+        "correct": 3
+      }
+    ]
+  },
+  "hints": [
+    "`x[0]` is \\(\\begin{pmatrix}0&\\cdots&5\\\\6&\\cdots&11\\end{pmatrix}\\): token 0's features, then token 1's.",
+    "Head 1 of a token is its features 3, 4, 5."
+  ],
+  "explanation": "**(a)** Row 0 (token 0) is 0–5 and row 1 (token 1) is 6–11.\n\n**(b)** `view(B, T, H, dh)` cuts each token's 6 features into heads of 3. Head 1 is features 3–5 of each token, and the transpose gathers it over tokens: `[[3, 4, 5], [9, 10, 11]]`.\n\n**(c)** `view(B, H, T, dh)` just reinterprets memory: \"head 1\" becomes the second half of memory, token 1's features, `[[6, 7, 8], [9, 10, 11]]`. Each \"head\" mixes features of different tokens, and no error is raised: the shapes are right and the model silently learns worse.\n\n**(d)** `False`: the transpose only changes strides.\n\n**(e)** Transpose back to \\((B, T, H, d_h)\\), make the memory contiguous (or use `reshape`), then view. `out.view(B, T, H*dh)` without the transpose repeats the bug of (c), and `view` right after `transpose` raises an error on a non-contiguous tensor.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

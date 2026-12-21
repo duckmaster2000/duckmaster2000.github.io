@@ -1,0 +1,61 @@
+{
+  "id": "warmup-and-cosine-decay",
+  "number": 1119,
+  "title": "Warmup and Cosine Decay",
+  "statement": "A model trains for 10,000 steps with this learning-rate schedule (step \\(s\\) counts from 0):\n\n- **Warmup**, \\(0 \\le s \\le 1000\\): \\(\\eta(s) = \\eta_{\\max}\\cdot s/1000\\).\n- **Cosine decay**, \\(1000 < s \\le 10000\\): \\(\\eta(s) = \\eta_{\\min} + \\tfrac12(\\eta_{\\max}-\\eta_{\\min})\\big(1 + \\cos(\\pi\\,\\tfrac{s-1000}{9000})\\big)\\).\n\nwith \\(\\eta_{\\max} = 3\\times10^{-4}\\) and \\(\\eta_{\\min} = 3\\times10^{-5}\\).\n\n**(a)** What is the learning rate at step 250?\n\n**(b)** At step 5500?\n\n**(c)** At step 7000?\n\n**(d)** At step 10000?\n\n**(e)** Why warm up at all with Adam?",
+  "topics": [
+    "optimization",
+    "training"
+  ],
+  "difficulty": 2,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) η(250)",
+        "kind": "number",
+        "value": 7.5e-05,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) η(5500)",
+        "kind": "number",
+        "value": 0.000165,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) η(7000)",
+        "kind": "number",
+        "value": 9.75e-05,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) η(10000)",
+        "kind": "number",
+        "value": 3e-05,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(e) Why warm up",
+        "kind": "choice",
+        "options": [
+          "It removes the need for bias correction",
+          "Early on, Adam's moment estimates rest on few steps and the weights are far from good values, so large steps can blow up training",
+          "Warmup makes the cosine schedule end higher",
+          "Adam cannot start with a non-zero learning rate"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "Step 5500 is halfway through the decay: \\(\\cos(\\pi/2) = 0\\).",
+    "Step 7000 is two-thirds of the way: \\(\\cos(2\\pi/3) = -\\tfrac12\\)."
+  ],
+  "explanation": "**(a)** \\(3\\times10^{-4}\\cdot250/1000 = 7.5\\times10^{-5}\\).\n\n**(b)** \\(3\\times10^{-5} + \\tfrac12\\cdot2.7\\times10^{-4}\\cdot(1 + 0) = 1.65\\times10^{-4}\\), exactly halfway between the two rates.\n\n**(c)** \\(3\\times10^{-5} + \\tfrac12\\cdot2.7\\times10^{-4}\\cdot\\tfrac12 = 9.75\\times10^{-5}\\).\n\n**(d)** \\(\\cos\\pi = -1\\), so \\(\\eta = \\eta_{\\min} = 3\\times10^{-5}\\).\n\n**(e)** At the start the weights are random and the gradients large and changing fast, while Adam's estimate of the squared gradient is based on very few steps. A small learning rate for the first steps keeps the early updates from blowing up the training run.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}
