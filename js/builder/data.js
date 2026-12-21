@@ -34,16 +34,28 @@ export const BUILT_IN = [
 
 /* ---------------------------------------------------------------- download */
 
+// The messages are shown to the visitor as they are, so a lost connection is said in words, not as the
+// browser's "Failed to fetch".
 async function fetchBytes(url, onBytes) {
-  const res = await fetch(url);
+  let res;
+  try {
+    res = await fetch(url);
+  } catch (e) {
+    throw new Error(`Couldn't download ${url}: the website could not be reached. Check the internet connection and try again.`);
+  }
   if (!res.ok) throw new Error(`Couldn't download ${url} (${res.status}).`);
+  const stopped = () => new Error(`The download of ${url} stopped part way. Check the internet connection and try again.`);
   const total = Number(res.headers.get('content-length')) || 0;
-  if (!res.body || !onBytes) return new Uint8Array(await res.arrayBuffer());
+  if (!res.body || !onBytes) {
+    try { return new Uint8Array(await res.arrayBuffer()); } catch (e) { throw stopped(); }
+  }
   const reader = res.body.getReader();
   const chunks = [];
   let got = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    let part;
+    try { part = await reader.read(); } catch (e) { throw stopped(); }
+    const { done, value } = part;
     if (done) break;
     chunks.push(value);
     got += value.length;

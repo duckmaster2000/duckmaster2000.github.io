@@ -23,6 +23,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
    Lessons-panel browser suites each timed out once at 390 wide, in steps that wait for the mock GitHub server
    started just after a long Teacher-page run; both passed when run again. Not a site problem as far as I can tell,
    but worth knowing if they time out again.
+4. **Model builder:** downloading a dataset while offline, or losing the connection part way, showed the
+   browser's own "Failed to fetch" or "network error" in the toast. It now says the website could not be reached,
+   or that the download stopped part way, and to check the connection and try again. A new browser test
+   (download failures, at 1280 and 390) covers both. The Lessons suite timed out once at both widths, waiting for
+   a lecture video, right after two site rebuilds; it passed at both widths when run again.
 
 ## Ideas for bigger or visible changes (not made)
 
