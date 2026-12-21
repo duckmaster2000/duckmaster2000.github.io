@@ -685,7 +685,7 @@ async function main() {
   try {
     [data, lectures] = await Promise.all([loadBank(), loadLectures()]);
   } catch (e) {
-    $('notice').textContent = `${e.message} Check the connection and reload the page.`;
+    $('notice').textContent = e.message;   // a whole sentence: see loadBank()
     $('notice').hidden = false;
     return;
   }

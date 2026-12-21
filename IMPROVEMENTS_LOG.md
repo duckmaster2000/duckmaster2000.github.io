@@ -15,6 +15,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
    a server error, a damaged file), the page said "No lectures are published yet" or "This lecture is not on the
    website yet". It now says which it was: no connection, an error number, or a damaged file; only a real 404
    keeps the old wording. Same notice element, no visual change.
+3. **Problemset tab and mock tests:** when the problem bank failed to load, the notice read like "Failed to fetch
+   Check the connection and reload the page." (the browser's own words, no full stop), and a damaged bank file
+   showed a JSON parser error followed by advice about the connection. `loadBank` now gives one whole sentence
+   for each case: no connection, an error number, or a damaged file. The Teacher page's Problems row shows the
+   same sentences. The Lessons tab's practice panel keeps its own message. While testing, the Problemset and
+   Lessons-panel browser suites each timed out once at 390 wide, in steps that wait for the mock GitHub server
+   started just after a long Teacher-page run; both passed when run again. Not a site problem as far as I can tell,
+   but worth knowing if they time out again.
 
 ## Ideas for bigger or visible changes (not made)
 

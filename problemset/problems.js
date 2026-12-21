@@ -15,10 +15,22 @@ export const MINUTES = { 1: 2, 2: 3, 3: 5, 4: 8, 5: 12 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ------------------------------------------------------------------------------------------- loading
+// Throws an Error whose message is a whole sentence for the visitor: no connection, an HTTP error, or a damaged file.
 export async function loadBank(url = new URL('../problems/bank.json', import.meta.url)) {
-  const r = await fetch(url, { cache: 'no-cache' });
-  if (!r.ok) throw new Error(`The problem bank could not be loaded (${r.status}).`);
-  const data = await r.json();
+  let r;
+  try {
+    r = await fetch(url, { cache: 'no-cache' });
+  } catch {
+    throw new Error('The problem bank could not be loaded. Check the internet connection, then reload the page.');
+  }
+  if (!r.ok) throw new Error(`The problem bank could not be loaded (error ${r.status}). Try again later.`);
+  let data;
+  try {
+    data = await r.json();
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new TypeError('not an object');
+  } catch {
+    throw new Error('The problem bank is damaged and could not be read.');
+  }
   const problems = (data.problems || []).filter(p => !problemError(p));
   const known = new Set(problems.map(p => p.id));
   const folders = (data.folders || []).filter(f => f && typeof f.id === 'string' && typeof f.name === 'string')
