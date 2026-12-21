@@ -264,6 +264,29 @@ class SiteTest(unittest.TestCase):
         _, status = self.publish()
         self.assertIn("cannot be read", status[DEMO]["error"])
 
+    def test_meta_values_of_the_wrong_type_are_reported_not_crashed_on(self):
+        job = self.plan()[DEMO]
+        self.fake_render(DEMO, job)
+        self.publish()
+        cases = [({"title": 5}, '"title" must be text'), ({"author": ["a"]}, '"author" must be text'),
+                 ({"description": {"x": 1}}, '"description" must be text'), ({"scene": 7}, '"scene" must be'),
+                 ({"scene": None, "scenes": "AScene"}, '"scenes" must be a list'),
+                 ({"scene": None, "scenes": ["A", 3]}, '"scenes" must be a list'),
+                 ({"requires": "_pkg"}, '"requires" must be a list')]
+        for change, said in cases:
+            with self.subTest(change=change):
+                good = json.loads(self.meta(DEMO).read_text())
+                self.set_meta(DEMO, **change)
+                p, o = self.run_site("plan")
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                self.assertEqual(json.loads(o["matrix"]), [])
+                self.assertIn(said, p.stdout)
+                index, status = self.publish()    # the rest of the site is still built
+                self.assertEqual(status[DEMO]["state"], "problem")
+                self.assertIn(said, status[DEMO]["error"])
+                self.assertEqual(index, [])
+                self.meta(DEMO).write_text(json.dumps(good))
+
     def test_failure_is_kept_and_not_retried_until_the_code_changes(self):
         job = self.plan()[DEMO]
         self.fake_render(DEMO, job)

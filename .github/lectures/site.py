@@ -192,6 +192,8 @@ def lectures():
                 raise ValueError("it is not a JSON object")
         except (ValueError, UnicodeDecodeError) as e:
             meta = {"_problem": f"meta.json cannot be read: {e}"}
+        if "_problem" not in meta and _type_problem(meta):
+            meta["_problem"] = _type_problem(meta)
         if "_problem" not in meta:
             q = str(meta.get("web_quality", "m"))
             q = {v: k for k, v in QUALITIES.items()}.get(q, q)
@@ -204,6 +206,23 @@ def lectures():
             meta["_quality"] = q
         found[slug] = meta
     return found
+
+
+def _type_problem(meta):
+    """What has the wrong type in meta.json, or None.  A title that is a number, say, would otherwise stop the
+    whole website build, and a scene that is not a name would be sent to render and fail there."""
+    shown = lambda v: json.dumps(v)[:60]
+    for k in ("title", "author", "description"):
+        if k in meta and not isinstance(meta[k], str):
+            return f'"{k}" must be text in quotes, not {shown(meta[k])}.'
+    if meta.get("scenes") not in (None, []):
+        if not (isinstance(meta["scenes"], list) and all(isinstance(x, str) and x for x in meta["scenes"])):
+            return f'"scenes" must be a list of class names, like ["IntroScene", "Outro"], not {shown(meta["scenes"])}.'
+    elif meta.get("scene") is not None and not isinstance(meta["scene"], str):   # "" is "names no class", below
+        return f'"scene" must be the lecture\'s class name in quotes, not {shown(meta["scene"])}.'
+    if "requires" in meta and not (isinstance(meta["requires"], list) and all(isinstance(x, str) for x in meta["requires"])):
+        return f'"requires" must be a list of package folder names, like ["_shared"], not {shown(meta["requires"])}.'
+    return None
 
 
 def _files(base):

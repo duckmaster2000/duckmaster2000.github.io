@@ -33,6 +33,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
    localStorage, a few MB at most). And any failure, even one after the visitor had confirmed, was reported as
    "That file isn't an exported workspace"; now only a bad file is, and a file that cannot be read says so.
    The folders browser suite now tests Import: a file that is not an export, one far too large, and a real one.
+6. **Website build (`site.py`):** a lecture whose meta.json had a value of the wrong type stopped the whole build
+   (a numeric `"title"` made publish fail with `AttributeError`, so no page of the site was updated), or was sent
+   to render with a `"scene"` that is not a name. Such a lecture is now reported like any other bad meta.json
+   (on the run and on the Teacher page) and left out, and the rest of the site builds. Checked: title, author,
+   description, scene, scenes and requires. A new test covers each.
 
 ## Ideas for bigger or visible changes (not made)
 
