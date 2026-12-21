@@ -291,6 +291,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     out of reach; positions are now kept to ±100,000. A Model builder browser test opens such a file and
     checks that every wire is drawn and saved and that the PyTorch code covers the whole model.
 
+40. **Problemset, writing a multiple-choice answer:** the "Right:" menu remembered the right option by its
+    place in the list. Deleting a line above it, or adding one, quietly made a different option the right one.
+    With 3, 4 and 5 and "4" right, deleting "3" made "5" right, and saving stored that wrong answer. The menu
+    now follows the right option by its text when lines move. While its own line is being typed in, it keeps
+    its place. If the right option itself is deleted, the menu still moves to the line that takes its place,
+    as before. The Problemset browser test now deletes and adds lines around the right option, and edits it.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

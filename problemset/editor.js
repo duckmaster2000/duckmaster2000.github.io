@@ -122,12 +122,23 @@ export function wireEditor(form) {
       form.querySelector('.bank-only').hidden = e.target.value !== 'bank';
     }
   });
+  // The right option is kept by its text, so deleting or adding a line above it doesn't quietly make another
+  // option the right one; while its own line is being typed in, it keeps its place.
+  const optionsOf = ta => ta.value.split('\n').map(s => s.trim()).filter(Boolean);
+  const before = new WeakMap();
+  form.addEventListener('focusin', e => {
+    if (e.target.classList.contains('p-options')) before.set(e.target, optionsOf(e.target));
+  });
   form.addEventListener('input', e => {
     if (!e.target.classList.contains('p-options')) return;
     const sel = e.target.closest('li').querySelector('.p-correct');
     const was = Number(sel.value) || 0;
-    const options = e.target.value.split('\n').map(s => s.trim()).filter(Boolean);
-    sel.innerHTML = options.map((o, k) => `<option value="${k}"${k === was ? ' selected' : ''}>Right: ${esc(o.slice(0, 40))}</option>`).join('')
+    const options = optionsOf(e.target);
+    const right = (before.get(e.target) || [])[was];
+    const moved = right === undefined || options[was] === right ? -1 : options.indexOf(right);
+    const now = moved >= 0 ? moved : was;
+    before.set(e.target, options);
+    sel.innerHTML = options.map((o, k) => `<option value="${k}"${k === now ? ' selected' : ''}>Right: ${esc(o.slice(0, 40))}</option>`).join('')
       || '<option value="">Right: (add options)</option>';
   });
 }
