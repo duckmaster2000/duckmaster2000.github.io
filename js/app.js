@@ -278,13 +278,28 @@
     return normalize(JSON.parse(JSON.stringify(window.PREP_TEMPLATE || {})));
   }
 
+  // How many folders, items and links a saved copy holds, to see whether normalize() left any out.
+  function counts(data) {
+    var objects = function (v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; };
+    var folders = objects(data && data.folders);
+    return [folders.length, folders.reduce(function (n, f) { return n + objects(f.items).length; }, 0), objects(data && data.materials).length];
+  }
+
   function loadWorkspace() {
     var raw = null;
     try { raw = localStorage.getItem(STORE_KEY); } catch (e) { storageWorks = false; }
+    // A copy that can't be read, or that has parts this version of the page can't use, is kept aside instead
+    // of being overwritten by the next save.
+    var keepAside = function () { try { localStorage.setItem(STORE_KEY + '.unreadable', raw); } catch (e2) { /* ignore */ } };
     if (raw) {
-      try { return normalize(JSON.parse(raw)); } catch (e) {
-        // Keep the unreadable copy instead of silently overwriting it.
-        try { localStorage.setItem(STORE_KEY + '.unreadable', raw); } catch (e2) { /* ignore */ }
+      try {
+        var data = JSON.parse(raw);
+        var out = normalize(data);
+        var had = counts(data), kept = counts(out);
+        if (had.some(function (n, i) { return kept[i] < n; })) keepAside();
+        return out;
+      } catch (e) {
+        keepAside();
       }
     }
     return fromTemplate();

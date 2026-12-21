@@ -231,6 +231,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     full sets nothing aside. Not done: a way to see or bring back what was set aside (that needs new UI; see
     the ideas below).
 
+34. **Lessons, a saved workspace with parts the page can't use:** a copy that didn't parse at all was already
+    kept aside, but one that parsed while holding a folder, item or link the page leaves out was trimmed
+    silently. Examples are a YouTube item whose address isn't a video, or a link that isn't http(s). The next
+    save then erased those parts. Now, if loading leaves out any folder, item or link, the saved text is kept
+    under `prep.workspace.v1.unreadable` as well (the same place as before). Nothing on the page looks
+    different. A Lessons browser test plants a copy with a bad YouTube item and a `javascript:` link. It checks
+    that the copy is kept aside and survives the next save, and that a copy saved by the page sets nothing
+    aside.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
