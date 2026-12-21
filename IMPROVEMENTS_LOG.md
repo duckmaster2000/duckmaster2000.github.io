@@ -261,6 +261,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     Teacher-page suite (which shares this file) logged two Google Fonts requests that timed out on the
     internet connection. It passed cleanly on a rerun.
 
+37. **Website build, a support package that isn't there:** a lecture's meta.json can list support packages
+    (`"requires": ["_shared"]`, folders under manim-teaching/lectures/). If one was misspelt or never added, the
+    build sent the lecture to render anyway, and it failed minutes later with an import error. If a name wasn't a
+    plain folder name, changes to that package also didn't make the lecture render again. Planning a render, a
+    check or a draft now warns about each such entry on the run's page. The lecture is still rendered, because it
+    may not import the package at all. A new website-build test covers a missing folder, a name like "../x", a
+    package that exists, and a check run. The Teacher page shows only a failed run's errors, so it doesn't show
+    these warnings. That's left as it is.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

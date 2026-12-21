@@ -242,6 +242,22 @@ def _type_problem(meta):
     return None
 
 
+def package_problems(meta):
+    """What is wrong with the support packages meta.json "requires", one line each.  The render only finds out
+    when lecture.py imports one, minutes into a GitHub run; and a package with an odd name is left out of the
+    fingerprint, so editing it would not render the lecture again."""
+    out = []
+    for p in meta.get("requires") or []:
+        if not isinstance(p, str):
+            continue
+        if not SLUG_RE.match(p.lstrip("_")):
+            out.append(f'"requires" names "{p}", which is not a package folder name '
+                       f'(lower case letters, digits and _, like "_shared").')
+        elif not (ENGINE / "lectures" / p).is_dir():
+            out.append(f'"requires" names "{p}", but there is no folder manim-teaching/lectures/{p}.')
+    return out
+
+
 def _files(base):
     if base.is_file():
         return [base]
@@ -329,6 +345,8 @@ def cmd_plan():
             continue
         else:
             why = "changed" if entry else "new"
+        for line in package_problems(meta):
+            annotate("warning", f"{slug}: support package", line)
         jobs.append({"slug": slug, "quality": meta["_quality"], "hash": h})
         rows.append((slug, f"{why}: rendering at {QUALITIES[meta['_quality']]}"))
     write_output(matrix=json.dumps(jobs), count=len(jobs), tool="[]", tool_count=0, publish="true")
@@ -374,6 +392,8 @@ def plan_tool(mode, only, lecs):
     if quality not in QUALITIES:
         annotate("error", "Bad quality", f"The quality must be l, m, h or p, not '{quality}'.")
         return 1
+    for line in package_problems(meta):
+        annotate("warning", f"{only}: support package", line)
     job = {"slug": only, "mode": mode, "beats": beats, "scenes": scenes, "quality": quality,
            "verb": "Check" if mode == "check" else "Draft of"}
     write_output(matrix="[]", count=0, tool=json.dumps([job]), tool_count=1, publish="false")

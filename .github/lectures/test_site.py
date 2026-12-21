@@ -455,6 +455,24 @@ class SiteTest(unittest.TestCase):
         p, o = self.run_site("plan")
         self.assertEqual((o["publish"], o["tool"], o["tool_count"]), ("true", "[]", "0"))
 
+    def test_a_missing_or_misnamed_support_package_is_warned_about_before_rendering(self):
+        pkg = self.repo / "manim-teaching" / "lectures" / "_shared"
+        pkg.mkdir()
+        (pkg / "__init__.py").write_text("")
+        self.set_meta(DEMO, requires=["_shared", "_gone", "../escape"])
+        p, o = self.run_site("plan")
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertEqual([j["slug"] for j in json.loads(o["matrix"])], [DEMO])  # still rendered: it may not import it
+        self.assertIn(f"::warning title={DEMO}%3A support package::\"requires\" names \"_gone\", "
+                      "but there is no folder manim-teaching/lectures/_gone.", p.stdout)
+        self.assertIn('names "../escape", which is not a package folder name', p.stdout)
+        self.assertNotIn('names "_shared"', p.stdout)
+        p, _ = self.run_site("plan", MODE="check", LECTURE=DEMO)                  # a check says so too
+        self.assertIn('names "_gone", but there is no folder', p.stdout)
+        self.set_meta(DEMO, requires=["_shared"])
+        p, _ = self.run_site("plan")
+        self.assertNotIn("support package", p.stdout)
+
     def test_check_and_draft_plans(self):
         def tool(**env):
             p, o = self.run_site("plan", **env)
