@@ -230,6 +230,8 @@ def _type_problem(meta):
     for k in ("title", "author", "description"):
         if k in meta and not isinstance(meta[k], str):
             return f'"{k}" must be text in quotes, not {shown(meta[k])}.'
+    if "website" in meta and not isinstance(meta["website"], bool):   # "false" in quotes would count as on
+        return f'"website" must be true or false, without quotes, not {shown(meta["website"])}.'
     if meta.get("scenes") not in (None, []):
         if not (isinstance(meta["scenes"], list) and all(isinstance(x, str) and x for x in meta["scenes"])):
             return f'"scenes" must be a list of class names, like ["IntroScene", "Outro"], not {shown(meta["scenes"])}.'

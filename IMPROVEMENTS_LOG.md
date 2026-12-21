@@ -190,6 +190,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     A build test covers an object, a list, a number and null. The built bank.json for the real repository is
     unchanged. No page changed, so the browser suites were not rerun.
 
+30. **Website build, "website" in meta.json:** the build only asked whether the value was "truthy". So a
+    hand-written `"website": "false"`, in quotes, or `1`, counted as on: the lecture was rendered and
+    published. A value that isn't true or false is now reported like the other wrong types in meta.json: the
+    run and the Teacher page say `"website" must be true or false, without quotes, not "false"`, and the
+    lecture isn't rendered until it's fixed. (Edit on the Teacher page fixes it, since it saves true or false.)
+    Two cases were added to the build test for wrong types. Both real lectures are still published, and no page
+    changed.
+
 ## Ideas for bigger or visible changes (not made)
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy

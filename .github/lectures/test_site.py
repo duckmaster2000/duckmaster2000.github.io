@@ -357,7 +357,9 @@ class SiteTest(unittest.TestCase):
                  ({"description": {"x": 1}}, '"description" must be text'), ({"scene": 7}, '"scene" must be'),
                  ({"scene": None, "scenes": "AScene"}, '"scenes" must be a list'),
                  ({"scene": None, "scenes": ["A", 3]}, '"scenes" must be a list'),
-                 ({"requires": "_pkg"}, '"requires" must be a list')]
+                 ({"requires": "_pkg"}, '"requires" must be a list'),
+                 ({"website": "false"}, '"website" must be true or false, without quotes, not "false"'),
+                 ({"website": 1}, '"website" must be true or false')]
         for change, said in cases:
             with self.subTest(change=change):
                 good = json.loads(self.meta(DEMO).read_text())
