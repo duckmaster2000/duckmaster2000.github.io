@@ -923,12 +923,29 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
     };
     const { problem: read, bank: saveToBank, error } = readEditor(form, base, idFor);
     if (error) { say(error); return; }
+    const save = form.querySelector('button[type="submit"]');
+    // A problem new to the bank must not take the address or number of one published since this page's
+    // bank.json was built: that commit would overwrite the other problem's file.
+    let newer = [];
+    if (saveToBank && !(base && bank.has(base.id))) {
+      save.disabled = true;
+      say('Publishing…', '');
+      let inRepo;
+      try {
+        inRepo = await repoProblems();
+      } catch (err) {
+        say(err.message);
+        save.disabled = false;
+        return;
+      }
+      newer = inRepo.newer;
+      if (inRepo.ids.has(read.id)) read.id = uniqueId(slugOf(read.title) || 'problem', new Set([...bank.keys(), ...inRepo.ids]));
+    }
     // the bank's problems are numbered: a changed one keeps its number, a new one takes the next free one
-    const number = saveToBank ? (base && base.number) || Math.max(1000, ...[...bank.values()].map(p => p.number || 0)) + 1 : undefined;
+    const number = saveToBank ? (base && base.number) || Math.max(1000, ...[...bank.values(), ...newer].map(p => p.number || 0)) + 1 : undefined;
     const problem = { id: read.id, ...(number ? { number } : {}), ...read };
     if (!saveToBank) delete problem.number;
     if (saveToBank) {
-      const save = form.querySelector('button[type="submit"]');
       save.disabled = true;
       say('Publishing…', '');
       try {
@@ -959,6 +976,23 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
   });
   const del = box.querySelector('#delete-problem');
   if (del) del.addEventListener('click', () => deleteProblem(base, del, say));
+}
+
+// The problem files on GitHub now: {ids: every id, newer: the problems not yet in this page's bank.json}.
+async function repoProblems() {
+  const files = (await teacher.gh.files(BRANCH)).filter(f => /^problems\/[^/]+\.json$/.test(f.path));
+  const ids = new Set(files.map(f => f.path.slice('problems/'.length, -'.json'.length)));
+  const newer = [];
+  for (const f of files) {
+    if (bank.has(f.path.slice('problems/'.length, -'.json'.length))) continue;
+    try {
+      const p = JSON.parse(await teacher.gh.text(f.sha));
+      if (p && Number.isInteger(p.number)) newer.push(p);
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;   // a broken file has no number to avoid
+    }
+  }
+  return { ids, newer };
 }
 
 // An own problem that was published to the bank: every folder now points to the bank's copy.

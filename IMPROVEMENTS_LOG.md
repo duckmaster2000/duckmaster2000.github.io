@@ -134,6 +134,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     test runs both checks on every real problem plus 50 edge cases (wrong types, missing fields, bools, floats).
     It fails if the browser would drop anything the build keeps. They agree today: where they differ, the build
     is the stricter one, which is safe. The test does fail when a browser-only rule is added.
+24. **Problemset, publishing a new problem:** its file name and number were chosen from the page's bank.json,
+    which is only as new as the last website build. A problem published since then (by another teacher, or
+    from another tab) was invisible to it. A new problem with the same title then got the same file name, and
+    its commit overwrote the other problem. Or it got the same number, and the build dropped one of the two.
+    Before publishing a new problem, the page now lists problems/ on GitHub, reads any files newer than its
+    bank.json, and picks a free name and number. A Problemset browser test plants a newer problem and checks
+    that it is untouched and that the new one gets the next name and number.
+    Also found the cause of the stalls in the browser tests (changes 10, 11 and 21): this machine's disk
+    sometimes takes over 20 seconds to read a file it hasn't read lately (51 KB took 22 s). A local test server
+    waiting on such a read holds up the page, and the test times out with everything idle. The site's code was
+    not at fault. Reading the site's files once before a run avoids it.
 
 ## Ideas for bigger or visible changes (not made)
 
