@@ -154,6 +154,75 @@ class SiteTest(unittest.TestCase):
         index, _ = self.publish()
         self.assertEqual([e["slug"] for e in index], [DEMO])
 
+    def add_problem(self, pid, **changes):
+        p = {"id": pid, "title": f"Problem {pid}", "statement": "What is \\(2+2\\)?", "topics": ["arithmetic"],
+             "difficulty": 1, "type": "number", "answer": {"parts": [{"label": "Sum", "kind": "number", "value": 4,
+             "tolerance": 0}]}, "hints": [], "explanation": "", "source": "hand-written", "status": "approved"}
+        p.update(changes)
+        (self.repo / "problems").mkdir(exist_ok=True)
+        (self.repo / "problems" / f"{pid}.json").write_text(json.dumps(p))
+
+    def test_problem_bank_and_lecture_problems(self):
+        self.add_problem("two-plus-two")
+        self.add_problem("fixed-by-teacher", difficulty=4, status="unreviewed")
+        self.add_problem("no-topics", topics=[])
+        self.add_problem("wrong-id", id="something-else")
+        (self.repo / "problems" / "broken.json").write_text("{ not json")
+        self.set_meta(DEMO, problems=[{"id": "two-plus-two", "section": 0}, "fixed-by-teacher",
+                                      {"id": "no-topics"}, {"id": "gone"}, {"id": "two-plus-two"}])
+        self.fake_render(DEMO, self.plan()[DEMO])
+        index, _ = self.publish()
+        bank = json.loads((self.repo / "_site" / "problems" / "bank.json").read_text())
+        self.assertEqual(sorted(p["id"] for p in bank["problems"]), ["fixed-by-teacher", "two-plus-two"])
+        left = json.loads((self.repo / "_site" / "lectures" / "status.json").read_text())["problems"]
+        self.assertEqual(left["count"], 2)
+        self.assertEqual(sorted(e["file"] for e in left["left_out"]), ["broken.json", "no-topics.json", "wrong-id.json"])
+        # unknown and left-out problems are dropped, duplicates kept once, a plain id has no section
+        self.assertEqual(index[0]["problems"], [{"id": "two-plus-two", "section": 0}, {"id": "fixed-by-teacher", "section": None}])
+        # attaching problems is a meta.json change that needs no new render
+        self.assertEqual(self.plan(), {})
+
+    def test_class_folders_go_into_the_bank(self):
+        self.add_problem("two-plus-two")
+        self.add_problem("three-plus-three")
+        (self.repo / "problemset").mkdir(exist_ok=True)
+        (self.repo / "problemset" / "folders.json").write_text(json.dumps({"folders": [
+            {"name": "Week 1", "problems": ["two-plus-two", "gone", "two-plus-two"]},
+            {"name": "Week 1", "problems": ["three-plus-three"]},
+            {"name": " ", "problems": []},
+            {"name": "Empty"},
+        ]}))
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        bank = json.loads((self.repo / "_site" / "problems" / "bank.json").read_text())
+        # unknown problems are left out, repeats kept once, a nameless folder dropped, two names kept apart
+        self.assertEqual(bank["folders"], [
+            {"id": "week-1", "name": "Week 1", "problems": ["two-plus-two"]},
+            {"id": "week-1-2", "name": "Week 1", "problems": ["three-plus-three"]},
+            {"id": "empty", "name": "Empty", "problems": []},
+        ])
+        (self.repo / "problemset" / "folders.json").write_text("[1, 2")
+        self.publish()
+        bank = json.loads((self.repo / "_site" / "problems" / "bank.json").read_text())
+        self.assertEqual(bank["folders"], [])
+        self.assertEqual(len(bank["problems"]), 2)
+
+    def test_the_real_class_folders_name_real_problems(self):
+        folders = json.loads((REAL_REPO / "problemset" / "folders.json").read_text())["folders"]
+        for f in folders:
+            for pid in f["problems"]:
+                self.assertTrue((REAL_REPO / "problems" / f"{pid}.json").is_file(), pid)
+
+    def test_every_problem_in_the_real_bank_is_valid(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("site_for_bank", SITE_PY)
+        site = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(site)
+        site.PROBLEMS = REAL_REPO / "problems"
+        good, bad = site.load_problems()
+        self.assertEqual(bad, [])
+        self.assertGreater(len(good), 0)
+
     def test_title_edit_needs_no_render_but_code_edit_does(self):
         self.fake_render(DEMO, self.plan()[DEMO])
         self.publish()

@@ -1,0 +1,29 @@
+{
+  "id": "wildlife-detector-f1-score",
+  "title": "Wildlife Detector: F1 Score",
+  "statement": "WildWatch evaluates a bird detector on 240 images. Its confusion matrix is:\n\n| | Bird present | Bird absent |\n|---|---:|---:|\n| Predicts present | 42 | 18 |\n| Predicts absent | 12 | 168 |\n\nThe system reports the harmonic mean of precision and recall, called the F1 score:\n\\[\nF_1=\\frac{2PR}{P+R}.\n\\]\nWhat is its F1 score, expressed as a percentage to one decimal place?",
+  "topics": [
+    "evaluation metrics"
+  ],
+  "difficulty": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "F1 score (%)",
+        "kind": "number",
+        "value": 73.6842105263,
+        "tolerance": 0.05
+      }
+    ]
+  },
+  "hints": [
+    "Read off TP, FP and FN from the table: the top-left cell is the true positives.",
+    "Precision is TP/(TP+FP) and recall is TP/(TP+FN). Equivalently, \\(F_1 = 2TP/(2TP+FP+FN)\\)."
+  ],
+  "explanation": "\\(TP=42\\), \\(FP=18\\), \\(FN=12\\). Precision \\(P=42/60=0.7\\), recall \\(R=42/54\\approx0.778\\).\n\\[F_1=\\frac{2TP}{2TP+FP+FN}=\\frac{84}{114}\\approx0.7368,\\]\nso the F1 score is **73.7%**.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

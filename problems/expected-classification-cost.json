@@ -1,0 +1,38 @@
+{
+  "id": "expected-classification-cost",
+  "title": "Expected Classification Cost",
+  "statement": "A classifier is used to flag defective components. A false negative costs 20 units, while a false positive costs 3 units. For a particular component, the model estimates a 0.08 probability of a defect.\n\nThere are two possible actions: flag the component as defective or accept it as non-defective. Assume a correct decision has cost zero. Which action minimizes expected cost, and what is that minimum expected cost?",
+  "topics": [
+    "decision theory",
+    "probability"
+  ],
+  "difficulty": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Best action",
+        "kind": "choice",
+        "options": [
+          "Flag as defective",
+          "Accept"
+        ],
+        "correct": 1
+      },
+      {
+        "label": "Minimum expected cost",
+        "kind": "number",
+        "value": 1.6,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "Accepting costs 20 only if the part is defective; flagging costs 3 only if it is not."
+  ],
+  "explanation": "Flag: \\(0.92\\cdot3=2.76\\). Accept: \\(0.08\\cdot20=1.6\\).\n**Accept** is cheaper, with expected cost **1.6**. (Flagging becomes better once the defect probability exceeds \\(3/23\\approx0.13\\).)",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

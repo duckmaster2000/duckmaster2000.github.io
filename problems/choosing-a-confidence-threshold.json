@@ -1,0 +1,40 @@
+{
+  "id": "choosing-a-confidence-threshold",
+  "title": "Choosing a Confidence Threshold",
+  "statement": "A classifier assigns the following scores to six examples. A prediction is positive when its score is at least the threshold.\n\n| Example | True label | Score |\n|---|---:|---:|\n| A | 1 | 0.91 |\n| B | 0 | 0.82 |\n| C | 1 | 0.77 |\n| D | 0 | 0.61 |\n| E | 1 | 0.54 |\n| F | 0 | 0.28 |\n\nUsing threshold 0.70, calculate the classifier's precision, recall, and F1 score.",
+  "topics": [
+    "evaluation metrics"
+  ],
+  "difficulty": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Precision",
+        "kind": "number",
+        "value": 0.6666666667,
+        "tolerance": 0.005
+      },
+      {
+        "label": "Recall",
+        "kind": "number",
+        "value": 0.6666666667,
+        "tolerance": 0.005
+      },
+      {
+        "label": "F1 score",
+        "kind": "number",
+        "value": 0.6666666667,
+        "tolerance": 0.005
+      }
+    ]
+  },
+  "hints": [
+    "At threshold 0.70 the positive predictions are A, B and C."
+  ],
+  "explanation": "Predicted positive: A, B, C. Of these, A and C are truly positive, so \\(TP=2\\), \\(FP=1\\).\nThe positive example E (score 0.54) is missed, so \\(FN=1\\).\nPrecision \\(=2/3\\), recall \\(=2/3\\), and since they are equal, \\(F_1=2/3\\approx0.667\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

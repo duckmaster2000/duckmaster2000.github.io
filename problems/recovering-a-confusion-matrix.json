@@ -1,0 +1,53 @@
+{
+  "id": "recovering-a-confusion-matrix",
+  "title": "Recovering a Confusion Matrix",
+  "statement": "A binary classifier is evaluated on 500 examples. It makes 90 false-positive predictions and has recall 0.75. There are 160 actual positive examples.\n\nDetermine the numbers of true positives, false negatives, true negatives, and false positives. Then calculate the classifier's precision.",
+  "topics": [
+    "evaluation metrics"
+  ],
+  "difficulty": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "True positives",
+        "kind": "number",
+        "value": 120.0,
+        "tolerance": 0
+      },
+      {
+        "label": "False negatives",
+        "kind": "number",
+        "value": 40.0,
+        "tolerance": 0
+      },
+      {
+        "label": "True negatives",
+        "kind": "number",
+        "value": 250.0,
+        "tolerance": 0
+      },
+      {
+        "label": "False positives",
+        "kind": "number",
+        "value": 90.0,
+        "tolerance": 0
+      },
+      {
+        "label": "Precision",
+        "kind": "number",
+        "value": 0.5714285714,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "Recall = TP / (actual positives).",
+    "The negatives are 500 − 160 = 340 examples, split into TN and FP."
+  ],
+  "explanation": "\\(TP=0.75\\times160=120\\), so \\(FN=40\\). There are \\(340\\) actual negatives, of which \\(FP=90\\), so \\(TN=250\\).\nPrecision \\(=120/(120+90)=4/7\\approx0.571\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "mean-loss-versus-sum-loss",
+  "title": "Mean Loss Versus Sum Loss",
+  "statement": "Consider the code:\n\n```python\nimport torch\n\nx = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)\nloss_sum = (x ** 2).sum()\nloss_mean = (x ** 2).mean()\n\nloss_sum.backward()\ng_sum = x.grad.clone()\n\nx.grad = None\nloss_mean.backward()\ng_mean = x.grad.clone()\n\nprint(g_sum)\nprint(g_mean)\n```\n\nDetermine both printed gradient vectors. State the exact relationship between them and explain why changing from a sum to a mean changes the gradient scale.",
+  "topics": [
+    "PyTorch autograd"
+  ],
+  "difficulty": 2,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "g_sum",
+        "kind": "vector",
+        "values": [
+          2.0,
+          4.0,
+          6.0
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "g_mean",
+        "kind": "vector",
+        "values": [
+          0.6666666667,
+          1.3333333333,
+          2.0
+        ],
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "The mean is the sum divided by the number of entries."
+  ],
+  "explanation": "\\(\\nabla\\sum x_i^2=2x=(2,4,6)\\); \\(\\nabla\\frac13\\sum x_i^2=\\frac23x\\approx(0.6667,1.3333,2)\\).\nSo \\(g_{\\text{mean}}=g_{\\text{sum}}/3\\): dividing the loss by \\(n=3\\) divides every gradient by 3. (Printed: `tensor([2., 4., 6.])` and `tensor([0.6667, 1.3333, 2.0000])`.)",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

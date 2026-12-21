@@ -1,0 +1,79 @@
+{
+  "folders": [
+    {
+      "name": "Round 1 practice: Easy",
+      "problems": [
+        "wildlife-detector-f1-score",
+        "choosing-a-confidence-threshold",
+        "accuracy-on-an-imbalanced-dataset",
+        "recovering-a-confusion-matrix",
+        "softmax-from-logits",
+        "one-gradient-descent-step",
+        "mean-squared-error-gradient",
+        "chain-rule-through-two-layers",
+        "dimensions-of-a-linear-network",
+        "convolutional-layer-parameters",
+        "bayesian-classification-with-a-rare-event",
+        "expected-classification-cost",
+        "variance-of-a-linear-combination",
+        "inverted-dropout",
+        "a-relu-network-by-hand",
+        "effect-of-shifting-logits",
+        "macro-averaged-recall",
+        "reconstructing-a-model-s-output",
+        "normalization-of-a-feature",
+        "validation-selection"
+      ]
+    },
+    {
+      "name": "Round 1 practice: Medium",
+      "problems": [
+        "gradient-accumulation-and-detachment",
+        "a-shared-parameter-used-twice",
+        "mean-loss-versus-sum-loss",
+        "gradient-through-a-detached-branch",
+        "two-backward-passes-on-one-graph",
+        "the-effect-of-no-grad",
+        "gradient-through-indexing",
+        "broadcasting-and-gradient-multiplicity",
+        "a-scalar-added-to-a-tensor",
+        "softmax-cross-entropy-gradient",
+        "a-two-layer-scalar-network",
+        "momentum-across-three-updates",
+        "adam-with-bias-correction",
+        "finite-difference-gradient-check",
+        "gradient-of-a-matrix-least-squares-loss",
+        "an-accidental-in-place-update",
+        "gradient-of-a-normalized-vector",
+        "convolution-shape-through-two-layers",
+        "when-is-a-quadratic-loss-convex",
+        "gradient-through-a-residual-connection"
+      ]
+    },
+    {
+      "name": "Round 1 practice: Hard",
+      "problems": [
+        "output-distortion-rank-one-compression",
+        "a-general-calibration-set-rank-bound",
+        "low-rank-approximation-after-a-change-of-coordinates",
+        "ridge-regression-existence-and-uniqueness",
+        "deriving-the-ridge-dual-form",
+        "truncated-svd-and-exact-error",
+        "a-rank-one-approximation-with-a-nontrivial-gram-matrix",
+        "positive-definiteness-from-eigenvalue-bounds",
+        "convexity-of-a-regularized-logistic-loss",
+        "projection-onto-a-column-space",
+        "a-constrained-quadratic-minimum",
+        "matrix-determinant-lemma-in-a-numerical-example",
+        "schur-complement-and-block-invertibility",
+        "the-nuclear-norm-inequality",
+        "pseudoinverse-and-the-minimum-norm-solution",
+        "a-weighted-low-rank-approximation",
+        "when-does-a-linear-system-have-a-unique-least-squares-solution",
+        "a-low-rank-update-to-a-positive-definite-matrix",
+        "output-distortion-with-a-general-calibration-covariance",
+        "a-rank-constrained-approximation-with-a-fractional-answer"
+      ]
+    }
+  ]
+}

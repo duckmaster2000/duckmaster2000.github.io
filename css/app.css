@@ -87,8 +87,8 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   }
   .site-tabs::-webkit-scrollbar { display: none; }
   .site-tabs > .tab-btn,
-  .site-tabs > .nav-link { padding: 0 8px; font-size: 0.82rem; }
-  .site-tabs .active-bar { left: 8px; right: 8px; }
+  .site-tabs > .nav-link { padding: 0 7px; font-size: 0.8rem; }
+  .site-tabs .active-bar { left: 7px; right: 7px; }
 }
 
 /* Presenter / Developer, at the top of the page under the header. */
@@ -947,3 +947,8 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* tabs that scroll sideways on a phone (js/nav.js marks the edge with more) */
+.site-tabs.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.site-tabs.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
+.site-tabs.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }

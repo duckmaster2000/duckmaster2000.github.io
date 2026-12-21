@@ -284,6 +284,29 @@ main {
 
 .player-head .back:hover { color: var(--ink); }
 
+.player-head .practice {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-strong);
+}
+.player-head .practice:hover { color: var(--ink); }
+
+.practice-chip {
+  flex: none;
+  margin-left: 10px;
+  padding: 3px 10px;
+  border: 1px solid rgba(226, 166, 90, 0.5);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.practice-chip:hover { background: var(--accent-soft); }
+
 .player {
   position: relative;
   background: var(--stage-bg, #0e1320);
@@ -697,6 +720,33 @@ pre.sample .cm { color: var(--faint); }
   background: var(--bg-raised);
 }
 
+/* practice problems of a lecture */
+.attach ol.attached,
+.attach ul.bank-list { list-style: none; margin: 0; padding: 0; font-size: 0.875rem; }
+.attach ol.attached { margin-bottom: 16px; border-top: 1px solid var(--line); }
+.attach li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.attach li.help { display: block; }
+.attach li .t { flex: 1; min-width: 0; color: var(--ink); }
+.attach li .slug { display: block; font: 0.76rem var(--sans); color: var(--faint); margin-top: 1px; }
+.attach li code { font: 0.8rem var(--mono); }
+.attach li select,
+.attach-find select,
+.attach-find input {
+  background: var(--bg-sunken);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 5px 8px;
+}
+.attach li select { max-width: 15em; }
+.attach li .moves { display: flex; gap: 2px; }
+.attach li .moves .btn-quiet { padding: 4px 7px; }
+.attach-find { display: flex; gap: 8px; margin-bottom: 8px; }
+.attach-find input { flex: 1; min-width: 0; }
+.attach ul.bank-list { max-height: 300px; overflow-y: auto; border-top: 1px solid var(--line); }
+
 .runs { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
 .runs li { display: flex; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
 .runs li .state { min-width: 5.5em; }
@@ -708,13 +758,15 @@ pre.sample .cm { color: var(--faint); }
   .header-row { flex-direction: column; align-items: stretch; height: auto; padding: 12px 16px 0; gap: 0; }
   .site-nav { margin: 0 -8px; height: 44px; overflow-x: auto; scrollbar-width: none; }
   .site-nav::-webkit-scrollbar { display: none; }
-  .site-nav a { padding: 0 8px; font-size: 0.82rem; }
-  .site-nav a[aria-current="page"]::after { left: 8px; right: 8px; }
+  .site-nav a { padding: 0 7px; font-size: 0.8rem; }
+  .site-nav a[aria-current="page"]::after { left: 7px; right: 7px; }
   .player-head { flex-wrap: wrap; row-gap: 4px; }
   .player-head h1 { order: 3; flex-basis: 100%; white-space: normal; }
   .player-head .by { margin-left: auto; }
   .control-row { flex-wrap: wrap; }
   .control-row .where { order: 5; flex-basis: 100%; margin: 0 0 4px 9px; }
+  .control-row .practice-chip { order: 6; margin: 0 0 6px 6px; }
+  .player-head .practice { order: 4; margin-left: 0; }
   .control-row #full, .control-row #code { display: none; }
   .lec-table td.actions { white-space: normal; }
   .lec-table td.actions .btn-quiet { padding: 5px 6px; }
@@ -722,7 +774,18 @@ pre.sample .cm { color: var(--faint); }
   .cols { grid-template-columns: 1fr; }
   .keys-hint { display: none; }
   .lec-table th:nth-child(2), .lec-table td:nth-child(2) { display: none; }
+  /* each lecture: title and state side by side, its actions on a line below */
+  .lec-table, .lec-table tbody { display: block; }
+  .lec-table thead { display: none; }
+  .lec-table tr[data-slug] { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; padding: 11px 0 6px; border-bottom: 1px solid var(--line); }
+  .lec-table tr[data-slug] > td { padding: 0; border-bottom: 0; }
+  .lec-table tr[data-slug] > td.actions { grid-column: 1 / -1; text-align: left; margin: 6px 0 0 -6px; }
+  .lec-table tr.editing { border-bottom: 0; }
+  .lec-table tr.extra, .lec-table tr.extra > td { display: block; }
   pre.sample { font-size: 0.72rem; padding: 10px 12px; }
+  .attach li { flex-wrap: wrap; }
+  .attach li .t { flex-basis: 100%; }
+  .attach li select { flex: 1; max-width: none; }
 }
 
 /* ------------------------------------------------- inside a lesson (&embed=1) */
@@ -737,3 +800,8 @@ pre.sample .cm { color: var(--faint); }
 .embed .player { height: 100%; border: 0; border-radius: 0; display: flex; flex-direction: column; }
 .embed .stage { flex: 1; min-height: 0; max-height: none; width: 100%; aspect-ratio: auto; }
 .embed .notice { padding: 24px; text-align: center; background: var(--bg); min-height: 100vh; }
+
+/* tabs that scroll sideways on a phone (js/nav.js marks the edge with more) */
+.site-nav.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.site-nav.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
+.site-nav.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }

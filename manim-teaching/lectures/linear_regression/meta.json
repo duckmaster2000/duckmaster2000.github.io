@@ -4,5 +4,47 @@
   "scene": "LinearRegressionLecture",
   "description": "Least squares, loss surfaces and the closed form, then basis expansion, overfitting and regularization.",
   "website": true,
-  "web_quality": "m"
+  "web_quality": "m",
+  "problems": [
+    {
+      "id": "mean-squared-error-gradient",
+      "section": 5
+    },
+    {
+      "id": "when-is-a-quadratic-loss-convex",
+      "section": 5
+    },
+    {
+      "id": "gradient-of-a-matrix-least-squares-loss",
+      "section": 6
+    },
+    {
+      "id": "when-does-a-linear-system-have-a-unique-least-squares-solution",
+      "section": 6
+    },
+    {
+      "id": "one-gradient-descent-step",
+      "section": 8
+    },
+    {
+      "id": "projection-onto-a-column-space",
+      "section": 9
+    },
+    {
+      "id": "validation-selection",
+      "section": 14
+    },
+    {
+      "id": "ridge-regression-existence-and-uniqueness",
+      "section": 16
+    },
+    {
+      "id": "deriving-the-ridge-dual-form",
+      "section": 16
+    },
+    {
+      "id": "pseudoinverse-and-the-minimum-norm-solution",
+      "section": null
+    }
+  ]
 }

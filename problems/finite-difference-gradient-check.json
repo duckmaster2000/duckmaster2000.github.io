@@ -1,0 +1,40 @@
+{
+  "id": "finite-difference-gradient-check",
+  "title": "Finite-Difference Gradient Check",
+  "statement": "A scalar loss is\n\\[\nL(w)=w^3-2w.\n\\]\nAt \\(w=2\\), estimate its derivative using the centered finite-difference formula\n\\[\nD_h=\\frac{L(w+h)-L(w-h)}{2h}\n\\]\nwith \\(h=0.01\\). Compare this with the exact derivative and calculate the absolute error.",
+  "topics": [
+    "backpropagation"
+  ],
+  "difficulty": 3,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "D_h",
+        "kind": "number",
+        "value": 10.0001,
+        "tolerance": 1e-06
+      },
+      {
+        "label": "Exact derivative",
+        "kind": "number",
+        "value": 10.0,
+        "tolerance": 0
+      },
+      {
+        "label": "Absolute error",
+        "kind": "number",
+        "value": 0.0001,
+        "tolerance": 1e-07
+      }
+    ]
+  },
+  "hints": [
+    "For a cubic, the centered difference is exact except for \\(h^2\\) times a constant."
+  ],
+  "explanation": "\\(L(2.01)=4.100601\\), \\(L(1.99)=3.900599\\), so \\(D_h=0.200002/0.02=10.0001\\).\nThe exact derivative is \\(3w^2-2=10\\), so the error is \\(0.0001\\) (\\(=h^2\\), since \\(L^{(3)}/6=1\\)).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}
