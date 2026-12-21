@@ -283,7 +283,7 @@ function start(t, fresh) {
   write(CURRENT, run);
   const url = new URL(testURL(t), location.href).href;
   if (url === location.href) history.replaceState(null, '', url); else history.pushState(null, '', url);
-  window.addEventListener('beforeunload', save);
+  keepSaving(true);
   draw();
   clearInterval(tick);
   tick = setInterval(onTick, 500);
@@ -297,6 +297,15 @@ function save() {
     run.shownAt = Date.now();
   }
   write(CURRENT, run);
+}
+
+// Saved when the page goes away or into the background: a phone may close a background tab without warning,
+// and beforeunload does not fire then.
+const saveIfHidden = () => { if (document.visibilityState === 'hidden') save(); };
+function keepSaving(on) {
+  const how = on ? 'addEventListener' : 'removeEventListener';
+  window[how]('pagehide', save);
+  document[how]('visibilitychange', saveIfHidden);
 }
 
 const left = () => run.time * 60000 - (Date.now() - run.started);
@@ -385,7 +394,7 @@ function finish(timeUp) {
   run.timeUp = !!timeUp;
   write(CURRENT, run);
   clearInterval(tick);
-  window.removeEventListener('beforeunload', save);
+  keepSaving(false);
   const hist = read(HISTORY, []);
   hist.push({ at: new Date().toISOString(), title: run.title, ids: run.ids, score: score().got, total: run.ids.length });
   write(HISTORY, hist.slice(-30));
@@ -701,7 +710,7 @@ async function main() {
     run = saved;
     if (!run.finished) {
       run.shownAt = Date.now();
-      window.addEventListener('beforeunload', save);
+      keepSaving(true);
       tick = setInterval(onTick, 500);
       if (run.time && left() <= 0) { draw(); finish(true); return; }
     }

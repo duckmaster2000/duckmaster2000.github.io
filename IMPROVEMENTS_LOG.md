@@ -91,6 +91,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
     state.json that isn't an object, or whose "ok" or "failed" part isn't one, used to crash every run. Such a
     record is now dropped with a warning on the run's page naming the lecture, which then renders again and gets
     a good record. A build test covers three kinds of damaged record.
+17. **Mock tests, time per problem:** a running test saved the time spent on the current problem only on
+    `beforeunload`, which phones often skip when they close a background tab. That time, shown per problem on
+    the results, was then lost. (Answers were already saved as they were typed.) The test now saves on
+    `pagehide` and whenever the tab goes into the background. A Problemset browser test hides the tab
+    mid-test and checks the time was saved.
 
 ## Ideas for bigger or visible changes (not made)
 
