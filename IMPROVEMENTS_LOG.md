@@ -414,10 +414,6 @@ not be fixed. This file stays in the repository; the website build leaves it out
     for it differ. New Chrome suite (6 steps, both widths): dark by default with one button in every header, light
     kept across pages, a lesson's problem frame following the switch, dark again forgetting the choice, the
     builder's redraw, and storage switched off.
-54. **Lessons, a stray "false" under every slide, video and image (reported):** the lesson viewer put its parts in with
-    the DOM's own `append`, which writes the "practice" box's `false` (shown only for Manim items) as text. It now uses
-    the page's `append()` helper, which leaves out parts that don't apply. The Problem suite has a new step that opens
-    every item of the starting lessons and looks for "false", "null" or "undefined" text (it fails on the old code).
 
 ## Ideas for bigger or visible changes (not made)
 
