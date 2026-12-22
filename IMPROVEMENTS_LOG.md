@@ -691,7 +691,7 @@ not be fixed. This file stays in the repository; the website build leaves it out
     (fails on the old code: the copy stays), and the test's stand-in for Supabase returns the rows an insert
     wrote, as the real one does when asked. All the account suites pass at 1280 and 390. Still open from 67:
     two moderators accepting the same suggestion at the same moment each add a copy (it needs the database to
-    refuse the second; logged under ideas).
+    refuse the second, see 69).
 
 ## Ideas for bigger or visible changes (not made)
 
