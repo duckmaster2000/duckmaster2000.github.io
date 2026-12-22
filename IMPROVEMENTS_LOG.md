@@ -792,6 +792,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     problem from the site's own bank.json, so new problems and folders don't break them. Both pass at 1280 and 390
     on the current code, which also checks round 31's change on the paths it hadn't been tried on (a teacher
     publishing a problem with storage working).
+97. **A lesson no longer says it added problems it couldn't keep (loop round 37):** a Manim lesson keeps up to 100
+    practice problems of its own (beside its lecture's), and "Add problems" past that kept the first ones and
+    dropped the rest while saying "Added 10 problems to this lesson." (noted in 92). Adding more than fit is now
+    refused in the dialog, with what to do: "A lesson keeps up to 100 problems of its own; untick 1 problem or take
+    some out of the lesson first.", and nothing changes; up to the limit they are all added and kept. The limit is
+    now one setting in js/app.js that the practice list reads. New Chrome check (2 checks: 3 more than fit refused,
+    2 that fit added), failing on the old code. The build tests, the lecture-file, GitHub and problem checks, and
+    the Lessons, the three practice-list (broad, storage blocked, this one), lesson-problem, folders, item types,
+    recordings, materials, storage, folder picture, theme, accounts, refusals, password-reset and header-tab suites
+    and the sideways-scroll and console check pass at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

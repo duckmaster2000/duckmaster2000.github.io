@@ -54,6 +54,7 @@
   // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
   var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
   var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
+  var MAX_LESSON_PROBLEMS = 100;                    // the problems a Manim lesson adds to its lecture's own
   // A folder's picture: an emoji (any short text), or an image made small and kept as a data: address, so it is
   // saved and exported with the lessons.
   var FOLDER_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/;
@@ -315,7 +316,7 @@
           // practice problems added to this lesson (bank ids), besides the ones the lecture itself has
           item.problems = [];
           list(raw.problems).forEach(function (pid) {
-            if (typeof pid === 'string' && PROBLEM_ID.test(pid) && item.problems.indexOf(pid) === -1 && item.problems.length < 100) item.problems.push(pid);
+            if (typeof pid === 'string' && PROBLEM_ID.test(pid) && item.problems.indexOf(pid) === -1 && item.problems.length < MAX_LESSON_PROBLEMS) item.problems.push(pid);
           });
         } else if (raw.type === 'problem') {
           if (typeof raw.problem !== 'string' || !PROBLEM_ID.test(raw.problem)) return;
@@ -1048,11 +1049,12 @@
     var api = {
       item: item,
       dev: isDev() && !(folder && folder.shared),
+      maxProblems: MAX_LESSON_PROBLEMS,
       // False, and undone, when the save fails. With storage blocked from the start the change holds for
       // this visit, as every other change on the tab does (the page has said nothing is kept).
       setProblems: function (ids) {
         var backup = item.problems;
-        item.problems = ids.slice(0, 100);
+        item.problems = ids.slice(0, MAX_LESSON_PROBLEMS);
         if (save() || !storageWorks) return true;
         item.problems = backup;
         return false;

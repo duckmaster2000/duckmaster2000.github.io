@@ -222,7 +222,14 @@ function pick(api, d, man, teacher, lec, done) {
       done({ text: `Added ${plural(ids.length, 'problem')} to the lecture, ${where(man, at)}. The website shows ${ids.length === 1 ? 'it' : 'them'} in a minute or two.`, kind: 'good' });
       return;
     }
-    if (!api.setProblems([...(api.item.problems || []), ...ids.filter(id => !(api.item.problems || []).includes(id))])) {
+    const next = [...(api.item.problems || []), ...ids.filter(id => !(api.item.problems || []).includes(id))];
+    // more than a lesson keeps would be cut short after saying they were all added
+    if (next.length > (api.maxProblems || 100)) {
+      const over = next.length - (api.maxProblems || 100);
+      fail(`A lesson keeps up to ${api.maxProblems || 100} problems of its own; untick ${plural(over, 'problem')} or take some out of the lesson first.`);
+      return;
+    }
+    if (!api.setProblems(next)) {
       fail('This browser would not save the change: its storage is full or switched off.');
       return;
     }
