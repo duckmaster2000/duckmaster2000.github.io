@@ -1,4 +1,4 @@
-// Colours: dark or light, and a colour scheme (the original amber, or light red, orange, yellow, green, blue,
+// Colours: dark or light, and a colour scheme (the original amber, or red, orange, yellow, green, blue,
 // purple, pink, brown or grey), chosen with the button in the header. Both choices are kept in this browser.
 // Loaded in <head> without defer on every page, so a page never shows the other colours first. A scheme tints the
 // backgrounds and lines and sets the accent; text keeps its colours, so it reads the same in every scheme.
@@ -11,14 +11,14 @@
   // 5:1 contrast with the backgrounds of their mode, and the text at least 15:1.
   var SCHEMES = [
     { id: '', name: 'Original', swatch: '#e2a65a' },
-    { id: 'red', name: 'Light red', h: 0, sd: 30, sl: 45, ad: [0, 85, 74], al: [0, 62, 42] },
-    { id: 'orange', name: 'Orange', h: 25, sd: 32, sl: 50, ad: [25, 85, 66], al: [22, 80, 38] },
-    { id: 'yellow', name: 'Yellow', h: 48, sd: 28, sl: 50, ad: [46, 85, 62], al: [40, 90, 28] },
-    { id: 'green', name: 'Green', h: 140, sd: 24, sl: 35, ad: [140, 45, 62], al: [140, 55, 30] },
-    { id: 'blue', name: 'Blue', h: 215, sd: 32, sl: 45, ad: [212, 80, 70], al: [215, 70, 40] },
-    { id: 'purple', name: 'Purple', h: 270, sd: 28, sl: 40, ad: [268, 70, 76], al: [268, 50, 45] },
-    { id: 'pink', name: 'Pink', h: 330, sd: 28, sl: 45, ad: [330, 75, 76], al: [330, 60, 40] },
-    { id: 'brown', name: 'Brown', h: 28, sd: 24, sl: 28, ad: [28, 45, 62], al: [25, 45, 34] },
+    { id: 'red', name: 'Red', h: 0, sd: 38, sl: 55, ad: [0, 88, 73], al: [0, 66, 42] },
+    { id: 'orange', name: 'Orange', h: 25, sd: 40, sl: 60, ad: [25, 90, 65], al: [22, 85, 38] },
+    { id: 'yellow', name: 'Yellow', h: 48, sd: 36, sl: 60, ad: [46, 90, 61], al: [40, 95, 28] },
+    { id: 'green', name: 'Green', h: 140, sd: 32, sl: 45, ad: [140, 52, 61], al: [140, 60, 30] },
+    { id: 'blue', name: 'Blue', h: 215, sd: 40, sl: 55, ad: [212, 85, 69], al: [215, 75, 40] },
+    { id: 'purple', name: 'Purple', h: 270, sd: 36, sl: 50, ad: [268, 76, 75], al: [268, 55, 45] },
+    { id: 'pink', name: 'Pink', h: 330, sd: 36, sl: 55, ad: [330, 80, 75], al: [330, 65, 40] },
+    { id: 'brown', name: 'Brown', h: 28, sd: 30, sl: 36, ad: [28, 52, 61], al: [25, 50, 34] },
     { id: 'grey', name: 'Grey', h: 0, sd: 0, sl: 0, ad: [0, 0, 78], al: [0, 0, 34] }
   ];
   function find(id) {
