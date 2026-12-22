@@ -1227,6 +1227,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 }
 @media (min-width: 640px) {
   .site-tabs { margin-left: auto; }
+  .site-tabs + .theme-toggle { margin-left: -14px; }   /* as on the other pages, so the tabs don't move */
 }
 
 /* tabs that scroll sideways on a phone (js/nav.js marks the edge with more) */

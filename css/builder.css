@@ -20,7 +20,7 @@
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --radius: 6px;
-  --header-h: 56px;
+  --header-h: 65px;    /* the header row (64px, as on every page) and its border */
   --node-w: 216px;
   --node-h: 58px;
 }
@@ -88,17 +88,22 @@ h1, h2, h3, p { margin: 0; }
 
 /* ------------------------------------------------------------------ header */
 
+/* Laid out like every other page's header (lectures/lectures.css .header-row), so the tabs stay put. */
 .bh {
   height: var(--header-h);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 20px;
   border-bottom: 1px solid var(--line);
   background: var(--header-bg-solid, rgba(18, 18, 17, 0.92));
 }
-.bh-brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.bh-row {
+  line-height: 1.55;   /* as the other pages' body text, so the name and tabs sit at the same height */
+  max-width: 1000px;
+  height: 64px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
 .brand {
   font-family: var(--serif);
   font-weight: 600;
@@ -107,16 +112,18 @@ h1, h2, h3, p { margin: 0; }
   color: var(--ink);
   text-decoration: none;
   white-space: nowrap;
+  flex: none;
 }
-.brand-sub { font-size: 0.78rem; color: var(--faint); white-space: nowrap; }
-.bh-nav { display: flex; height: 100%; gap: 4px; margin-left: auto; }
+.bh-nav { display: flex; align-self: stretch; min-width: 0; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.bh-nav::-webkit-scrollbar { display: none; }
 .bh-nav a {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 10px;
+  white-space: nowrap;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   font-weight: 500;
   text-decoration: none;
 }
@@ -125,7 +132,7 @@ h1, h2, h3, p { margin: 0; }
 .bh-nav a[aria-current="page"]::after {
   content: "";
   position: absolute;
-  left: 12px; right: 12px; bottom: 0;
+  left: 10px; right: 10px; bottom: 0;
   height: 2px;
   background: var(--accent);
 }
@@ -794,7 +801,6 @@ h1, h2, h3, p { margin: 0; }
 
 @media (max-width: 1100px) {
   .bld { grid-template-columns: 180px minmax(0, 1fr) 300px; }
-  .brand-sub { display: none; }
 }
 @media (max-width: 820px) {
   body { overflow: auto; }
@@ -808,20 +814,14 @@ h1, h2, h3, p { margin: 0; }
   .stage { height: 62vh; }
   .panel { border-left: 0; border-top: 1px solid var(--line); min-height: 60vh; }
   .code-input { height: 320px; }
-  .bh { padding: 0 12px; }
-  .brand { font-size: 1.05rem; }
-  .bh-nav a { padding: 0 7px; white-space: nowrap; font-size: 0.8rem; }
 }
 
 /* Phones: the tabs get a row of their own under the brand. */
 @media (max-width: 639px) {
-  :root { --header-h: 100px; }
-  .bh { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 0; padding: 0 16px; }
-  .bh-brand { padding-top: 12px; }
-  .brand-sub { display: none; }
-  .bh-nav { margin: 0 -8px; height: 44px; flex: none; overflow-x: auto; scrollbar-width: none; }
-  .bh-nav::-webkit-scrollbar { display: none; }
-  .bh-nav a { padding: 0 7px; white-space: nowrap; font-size: 0.8rem; }
+  :root { --header-h: 87px; }
+  .bh-row { position: relative; flex-direction: column; align-items: stretch; height: auto; padding: 12px 16px 0; gap: 0; }
+  .bh-nav { margin: 0 -8px; height: 44px; flex: none; }
+  .bh-nav a { padding: 0 7px; font-size: 0.8rem; }
   .bh-nav a[aria-current="page"]::after { left: 7px; right: 7px; }
 }
 
@@ -846,12 +846,11 @@ h1, h2, h3, p { margin: 0; }
   transition: color 0.15s, background-color 0.15s;
 }
 .theme-toggle:hover { color: var(--ink); background: var(--bg-raised); }
-.bh-nav + .theme-toggle { margin-left: -10px; }
+.bh-nav + .theme-toggle { margin-left: -14px; }
 
 @media (max-width: 639px) {
   /* the header is two rows here: the button sits at the end of the first, beside the site's name */
-  .bh { position: relative; }
-  .bh-nav + .theme-toggle { position: absolute; top: 26px; right: 12px; margin: 0; }   /* level with the site's name */
+  .bh-nav + .theme-toggle { position: absolute; top: 8px; right: 12px; margin: 0; }   /* level with the site's name */
 }
 
 /* tabs that scroll sideways on a phone (js/nav.js marks the edge with more) */

@@ -188,14 +188,14 @@
 /* each header has its own gap; the button sits close to the light / dark one */
 .site-tabs ~ .acct-button { margin-left: -16px; }
 .header-row > .acct-button { margin-left: -16px; }
-.bh-nav ~ .acct-button { margin-left: -10px; }
+.bh-nav ~ .acct-button { margin-left: -16px; }
 
 /* phones: the light / dark button sits top right beside the site's name; this one takes the corner */
 @media (max-width: 639px) {
   .site-header > div { position: relative; }
   .site-tabs ~ .acct-button,
   .header-row > .acct-button { position: absolute; top: 9px; right: 12px; margin: 0; }
-  .bh-nav ~ .acct-button { position: absolute; top: 27px; right: 12px; margin: 0; }
+  .bh-nav ~ .acct-button { position: absolute; top: 9px; right: 12px; margin: 0; }
   .site-tabs + .theme-toggle:has(+ .acct-button),
   .header-row > .theme-toggle:has(+ .acct-button),
   .bh-nav + .theme-toggle:has(+ .acct-button) { right: 50px !important; }
