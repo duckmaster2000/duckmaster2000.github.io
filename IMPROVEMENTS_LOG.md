@@ -923,6 +923,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     on the old code (it asked twice). The build tests, the lecture-file, GitHub and problem checks, and the Teacher
     page (29), upload (40), sign-in (41), double-click (45), stuck-run (46), file-pick, player, Lessons,
     blocked-storage and sideways-scroll and console suites pass at 1280 and 390.
+108. **Teacher page, Export packed the lecture as the page last read it (loop round 48):** "Download as one .py
+    file" (a lecture's Details) took the list of files from the last Refresh and the lecture's details from then
+    too, so a change made on GitHub since (a new title, a new file, problems attached from the Problemset or
+    Lessons) was missing or out of date in the download, and a file changed since came in its old version. Export
+    now reads the lecture from GitHub when it is pressed ("Reading the lecture from GitHub…", then the file count as
+    before), its support packages too. If GitHub can't be reached it says so and the button works again. New Chrome
+    check (2 checks: a new title, file and problem list made on GitHub after the page opened are all in the export;
+    a dropped connection), failing on the old code. The build tests, the lecture-file, GitHub and problem checks,
+    and the Teacher page (29, with the export the desktop app imports), upload (40), sign-in (41), double-click
+    (45), stuck-run (46), double-delete (47), file-pick, player, Lessons, blocked-storage and sideways-scroll and
+    console suites pass at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

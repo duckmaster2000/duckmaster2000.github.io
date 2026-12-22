@@ -619,17 +619,24 @@ async function showDetails(row, lec) {
 // The lecture's folder, and the support packages its meta.json "requires", read from GitHub -> one .py file.
 async function exportOne(lec, button, msg) {
   if (typeof CompressionStream === 'undefined') { msg('This browser cannot pack files. Use a recent Chrome, Edge, Firefox or Safari.', 'bad'); return; }
-  const folders = [lec.slug, ...(Array.isArray(lec.meta.requires) ? lec.meta.requires : [])
-    .filter(p => typeof p === 'string' && /^[A-Za-z_][\w]*$/.test(p))];
-  const wanted = repoFiles.filter(f => folders.some(d => f.path.startsWith(`${LECTURES_DIR}/${d}/`))
-    && exportable(f.path.slice(LECTURES_DIR.length + 1).split('/').slice(1).join('/')))
-    .sort((a, b) => (a.path < b.path ? -1 : 1));
-  if (!wanted.some(f => f.path === `${LECTURES_DIR}/${lec.slug}/lecture.py`)) {
-    msg(`${LECTURES_DIR}/${lec.slug} has no lecture.py to export.`, 'bad');
-    return;
-  }
   button.disabled = true;
   try {
+    // The lecture as it is on GitHub now, not as this page last read it: a change made since (on GitHub, or
+    // problems attached from the Problemset or Lessons) is in the export.
+    msg('Reading the lecture from GitHub…');
+    const all = await gh.files(BRANCH);
+    const metaFile = all.find(f => f.path === `${LECTURES_DIR}/${lec.slug}/meta.json`);
+    const read = metaFile ? readMeta(await gh.bytes(metaFile.sha)) : {};
+    const meta = Object.keys(read).length ? read : lec.meta;
+    const folders = [lec.slug, ...(Array.isArray(meta.requires) ? meta.requires : [])
+      .filter(p => typeof p === 'string' && /^[A-Za-z_][\w]*$/.test(p))];
+    const wanted = all.filter(f => folders.some(d => f.path.startsWith(`${LECTURES_DIR}/${d}/`))
+      && exportable(f.path.slice(LECTURES_DIR.length + 1).split('/').slice(1).join('/')))
+      .sort((a, b) => (a.path < b.path ? -1 : 1));
+    if (!wanted.some(f => f.path === `${LECTURES_DIR}/${lec.slug}/lecture.py`)) {
+      msg(`${LECTURES_DIR}/${lec.slug} has no lecture.py to export.`, 'bad');
+      return;
+    }
     const files = new Map();
     let done = 0;
     const queue = [...wanted];
@@ -642,7 +649,7 @@ async function exportOne(lec, button, msg) {
     await Promise.all(Array.from({ length: Math.min(4, wanted.length) }, worker));
     const ordered = new Map(wanted.map(f => f.path.slice(LECTURES_DIR.length + 1)).map(rel => [rel, files.get(rel)]));
     const name = `${lec.slug}.lecture.py`;
-    const text = await exportLecture(lec.slug, lec.meta, ordered, name);
+    const text = await exportLecture(lec.slug, meta, ordered, name);
     const url = URL.createObjectURL(new Blob([text], { type: 'text/x-python' }));
     const a = document.createElement('a');
     a.href = url;
