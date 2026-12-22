@@ -852,6 +852,21 @@ not be fixed. This file stays in the repository; the website build leaves it out
     asked, storage full with a reload and the Problemset finding the sign-in, nothing kept), failing on the old
     code. The build tests, the lecture-file, GitHub and problem checks, and the Teacher page (29), upload (round
     40), file-pick, player, Lessons, sideways-scroll and console and blocked-storage suites pass at 1280 and 390.
+102. **A damaged list of lectures no longer stops the Problemset (loop round 42):** the Problemset, the mock tests
+    and a lesson's practice problems read the website's list of lectures (lectures/rendered/index.json) with one
+    shared function that used it as it came. A list that is still JSON but not a list, or has entries without a
+    name, left the Problemset blank ("lectures.filter is not a function" in the console). The shared function now
+    tidies it as the Lessons tab's own copy already did: anything but a list counts as no lectures, an entry needs a
+    proper folder name, a missing title becomes the folder name, and a lecture's problems are kept only when they
+    name a problem (a section that isn't a whole number counts as the whole lecture). A good list reads as before.
+    New Chrome check (3 checks: a list that is an object, one that is a text, and one with odd entries, each opening
+    the Problemset, a lecture's list, the mock-test form and a lesson's practice problems with a clean console),
+    failing on the old code. The build tests, the lecture-file, GitHub and problem checks, and the Problemset and
+    mock-test suite (42), the practice-list (9), results, manifest, lecture-page, list-from-a-link, storage,
+    progress, lesson-problem, Lessons, theme, header-tab, rounds, blocked-storage and sideways-scroll and console
+    suites pass at 1280 and 390. Not fixed: once in the full run, the progress suite at 390 stopped at its last
+    check with a console line it didn't print; it then passed ten times in a row (three of them beside the
+    Problemset suite), and now prints that line if it happens again.
 
 ## Ideas for bigger or visible changes (not made)
 

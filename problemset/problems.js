@@ -57,13 +57,25 @@ export function lectureManifest(slug) {
   return manifests.get(slug);
 }
 
+// The lectures on the Lectures page, or [] when the list can't be had.  A damaged list (not a list, or entries
+// without a name) is tidied as the Lessons tab tidies it, so it can't stop the page that reads it.
 export async function loadLectures(url = new URL('../lectures/rendered/index.json', import.meta.url)) {
+  let list;
   try {
     const r = await fetch(url, { cache: 'no-cache' });
-    return r.ok ? await r.json() : [];
+    list = r.ok ? await r.json() : [];
   } catch {
     return [];
   }
+  return (Array.isArray(list) ? list : [])
+    .filter(l => l && typeof l === 'object' && typeof l.slug === 'string' && /^[a-z][a-z0-9_]*$/.test(l.slug))
+    .map(l => ({
+      ...l,
+      title: typeof l.title === 'string' && l.title ? l.title : l.slug,
+      problems: (Array.isArray(l.problems) ? l.problems : [])
+        .filter(x => x && typeof x.id === 'string')
+        .map(x => ({ id: x.id, section: Number.isInteger(x.section) && x.section >= 0 ? x.section : null })),
+    }));
 }
 
 export function allTopics(problems) {
