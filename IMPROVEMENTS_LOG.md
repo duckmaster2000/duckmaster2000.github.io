@@ -504,6 +504,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     quiet text, and leaves the count on the account button as it was. New Chrome test at 1280 and 390; it fails
     without the change. Seen, for a later round: if accepting a suggested folder puts it in Curated but marking the
     suggestion done then fails, pressing Accept again adds the folder a second time.
+67. **Every page, a suggested folder added twice to Curated (loop round 7):** accepting a suggested folder copies it
+    into Curated (or Public), then marks the suggestion accepted. If the copy went in but the marking failed (the
+    connection dropped), the error showed, and pressing Accept again added a second copy. Now the second press only
+    marks it, and the page behind shows the new folder as soon as it is in. New Chrome test at 1280 and 390; it
+    fails without the change (two copies). The round-6 test had a timing slip of its own (it could read the
+    closing dialog's list); fixed, then 30 runs clean. Left as is: pressing Decline after such a half-done accept
+    declines the suggestion but leaves the copy in Curated; the moderator can take it down from the folder.
 
 ## Ideas for bigger or visible changes (not made)
 

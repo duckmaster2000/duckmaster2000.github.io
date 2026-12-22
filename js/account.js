@@ -465,17 +465,17 @@
     }).then(function (rows) { return rows || []; });
   }
 
-  // Accepting a suggested folder puts a copy of it in Curated (or Public) under its author's name.
+  // Accepting a suggested folder puts a copy of it in Curated (or Public) under its author's name. If the copy
+  // went in but marking the suggestion failed, pressing Accept again only marks it: the copy isn't added twice.
   function resolve(s, accept) {
     return needClient().then(function (c) {
-      var first = accept && s.folder && s.kind !== 'change'
+      var first = accept && s.folder && s.kind !== 'change' && !s.added
         ? result(c.from('shared_folders').insert({ space: s.space, shelf: s.kind === 'public' ? 'public' : 'curated', folder: s.folder, owner: s.author }))
+          .then(function () { s.added = true; emit('shared'); })
         : Promise.resolve();
       return first.then(function () {
         return result(c.from('suggestions').update({ status: accept ? 'accepted' : 'declined' }).eq('id', s.id));
       });
-    }).then(function () {
-      if (accept && s.folder && s.kind !== 'change') emit('shared');
     });
   }
 
