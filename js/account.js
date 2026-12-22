@@ -75,10 +75,14 @@
         return result(c.from('shared_folders').insert({ space: space, shelf: 'public', folder: folder }));
       }).then(function () { emit('shared'); });
     },
+    // Asks for the rows it removed: the database's rules make a delete it doesn't allow remove nothing, not fail.
     removeShared: function (id) {
       return needClient().then(function (c) {
-        return result(c.from('shared_folders').delete().eq('id', id));
-      }).then(function () { emit('shared'); });
+        return result(c.from('shared_folders').delete().eq('id', id).select('id'));
+      }).then(function (rows) {
+        emit('shared');            // either way: what is there now
+        if (!rows || !rows.length) throw new Error('Nothing was taken down: it may be gone already, or only the person who shared it and moderators can.');
+      });
     },
     // { kind: 'curated' | 'change' | 'public', space: 'lessons' | 'teaching', target, folder, message }
     suggest: function (s) {

@@ -511,6 +511,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     fails without the change (two copies). The round-6 test had a timing slip of its own (it could read the
     closing dialog's list); fixed, then 30 runs clean. Left as is: pressing Decline after such a half-done accept
     declines the suggestion but leaves the copy in Curated; the moderator can take it down from the folder.
+68. **Lessons and Teaching, "was taken down" when nothing was (loop round 8):** the database's row rules make a
+    delete it doesn't allow remove nothing, without an error, so Remove on a shared folder said "… was taken
+    down." even then (for example, for someone who stopped being a moderator after the page loaded), and the folder
+    came back on the next visit. The page now asks for the rows that were removed and, if there are none, says
+    "Nothing was taken down: it may be gone already, or only the person who shared it and moderators can." and
+    shows what is there now. Needs no change to supabase/schema.sql (signed-in people can already read shared
+    folders). New Chrome test at 1280 and 390; it fails without the change.
 
 ## Ideas for bigger or visible changes (not made)
 
