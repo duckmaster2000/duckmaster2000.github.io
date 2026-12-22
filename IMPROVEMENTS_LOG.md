@@ -841,6 +841,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     its section number, so if the new version has different sections it may sit after another one; the Teacher
     page's Problems shows that and lets it be moved. Every-10-rounds merge check: loop-improvements still
     merge-trees cleanly onto main (f2214d9, unchanged since round 30), with no conflicts.
+101. **Teacher page, a remembered sign-in the browser wouldn't keep (loop round 41):** with "Remember on this
+    computer" ticked and this browser's storage full, the sign-in was kept nowhere and nothing said so: a reload or
+    the next visit started signed out, and the Problemset and Lessons tabs (which use the Teacher page's sign-in to
+    attach problems) couldn't find it. It is now kept for the tab instead, so reloading and the other tabs in it
+    still work, and the message line under the sign-in says "This browser could not remember the sign-in on this
+    computer (its storage is full or switched off), so it lasts until this tab is closed." With storage switched off
+    altogether it says the sign-in lasts until the page is reloaded or left. A sign-in kept as asked says nothing,
+    as before. The repository and test-server address fall back the same way. New Chrome check (3 checks: kept as
+    asked, storage full with a reload and the Problemset finding the sign-in, nothing kept), failing on the old
+    code. The build tests, the lecture-file, GitHub and problem checks, and the Teacher page (29), upload (round
+    40), file-pick, player, Lessons, sideways-scroll and console and blocked-storage suites pass at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

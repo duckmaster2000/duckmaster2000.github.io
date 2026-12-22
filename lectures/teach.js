@@ -30,7 +30,15 @@ let slugTyped = false;   // the folder name was typed, so a new title no longer 
 // ------------------------------------------------------------------------------------------- helpers
 const store = {
   get(k) { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch { return null; } },
-  set(k, v, keep = true) { try { (keep ? localStorage : sessionStorage).setItem(k, v); } catch { /* off */ } },
+  // Where it was kept: 'local', 'session' (asked for, or because this browser would not keep it longer: its
+  // storage is full or switched off) or '' (not at all).
+  set(k, v, keep = true) {
+    if (keep) {
+      try { localStorage.setItem(k, v); return 'local'; } catch { /* full or off */ }
+      try { localStorage.removeItem(k); } catch { /* off */ }   // an older value there would be read first
+    }
+    try { sessionStorage.setItem(k, v); return 'session'; } catch { return ''; }
+  },
   drop(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* off */ } },
   kept(k) { try { return localStorage.getItem(k) !== null; } catch { return false; } },
 };
@@ -105,13 +113,15 @@ async function connect(token, repoFull, keep, quiet = false) {
     me = user;
     client.onUnauthorized = () => { if (gh === client) tokenRejected(); };
     store.drop('lectures.token');
-    store.set('lectures.token', token, keep);
+    const kept = store.set('lectures.token', token, keep);
     store.set('lectures.repo', repoFull.trim());
     if (LOCAL) store.set('lectures.api', api);
     $('token').value = '';
     say('access-msg', '');
     showSignedIn(repoFull.trim());
-    checkSetup();
+    checkSetup(kept === (keep ? 'local' : 'session') ? '' : kept
+      ? 'This browser could not remember the sign-in on this computer (its storage is full or switched off), so it lasts until this tab is closed.'
+      : 'This browser is not keeping the sign-in (its storage is full or switched off), so it lasts until this page is reloaded or left.');
     await refresh();
     resumeWatch();
   } catch (e) {
@@ -148,9 +158,9 @@ function tokenRejected() {
   $('token').focus();
 }
 
-// Warn about the one-time GitHub settings the website needs.
-async function checkSetup() {
-  const problems = [];
+// Warn about the one-time GitHub settings the website needs (after `first`, a warning of the page's own).
+async function checkSetup(first = '') {
+  const problems = first ? [first] : [];
   try {
     await gh.workflow();
   } catch (e) {
