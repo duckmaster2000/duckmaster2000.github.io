@@ -237,6 +237,9 @@ def _type_problem(meta):
             return f'"scenes" must be a list of class names, like ["IntroScene", "Outro"], not {shown(meta["scenes"])}.'
     elif meta.get("scene") is not None and not isinstance(meta["scene"], str):   # "" is "names no class", below
         return f'"scene" must be the lecture\'s class name in quotes, not {shown(meta["scene"])}.'
+    if meta.get("scenes_excluded") is not None and not isinstance(meta["scenes_excluded"], dict):   # tools/smoke.py's form
+        return (f'"scenes_excluded" must be the scenes left out, each with why, like {{"Outro": "it crashes"}}, '
+                f'not {shown(meta["scenes_excluded"])}.')
     if "requires" in meta and not (isinstance(meta["requires"], list) and all(isinstance(x, str) for x in meta["requires"])):
         return f'"requires" must be a list of package folder names, like ["_shared"], not {shown(meta["requires"])}.'
     return None
@@ -358,7 +361,7 @@ def cmd_plan():
 def scene_names(meta):
     """Every scene class of a lecture: the rendered ones, then those left out (scenes_excluded)."""
     names = list(meta.get("scenes") or [meta.get("scene")])
-    names += [s for s in (meta.get("scenes_excluded") or {}) if s not in names]
+    names += [s for s in (meta.get("scenes_excluded") or {}) if s not in names]   # a dict: _type_problem checks
     return [s for s in names if isinstance(s, str) and s]
 
 
@@ -530,6 +533,29 @@ def _extract(tar_path, dest, slug):
             t.extractall(dest, filter="data")
         else:
             t.extractall(dest)
+
+
+def _unpack(tar_path, rendered, slug):
+    """The lecture's manifest, from its render unpacked into rendered/; with the reason, None when the render
+    can't be read (a .tar cut short on the way, a damaged manifest.json). Nothing of it is left half unpacked."""
+    try:
+        _extract(tar_path, rendered, slug)
+        man = json.loads((rendered / slug / "manifest.json").read_text(encoding="utf-8"))
+        # The player needs a slide to show and a quality to play it in (a render always has both), with the
+        # folder of that quality's clips.
+        ok = (isinstance(man, dict) and isinstance(man.get("slides"), list) and isinstance(man.get("beats"), list)
+              and len(man["slides"]) > 0
+              and all(isinstance(x, dict) and _is_num(x.get("duration", 0)) for x in man["slides"])
+              and isinstance(man.get("variants"), dict) and len(man["variants"]) > 0
+              and all(isinstance(v, dict) and _is_num(v.get("bytes")) and isinstance(v.get("dir"), str)
+                      for v in man["variants"].values())
+              and all(isinstance(man.get(k, ""), str) for k in ("title", "author", "description")))
+        if not ok:
+            raise ValueError("manifest.json is not a lecture's manifest")
+        return man, ""
+    except (tarfile.TarError, OSError, ValueError, EOFError) as e:      # a JSON error is a ValueError
+        shutil.rmtree(rendered / slug, ignore_errors=True)
+        return None, str(e) or type(e).__name__
 
 
 def _copy_site_files():
@@ -773,7 +799,15 @@ def cmd_publish():
     lecs = lectures()
     results = {}
     for p in sorted(OUT.glob("*.result.json")) if OUT.is_dir() else []:
-        r = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            r = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):            # cut short on the way: a JSON error is a ValueError
+            r = None
+        if not (isinstance(r, dict) and isinstance(r.get("slug"), str) and isinstance(r.get("ok"), bool)):
+            # one job's result must not stop the whole site: that render isn't counted, so it runs again
+            annotate("warning", f"{p.name} left out",
+                     "This run's result for it could not be read; the lecture will render again on the next run.")
+            continue
         results[r["slug"]] = r
 
     # 1. keep this run's renders
@@ -825,10 +859,14 @@ def cmd_publish():
                          f"The {TAG} release has no {slug}.tar; the lecture will render again on the next run.")
                 state["lectures"][slug].pop("ok", None)
                 info["state"] = "waiting"
-            else:
-                _extract(tar, rendered, slug)
+            man, why = (None, "") if tar is None else _unpack(tar, rendered, slug)
+            if tar is not None and man is None:
+                annotate("warning", f"{slug}: render unreadable",
+                         f"Its {slug}.tar could not be read ({why}); the lecture will render again on the next run.")
+                state["lectures"][slug].pop("ok", None)
+                info["state"] = "waiting"
+            elif man is not None:
                 man_path = rendered / slug / "manifest.json"
-                man = json.loads(man_path.read_text(encoding="utf-8"))
                 for k in ("title", "author", "description"):  # edits to meta.json apply without a new render
                     man[k] = meta.get(k, man.get(k, ""))
                 man_path.write_text(json.dumps(man, indent=1), encoding="utf-8")

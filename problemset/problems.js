@@ -42,13 +42,40 @@ export async function loadBank(url = new URL('../problems/bank.json', import.met
   return { problems, folders, updated: data.updated || '' };
 }
 
+// A lecture's manifest (its sections and their slides), or null when it can't be had; asked for once a page.
+// When the connection or the website failed (offline, an error 500) it is asked for again next time, so the
+// section titles come back with the connection; a lecture without one (404) or a damaged one is not.
+const manifests = new Map();
+export function lectureManifest(slug) {
+  if (!manifests.has(slug)) {
+    const again = () => { if (manifests.get(slug) === got) manifests.delete(slug); return null; };
+    const got = fetch(new URL(`../lectures/rendered/${encodeURIComponent(slug)}/manifest.json`, import.meta.url), { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : r.status >= 500 ? again() : null), again)
+      .catch(() => null);
+    manifests.set(slug, got);
+  }
+  return manifests.get(slug);
+}
+
+// The lectures on the Lectures page, or [] when the list can't be had.  A damaged list (not a list, or entries
+// without a name) is tidied as the Lessons tab tidies it, so it can't stop the page that reads it.
 export async function loadLectures(url = new URL('../lectures/rendered/index.json', import.meta.url)) {
+  let list;
   try {
     const r = await fetch(url, { cache: 'no-cache' });
-    return r.ok ? await r.json() : [];
+    list = r.ok ? await r.json() : [];
   } catch {
     return [];
   }
+  return (Array.isArray(list) ? list : [])
+    .filter(l => l && typeof l === 'object' && typeof l.slug === 'string' && /^[a-z][a-z0-9_]*$/.test(l.slug))
+    .map(l => ({
+      ...l,
+      title: typeof l.title === 'string' && l.title ? l.title : l.slug,
+      problems: (Array.isArray(l.problems) ? l.problems : [])
+        .filter(x => x && typeof x.id === 'string')
+        .map(x => ({ id: x.id, section: Number.isInteger(x.section) && x.section >= 0 ? x.section : null })),
+    }));
 }
 
 export function allTopics(problems) {
@@ -330,12 +357,13 @@ export const progress = {
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   },
   get(id) { return this.all()[id] || null; },
+  // False when the browser wouldn't keep it (storage full or switched off), so the page can say so.
   set(id, state) {
     const all = this.all();
     const was = all[id] && all[id].state;
-    if (was === 'solved' && state !== 'solved') return;     // solved stays solved
+    if (was === 'solved' && state !== 'solved') return true;     // solved stays solved
     all[id] = { state, at: new Date().toISOString() };
-    try { localStorage.setItem(PROGRESS, JSON.stringify(all)); } catch { /* storage off */ }
+    try { localStorage.setItem(PROGRESS, JSON.stringify(all)); return true; } catch { return false; }
   },
 };
 

@@ -30,7 +30,15 @@ let slugTyped = false;   // the folder name was typed, so a new title no longer 
 // ------------------------------------------------------------------------------------------- helpers
 const store = {
   get(k) { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch { return null; } },
-  set(k, v, keep = true) { try { (keep ? localStorage : sessionStorage).setItem(k, v); } catch { /* off */ } },
+  // Where it was kept: 'local', 'session' (asked for, or because this browser would not keep it longer: its
+  // storage is full or switched off) or '' (not at all).
+  set(k, v, keep = true) {
+    if (keep) {
+      try { localStorage.setItem(k, v); return 'local'; } catch { /* full or off */ }
+      try { localStorage.removeItem(k); } catch { /* off */ }   // an older value there would be read first
+    }
+    try { sessionStorage.setItem(k, v); return 'session'; } catch { return ''; }
+  },
   drop(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* off */ } },
   kept(k) { try { return localStorage.getItem(k) !== null; } catch { return false; } },
 };
@@ -105,13 +113,15 @@ async function connect(token, repoFull, keep, quiet = false) {
     me = user;
     client.onUnauthorized = () => { if (gh === client) tokenRejected(); };
     store.drop('lectures.token');
-    store.set('lectures.token', token, keep);
+    const kept = store.set('lectures.token', token, keep);
     store.set('lectures.repo', repoFull.trim());
     if (LOCAL) store.set('lectures.api', api);
     $('token').value = '';
     say('access-msg', '');
     showSignedIn(repoFull.trim());
-    checkSetup();
+    checkSetup(kept === (keep ? 'local' : 'session') ? '' : kept
+      ? 'This browser could not remember the sign-in on this computer (its storage is full or switched off), so it lasts until this tab is closed.'
+      : 'This browser is not keeping the sign-in (its storage is full or switched off), so it lasts until this page is reloaded or left.');
     await refresh();
     resumeWatch();
   } catch (e) {
@@ -148,9 +158,9 @@ function tokenRejected() {
   $('token').focus();
 }
 
-// Warn about the one-time GitHub settings the website needs.
-async function checkSetup() {
-  const problems = [];
+// Warn about the one-time GitHub settings the website needs (after `first`, a warning of the page's own).
+async function checkSetup(first = '') {
+  const problems = first ? [first] : [];
   try {
     await gh.workflow();
   } catch (e) {
@@ -382,9 +392,12 @@ async function showProblems(row, lec) {
   extra.innerHTML = '<td colspan="4" class="edit-cell"><div class="edit-box"><p class="help" style="margin: 0 0 12px">Loading the problem bank…</p></div></td>';
   row.after(extra);
   let bank;
+  let current;
   let beats = [];
   try {
-    bank = await bankProblems();
+    // the list as it is on GitHub now, not as at the last Refresh: problems attached since (from the Problemset
+    // or Lessons tab) are in it, so Save doesn't take them out
+    [bank, current] = await Promise.all([bankProblems(), freshMeta(lec)]);
   } catch (e) {
     extra.querySelector('.edit-box').innerHTML = `<p class="message bad" style="margin: 0 0 12px">${esc(e.message)}</p>`;
     return;
@@ -394,9 +407,11 @@ async function showProblems(row, lec) {
     if (man) beats = man.beats || [];
   } catch { /* not rendered yet: problems can still go with the whole lecture */ }
   if (!extra.isConnected) return;
-  let list = (Array.isArray(lec.meta.problems) ? lec.meta.problems : [])
+  const problemList = meta => (Array.isArray(meta.problems) ? meta.problems : [])
     .map(x => (typeof x === 'string' ? { id: x, section: null } : { id: x && x.id, section: Number.isInteger(x && x.section) ? x.section : null }))
     .filter(x => typeof x.id === 'string');
+  let list = problemList(current);
+  const opened = JSON.stringify(list);
   const topics = allTopics([...bank.values()]);
   extra.querySelector('td').innerHTML = `<div class="edit-box attach">
     <p class="help" style="margin: 0 0 12px">Students see these on the <a href="../problemset/?lecture=${encodeURIComponent(lec.slug)}">Problemset tab</a>, and in the player at the end of the section each one is pinned to. To write new problems, use the Problemset tab in Edit mode.${beats.length ? '' : ' Sections can be chosen once the lecture has been rendered.'}</p>
@@ -467,7 +482,13 @@ async function showProblems(row, lec) {
     if (b.dataset.act !== 'save-problems') return;
     b.disabled = true;
     try {
-      const meta = { ...(await freshMeta(lec)), problems: list.map(x => ({ id: x.id, section: x.section })) };
+      const fresh = await freshMeta(lec);
+      if (JSON.stringify(problemList(fresh)) !== opened) {
+        say('lec-msg', 'This lecture’s problems were changed on GitHub since you opened them (from the Problemset or Lessons tab, or by another teacher), so yours were not saved. Press Cancel, then open Problems again to see the new list.', 'bad');
+        b.disabled = false;
+        return;
+      }
+      const meta = { ...fresh, problems: list.map(x => ({ id: x.id, section: x.section })) };
       const made = await gh.commit(BRANCH, new Map([[`${LECTURES_DIR}/${lec.slug}/meta.json`, JSON.stringify(meta, null, 2) + '\n']]),
         `Practice problems for: ${meta.title || lec.slug}`);
       closeExtraRows();
@@ -609,17 +630,24 @@ async function showDetails(row, lec) {
 // The lecture's folder, and the support packages its meta.json "requires", read from GitHub -> one .py file.
 async function exportOne(lec, button, msg) {
   if (typeof CompressionStream === 'undefined') { msg('This browser cannot pack files. Use a recent Chrome, Edge, Firefox or Safari.', 'bad'); return; }
-  const folders = [lec.slug, ...(Array.isArray(lec.meta.requires) ? lec.meta.requires : [])
-    .filter(p => typeof p === 'string' && /^[A-Za-z_][\w]*$/.test(p))];
-  const wanted = repoFiles.filter(f => folders.some(d => f.path.startsWith(`${LECTURES_DIR}/${d}/`))
-    && exportable(f.path.slice(LECTURES_DIR.length + 1).split('/').slice(1).join('/')))
-    .sort((a, b) => (a.path < b.path ? -1 : 1));
-  if (!wanted.some(f => f.path === `${LECTURES_DIR}/${lec.slug}/lecture.py`)) {
-    msg(`${LECTURES_DIR}/${lec.slug} has no lecture.py to export.`, 'bad');
-    return;
-  }
   button.disabled = true;
   try {
+    // The lecture as it is on GitHub now, not as this page last read it: a change made since (on GitHub, or
+    // problems attached from the Problemset or Lessons) is in the export.
+    msg('Reading the lecture from GitHub…');
+    const all = await gh.files(BRANCH);
+    const metaFile = all.find(f => f.path === `${LECTURES_DIR}/${lec.slug}/meta.json`);
+    const read = metaFile ? readMeta(await gh.bytes(metaFile.sha)) : {};
+    const meta = Object.keys(read).length ? read : lec.meta;
+    const folders = [lec.slug, ...(Array.isArray(meta.requires) ? meta.requires : [])
+      .filter(p => typeof p === 'string' && /^[A-Za-z_][\w]*$/.test(p))];
+    const wanted = all.filter(f => folders.some(d => f.path.startsWith(`${LECTURES_DIR}/${d}/`))
+      && exportable(f.path.slice(LECTURES_DIR.length + 1).split('/').slice(1).join('/')))
+      .sort((a, b) => (a.path < b.path ? -1 : 1));
+    if (!wanted.some(f => f.path === `${LECTURES_DIR}/${lec.slug}/lecture.py`)) {
+      msg(`${LECTURES_DIR}/${lec.slug} has no lecture.py to export.`, 'bad');
+      return;
+    }
     const files = new Map();
     let done = 0;
     const queue = [...wanted];
@@ -632,7 +660,7 @@ async function exportOne(lec, button, msg) {
     await Promise.all(Array.from({ length: Math.min(4, wanted.length) }, worker));
     const ordered = new Map(wanted.map(f => f.path.slice(LECTURES_DIR.length + 1)).map(rel => [rel, files.get(rel)]));
     const name = `${lec.slug}.lecture.py`;
-    const text = await exportLecture(lec.slug, lec.meta, ordered, name);
+    const text = await exportLecture(lec.slug, meta, ordered, name);
     const url = URL.createObjectURL(new Blob([text], { type: 'text/x-python' }));
     const a = document.createElement('a');
     a.href = url;
@@ -656,7 +684,10 @@ function showRunBox() {
   if (r.top < 0 || r.top > innerHeight - 80) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-async function renderAgain(lec) {
+// The button is off while GitHub is asked: a second click (a double click) would queue the same render again, to
+// run after this one.
+async function renderAgain(lec, button) {
+  button.disabled = true;
   try {
     await gh.dispatch(BRANCH, { lecture: lec.slug, force: 'true' });
     follow({ kind: 'dispatch', slugs: [lec.slug], label: `Rendering “${lec.meta.title || lec.slug}” again` });
@@ -664,18 +695,23 @@ async function renderAgain(lec) {
     showRunBox();
   } catch (e) {
     say('lec-msg', e.message, 'bad');
+    button.disabled = false;
   }
 }
 
-async function remove(lec) {
+// Off once confirmed, until the commit is made (the row then goes) or fails: a second click would ask again and
+// make a second commit.
+async function remove(lec, button) {
   const title = lec.meta.title || lec.slug;
   if (!confirm(`Delete “${title}”?\n\nThis removes ${LECTURES_DIR}/${lec.slug} from the repository and takes the lecture off the website. The repository's history keeps a copy of the code.`)) return;
+  button.disabled = true;
   try {
     const made = await gh.commit(BRANCH, new Map(), `Delete lecture: ${title}`, { replace: [`${LECTURES_DIR}/${lec.slug}`] });
     if (made) follow({ kind: 'push', sha: made.sha, slugs: [], label: `Taking “${title}” off the website` });
     await refresh();
   } catch (e) {
     say('lec-msg', e.message, 'bad');
+    button.disabled = false;
   }
 }
 
@@ -796,7 +832,9 @@ function jobLine(j) {
   return `<li class="${cls}"><span class="mark">${mark}</span><span>${esc(jobName(j))}${sub ? ` <span class="sub">· ${esc(sub)}</span>` : ''}</span><span class="t">${time}</span></li>`;
 }
 
-function drawRun(w, run, jobs, detail) {
+// Close shows once the run has ended, and while it can't be followed (GitHub hasn't started it after 1½ minutes, or
+// keeps failing to answer): otherwise the page would follow it for good, even after a reload.
+function drawRun(w, run, jobs, detail, stuck = false) {
   const box = $('run');
   box.hidden = false;
   const end = run && run.status === 'completed' ? Date.parse(run.updated_at) : Date.now();
@@ -810,9 +848,18 @@ function drawRun(w, run, jobs, detail) {
   box.innerHTML = `<div class="run-head"><b>${esc(w.label)}</b><span class="time">${clock(end - start)}</span>
       ${run ? `<a href="${esc(run.html_url)}" target="_blank" rel="noopener">Details on GitHub</a>` : ''}</div>
     <ul class="steps">${lines}</ul>${detail || ''}
-    ${w.done ? '<div class="row" style="margin-top: 10px"><button class="btn-quiet bordered" type="button" id="run-close">Close</button></div>' : ''}`;
+    ${w.done || stuck ? '<div class="row" style="margin-top: 10px"><button class="btn-quiet bordered" type="button" id="run-close">Close</button></div>' : ''}`;
   const close = $('run-close');
-  if (close) close.onclick = () => { box.hidden = true; watch = null; store.drop('lectures.watch'); };
+  if (close) {
+    close.onclick = () => {
+      box.hidden = true;
+      clearTimeout(pollTimer);
+      const was = watch;
+      watch = null;
+      store.drop('lectures.watch');
+      if (was && !was.done) drawLectures();   // its lectures no longer say Rendering…
+    };
+  }
 }
 
 async function failureNotes(jobs) {
@@ -887,7 +934,7 @@ async function poll() {
     if (watch !== w) return;
     if (!run) {
       const late = Date.now() - w.since > 90000;
-      drawRun(w, null, [], late ? '<p class="message bad">GitHub has not started the render after 1½ minutes. Actions may be switched off for this repository, or the Lectures workflow is not on the main branch.</p>' : '');
+      drawRun(w, null, [], late ? '<p class="message bad">GitHub has not started the render after 1½ minutes. Actions may be switched off for this repository, or the Lectures workflow is not on the main branch.</p>' : '', late);
       pollTimer = setTimeout(poll, POLL_MS);
       return;
     }
@@ -906,7 +953,7 @@ async function poll() {
     pollTimer = setTimeout(poll, POLL_MS);
   } catch (e) {
     if (watch !== w) return;
-    drawRun(w, null, [], `<p class="message bad">${esc(e.message)} Trying again…</p>`);
+    drawRun(w, null, [], `<p class="message bad">${esc(e.message)} Trying again…</p>`, true);
     pollTimer = setTimeout(poll, 10000);
   }
 }
@@ -933,7 +980,8 @@ async function pick(file) {
   $('upload-form').hidden = true;
   say('add-msg', '');
   try {
-    const info = inspectLecture(file.name, await file.text());
+    // anything but a .py file is refused by its name, before it is read: a video dropped by mistake is not loaded
+    const info = inspectLecture(file.name, file.name.toLowerCase().endsWith('.py') ? await file.text() : '');
     let files = null;
     let meta = {};
     if (info.kind === 'bundle') {
@@ -992,6 +1040,20 @@ function cancelUpload() {
   say('add-msg', '');
 }
 
+// The meta.json of the lecture an upload replaces, as it is on GitHub now: {} when it is gone or can't be read.
+async function replacedMeta(slug) {
+  const path = `${LECTURES_DIR}/${slug}/meta.json`;
+  const f = (await gh.files(BRANCH)).find(x => x.path === path);
+  if (!f) return {};
+  try {
+    const meta = JSON.parse(await gh.text(f.sha));
+    return meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;   // GitHub's own errors say what happened
+    return {};
+  }
+}
+
 async function upload() {
   if (!picked) return;
   const form = {
@@ -1008,13 +1070,15 @@ async function upload() {
       ? { kind: 'single', scenes: [lectureClass(form.slug)], text: fillTemplate(picked.template, form) }
       : picked.info;
     const fresh = Boolean(picked.template);
-    const plan = planUpload(info, picked.files, form, new Set(repoFiles.map(f => f.path)));
+    const existing = new Set(repoFiles.map(f => f.path));
+    let plan = planUpload(info, picked.files, form, existing);
     const replacing = plan.replace.length > 0;
-    if (replacing && !confirm(`Replace the lecture in ${LECTURES_DIR}/${form.slug}?\n\nIts files are replaced by this upload. The repository's history keeps the old ones.`)) {
+    if (replacing && !confirm(`Replace the lecture in ${LECTURES_DIR}/${form.slug}?\n\nIts files are replaced by this upload; its practice problems stay. The repository's history keeps the old ones.`)) {
       $('upload').disabled = false;
       return;
     }
     say('add-msg', 'Uploading…');
+    if (replacing) plan = planUpload(info, picked.files, form, existing, await replacedMeta(form.slug));
     const made = await gh.commit(BRANCH, plan.changes, `${replacing ? 'Update' : 'Add'} lecture: ${form.title}`, {
       replace: plan.replace,
       onProgress: (k, total) => { if (total > 3) say('add-msg', `Uploading file ${k} of ${total}…`); },
@@ -1074,11 +1138,11 @@ function start() {
     const lec = lectures.find(l => l.slug === row.dataset.slug);
     if (!lec) return;
     say('lec-msg', '');
-    if (b.dataset.act === 'render') renderAgain(lec);
+    if (b.dataset.act === 'render') renderAgain(lec, b);
     else if (b.dataset.act === 'details') showDetails(row, lec);
     else if (b.dataset.act === 'edit') showEdit(row, lec);
     else if (b.dataset.act === 'problems') showProblems(row, lec);
-    else if (b.dataset.act === 'delete') remove(lec);
+    else if (b.dataset.act === 'delete') remove(lec, b);
     else if (b.dataset.act === 'error') showError(row, lec);
   });
   const token = store.get('lectures.token');

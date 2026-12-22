@@ -31,6 +31,8 @@ function explain(status, data, headers) {
            "repository's contents and run its Actions.";
   }
   if (status === 404) return 'GitHub could not find this. Check the repository name, and that the token can see it.';
+  // GitHub itself failing (its "Server Error" says nothing more): not the token's or the page's fault
+  if (status >= 500) return `GitHub is having trouble right now (error ${status}). Try again in a few minutes.`;
   return said ? `GitHub said: ${said}` : `GitHub answered with an error (${status}).`;
 }
 

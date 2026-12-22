@@ -184,7 +184,8 @@ export function readMeta(bytes) {
 //   files    for a bundle, what unpackBundle() returned
 //   form     {slug, title, author, description, quality}
 //   existing Set of every file path in the repository
-export function planUpload(info, files, form, existing) {
+//   current  the meta.json of the lecture this upload replaces, as it is on GitHub now ({} for a new lecture)
+export function planUpload(info, files, form, existing, current = {}) {
   const dir = `${LECTURES_DIR}/${form.slug}`;
   const changes = new Map();
   const kept = [];
@@ -213,6 +214,10 @@ export function planUpload(info, files, form, existing) {
     if (!meta.scene && !meta.scenes) meta.scene = info.scenes[0];
   }
   if (!changes.has(`${dir}/__init__.py`)) changes.set(`${dir}/__init__.py`, '');
+  const replace = [...existing].some(p => p.startsWith(dir + '/')) ? [dir] : [];
+  // The practice problems are attached on the website (Teacher page, Problemset, Lessons), not in the file:
+  // a new version of the lecture keeps the ones it has now.
+  if (replace.length && current && Array.isArray(current.problems)) meta.problems = current.problems;
   Object.assign(meta, {
     title: form.title,
     author: form.author,
@@ -228,7 +233,6 @@ export function planUpload(info, files, form, existing) {
     throw new LectureFileProblem(`${big.join(', ')} ${big.length === 1 ? 'is' : 'are'} larger than 100 MB, GitHub's limit for one file. ` +
       'Make it smaller (a shorter clip or a smaller picture, for example) and export the lecture again.');
   }
-  const replace = [...existing].some(p => p.startsWith(dir + '/')) ? [dir] : [];
   return { changes, replace, kept };
 }
 

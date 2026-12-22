@@ -188,6 +188,30 @@ class SiteTest(unittest.TestCase):
         # attaching problems is a meta.json change that needs no new render
         self.assertEqual(self.plan(), {})
 
+    def test_odd_problem_entries_in_meta_are_tidied_and_reported(self):
+        # meta.json is edited by hand as well as by the website: a section that isn't a whole number from 0 counts
+        # as the whole lecture, an entry that names no problem is left out, and "problems" must be a list
+        for pid in ("p-true", "p-negative", "p-fraction", "p-text", "p-good"):
+            self.add_problem(pid)
+        self.set_meta(DEMO, problems=[{"id": "p-true", "section": True}, {"id": "p-negative", "section": -1},
+                                      {"id": "p-fraction", "section": 2.5}, {"id": "p-text", "section": "1"},
+                                      {"id": ["p-good"]}, None, 7, {"section": 1}, {"id": "p-good", "section": 3}])
+        self.fake_render(DEMO, self.plan()[DEMO])
+        p, _ = self.run_site("publish")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        shutil.rmtree(self.repo / "out", ignore_errors=True)
+        index = json.loads((self.repo / "_site" / "lectures" / "rendered" / "index.json").read_text())
+        self.assertEqual(index[0]["problems"], [{"id": pid, "section": None} for pid in ("p-true", "p-negative", "p-fraction", "p-text")]
+                         + [{"id": "p-good", "section": 3}])
+        self.assertEqual(p.stdout.count(f"::warning title={DEMO}%3A unknown problem::"), 4, p.stdout)
+        # not a list: no problems, and said
+        self.set_meta(DEMO, problems={"id": "p-good"})
+        p, _ = self.run_site("publish")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        index = json.loads((self.repo / "_site" / "lectures" / "rendered" / "index.json").read_text())
+        self.assertEqual(index[0]["problems"], [])
+        self.assertIn(f'::warning title={DEMO}%3A problems::"problems" in meta.json must be a list.', p.stdout)
+
     def test_a_problem_with_nan_is_left_out_so_the_bank_stays_valid_json(self):
         self.add_problem("two-plus-two")
         self.add_problem("odd-value")
@@ -382,6 +406,9 @@ class SiteTest(unittest.TestCase):
                  ({"scene": None, "scenes": "AScene"}, '"scenes" must be a list'),
                  ({"scene": None, "scenes": ["A", 3]}, '"scenes" must be a list'),
                  ({"requires": "_pkg"}, '"requires" must be a list'),
+                 ({"scenes_excluded": 3}, '"scenes_excluded" must be'),
+                 ({"scenes_excluded": "Outro"}, '"scenes_excluded" must be'),
+                 ({"scenes_excluded": ["Outro"]}, '"scenes_excluded" must be'),
                  ({"website": "false"}, '"website" must be true or false, without quotes, not "false"'),
                  ({"website": 1}, '"website" must be true or false')]
         for change, said in cases:
@@ -463,6 +490,56 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(status[DEMO]["state"], "waiting")
         self.assertEqual(list(self.plan()), [DEMO])
 
+    def test_a_damaged_render_renders_again_and_the_site_is_still_built(self):
+        # a .tar cut short on the way, or one whose manifest.json is damaged: that lecture waits for a new
+        # render; the rest of the site is built as usual
+        good = {"title": "T", "variants": {"720p": {"bytes": 5, "dir": "clips/720p"}},
+                "beats": [{"index": 0, "slide": 0, "title": "B"}], "slides": [{"i": 0, "beat": 0, "duration": 1.0}]}
+        shapes = {"manifest of the wrong shape": {"slides": "x", "beats": [], "variants": {}},
+                  "a title that isn't text": {"title": 7, "slides": [], "beats": [], "variants": {}},
+                  "no slides": {**good, "slides": []},          # the player would have nothing to show
+                  "no qualities": {**good, "variants": {}},    # or no clips to play
+                  "a quality without its folder": {**good, "variants": {"720p": {"bytes": 5}}}}
+        for damage in ("cut short", "bad manifest", *shapes):
+            with self.subTest(damage):
+                shutil.rmtree(self.release, ignore_errors=True)
+                self.fake_render(DEMO, self.plan()[DEMO])
+                self.publish()
+                tar = self.release / f"{DEMO}.tar"
+                if damage == "cut short":
+                    tar.write_bytes(tar.read_bytes()[:700])
+                else:
+                    src = self.tmp / "damaged" / DEMO
+                    shutil.rmtree(src.parent, ignore_errors=True)
+                    src.mkdir(parents=True)
+                    (src / "manifest.json").write_text("{ not json" if damage == "bad manifest" else json.dumps(shapes[damage]))
+                    with tarfile.open(tar, "w") as t:
+                        t.add(src, arcname=DEMO)
+                index, status = self.publish()
+                self.assertEqual(index, [])
+                self.assertEqual(status[DEMO]["state"], "waiting")
+                self.assertFalse(status[DEMO]["live"])
+                self.assertFalse((self.repo / "_site" / "lectures" / "rendered" / DEMO).exists(), "nothing half unpacked")
+                self.assertTrue((self.repo / "_site" / "index.html").is_file(), "the rest of the site is built")
+                self.assertEqual(list(self.plan()), [DEMO], "it renders again")
+
+    def test_a_damaged_result_file_is_left_out_and_the_site_is_still_built(self):
+        # a render job's result file cut short, or not a result at all: that render is not counted, the rest of
+        # the site is built, and the lecture renders again on the next run
+        for damage in ('{"slug": "', '[1, 2]', '{"ok": true}'):
+            with self.subTest(damage):
+                shutil.rmtree(self.release, ignore_errors=True)
+                self.fake_render(DEMO, self.plan()[DEMO])
+                (self.repo / "out" / f"{DEMO}.result.json").write_text(damage)
+                p, _ = self.run_site("publish")
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                self.assertIn("could not be read", p.stdout + p.stderr)
+                shutil.rmtree(self.repo / "out", ignore_errors=True)
+                status = json.loads((self.repo / "_site" / "lectures" / "status.json").read_text())["lectures"]
+                self.assertEqual(status[DEMO]["state"], "waiting")
+                self.assertTrue((self.repo / "_site" / "index.html").is_file())
+                self.assertEqual(list(self.plan()), [DEMO], "it renders again")
+
     def test_other_branches_never_write_the_release(self):
         self.fake_render(DEMO, self.plan()[DEMO])
         index, _ = self.publish(ref="refs/heads/lecture-site")
@@ -526,6 +603,16 @@ class SiteTest(unittest.TestCase):
             p, _ = tool(MODE="draft", LECTURE=DEMO, **env)
             self.assertEqual(p.returncode, 1, env)
             self.assertIn(words, p.stdout)
+        self.set_meta(DEMO, scenes_excluded={"Outro": "crashes"})   # a scene left out can still be drafted
+        p, o = tool(MODE="draft", LECTURE=DEMO, SCENES="Outro")
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertEqual(json.loads(o["tool"])[0]["scenes"], "Outro")
+        for bad in (3, "Outro"):                      # named a scene: reported, not crashed on or read letter by letter
+            self.set_meta(DEMO, scenes_excluded=bad)
+            p, _ = tool(MODE="draft", LECTURE=DEMO, SCENES="O")
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+            self.assertIn('"scenes_excluded" must be', p.stdout)
+        self.set_meta(DEMO, scenes_excluded=None)
         self.add_lecture("bad_meta", BROKEN, scene="")
         p, _ = tool(MODE="check", LECTURE="bad_meta")
         self.assertEqual(p.returncode, 1)

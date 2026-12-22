@@ -131,6 +131,22 @@ i = inspect_file(Path(sys.argv[1])); print(json.dumps({k: i[k] for k in ('slug',
     assert.deepEqual(plan.replace, [`${LECTURES_DIR}/gradient_descent_intro`]);
     const fresh = planUpload(info, files, { slug: 'brand_new', title: 'x', author: '', description: '', quality: 'm' }, existing);
     assert.deepEqual(fresh.replace, []);
+    // the practice problems attached on the website stay with a new version of the lecture
+    const metaOf = (p, slug) => JSON.parse(p.changes.get(`${LECTURES_DIR}/${slug}/meta.json`));
+    const own = metaOf(plan, 'gradient_descent_intro').problems;
+    assert.equal(own.length, 3, 'the exported lecture brings its own list');
+    const current = { title: 'Old', scene: 'Old', problems: [{ id: 'attached-on-the-website', section: 0 }] };
+    const form = slug => ({ slug, title: 'x', author: '', description: '', quality: 'm' });
+    const again = metaOf(planUpload(info, files, form('gradient_descent_intro'), existing, current), 'gradient_descent_intro');
+    assert.deepEqual(again.problems, current.problems);
+    assert.equal(again.title, 'x');
+    assert.equal(again.scene, 'GradientDescentIntroLecture', 'only the problems are taken from the lecture it replaces');
+    assert.deepEqual(metaOf(planUpload(info, files, form('gradient_descent_intro'), existing, { problems: [] }), 'gradient_descent_intro').problems, []);
+    assert.deepEqual(metaOf(planUpload(info, files, form('gradient_descent_intro'), existing, { title: 'Old' }), 'gradient_descent_intro').problems, own);
+    assert.deepEqual(metaOf(planUpload(info, files, form('brand_new'), existing, current), 'brand_new').problems, own, 'a new lecture keeps nothing');
+    const single = inspectLecture('other.py', 'from utils.slides import BeatLecture\nclass Other(BeatLecture):\n    pass\n');
+    assert.deepEqual(metaOf(planUpload(single, null, form('other'), existing, current), 'other').problems, current.problems);
+    assert.equal(metaOf(planUpload(single, null, form('other'), existing), 'other').problems, undefined);
   });
 
   const teaching = process.env.MANIM_TEACHING;

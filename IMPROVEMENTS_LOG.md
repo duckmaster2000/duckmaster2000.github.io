@@ -475,8 +475,527 @@ not be fixed. This file stays in the repository; the website build leaves it out
     being reworked elsewhere, so its files are as on main apart from the three account lines in its head (the
     header tidy of change 59 is not applied there). New Chrome suite against a stand-in Supabase (18 steps, 1280
     and 390). Couldn't test against the real project: that would make a real account and send real email.
+61. **Every page, the account button could be missing (loop round 1):** when signing in finished after the page's
+    body had started but before its header was parsed (a slow script above the header, on a slow connection),
+    the account button was never added, so there was no way to see who was signed in or to sign out. It is now
+    added once the page is all there. New Chrome test: a script held back 1.5 s inside the body, at 1280 and 390.
+62. **Every page, the new-password form over a page you could still reach (loop round 2):** opening a reset link
+    in a tab that was already signed in showed "Choose a new password" over the page without hiding it, so Tab
+    and the page's shortcuts still reached what was behind. The sign-in screen now always hides the page while
+    it shows. New Chrome test (an auth event in a signed-in tab), at 1280 and 390.
+63. **Every page, the account menu left behind on a resize (loop round 3):** the menu is placed under the account
+    button when it opens, so turning a phone or resizing the window left it floating in the old place (on a
+    laptop, partly off the screen). It now closes when the window changes size, like other menus. New Chrome test
+    at 1280 and 390.
+64. **Lessons and Teaching, shared folders missing after a dropped connection (loop round 4):** if the Curated and
+    Public folders could not be loaded (no connection), the page said so but never tried again, so they stayed
+    missing until a reload. They are now loaded again by themselves when the browser is back online (only after a
+    failed load). New Chrome test at 1280 and 390; it fails without the change.
+65. **Every page, database refusals shown in database words (loop round 5):** when the database itself said no,
+    people saw its own text, such as `duplicate key value violates unique constraint "profiles_username_key"` (a
+    username taken by someone else between the page's check and the save) or a check-constraint message for a
+    folder over the 2 MB it takes. These now read "That username is taken. Try another." and "That folder is too
+    big to send (the limit is about 2 MB). Split it into smaller folders and try again." New Chrome test at 1280 and
+    390; it fails without the change. Not done: checking the size on the page before sending, which would save
+    uploading a folder that is then refused (rare: it takes hundreds of long slides).
+66. **Every page, moderators told "Nothing waiting" when the list failed (loop round 6):** if the Suggestions
+    could not be loaded (no connection), the dialog said "Nothing waiting. New suggestions show up here.", so a
+    moderator could think there were none. It now says the suggestions couldn't be loaded and why, in the same
+    quiet text, and leaves the count on the account button as it was. New Chrome test at 1280 and 390; it fails
+    without the change. Seen, for a later round: if accepting a suggested folder puts it in Curated but marking the
+    suggestion done then fails, pressing Accept again adds the folder a second time.
+67. **Every page, a suggested folder added twice to Curated (loop round 7):** accepting a suggested folder copies it
+    into Curated (or Public), then marks the suggestion accepted. If the copy went in but the marking failed (the
+    connection dropped), the error showed, and pressing Accept again added a second copy. Now the second press only
+    marks it, and the page behind shows the new folder as soon as it is in. New Chrome test at 1280 and 390; it
+    fails without the change (two copies). The round-6 test had a timing slip of its own (it could read the
+    closing dialog's list); fixed, then 30 runs clean. Left as is: pressing Decline after such a half-done accept
+    declines the suggestion but leaves the copy in Curated; the moderator can take it down from the folder.
+68. **Lessons and Teaching, "was taken down" when nothing was (loop round 8):** the database's row rules make a
+    delete it doesn't allow remove nothing, without an error, so Remove on a shared folder said "… was taken
+    down." even then (for example, for someone who stopped being a moderator after the page loaded), and the folder
+    came back on the next visit. The page now asks for the rows that were removed and, if there are none, says
+    "Nothing was taken down: it may be gone already, or only the person who shared it and moderators can." and
+    shows what is there now. Needs no change to supabase/schema.sql (signed-in people can already read shared
+    folders). New Chrome test at 1280 and 390; it fails without the change.
+69. **Every page, a suggestion "done" that wasn't (loop round 9):** the same quiet refusal as round 68, for the
+    moderators' Suggestions: Mark done, Add to … or Decline by someone who stopped being a moderator after the
+    page loaded changed nothing in the database, yet the card went away and the count went down. The page now asks
+    for the changed row; with none, the card stays, says "This suggestion couldn't be marked: your account may no
+    longer be a moderator. Reload the page to see." and can be tried again. No schema change. New Chrome test at
+    1280 and 390; it fails without the change. Not fixed: two moderators accepting the same suggested folder at
+    the same moment each add a copy (the copy goes in before the suggestion is marked); rare with two moderators.
+70. **Individual, Lessons and Teaching, a too-big folder uploaded only to be refused (loop round 10):** the size
+    check left for later in entry 65. Before sending a folder to Public or to the moderators, the page now counts
+    its size the way the database does (its JSON as Postgres writes it back, with a space after each : and ,) and,
+    at 2,000,000 bytes or more, says "That folder is too big to send (the limit is about 2 MB). Split it into
+    smaller folders and try again." without sending anything. A folder just under the limit still goes. Entry
+    65's Chrome test now also checks that nothing is sent, and that a 1.9 MB folder is accepted; it fails without
+    the change (the folder was uploaded first).
+    **Merge check after 10 loop rounds:** `git merge-tree` of loop-improvements (59e14b0) against main (f2214d9,
+    just fetched) in ~/Developer/hlenlaw.git is clean, with no conflicts. The Model builder still differs from main
+    only by the 3 account lines in builder.html's head.
+71. **Mock tests, a test lost without a word when the browser won't save (loop round 11):** the test page kept
+    going when its storage was full or switched off (rightly), but said nothing, so leaving or reloading lost the
+    test and its answers by surprise; the Problemset and Lessons pages already say so. The test page now says,
+    once, in its existing notice line: "This browser isn't saving your test (its storage is full or switched off),
+    so leaving or reloading the page will lose it." (Not for the form's last choices, which don't matter.) New
+    Chrome test (the first for the mock-test page), at 1280 and 390; it fails without the change. Also cleaned up
+    after my own tests: 3 headless Chromes and a server left by a crashed test run, and 7 old temporary Chrome
+    profiles (about 540 MB) from earlier runs.
+72. **Every page, "Can't sign in right now" waited for a click (loop round 12):** opened without a connection, a
+    page shows that screen with Try again, and stayed there after the connection came back until someone pressed
+    it. It now tries again by itself when the browser is back online (only while that screen shows); if the
+    connection is still down, the screen comes back and waits for the next time. New Chrome test at 1280 and 390;
+    it fails without the change. Looked at and left: if another tab deletes the folder open here, this page goes
+    back to the cards, but Back then needs one extra press (its history entry still names the folder); fixing it
+    would mean moving the history from a storage event, which is riskier than the problem.
+73. **Tests only: two of the three Chrome suites broken by main's redesign work again (loop round 13):** no site
+    change. The lessons suite (16 checks) and the folder-picture suite (9) now pass at 1280 and 390. What had
+    changed: the header has Individual and Teaching tabs; a card shows its first letter when it has no emoji or
+    picture (hidden from screen readers; the button's label is still the name and count); Rename or delete is in
+    the open folder's bar, not on the card; and on hover the card's tools sit over the right half of the picture.
+    Three failures looked like site bugs and were checked by hand: Remove image, dragging a card by its picture,
+    and the folder bar after Back all work (the suite had been editing the wrong folder and dragging too soon).
+    Not done: the by-type suite tests the old "squares" view (#folder-sections), which main's expanded by-type
+    layout removed; it needs rewriting for the new layout, not patching. (These suites live with my other test
+    scripts, outside the repository, like all the Chrome suites in this log.)
+74. **Website build, one damaged render stopped the whole site (loop round 14):** when the build unpacked a
+    lecture's render (its .tar from the release), a file cut short on the way, a damaged manifest.json or one of
+    the wrong shape crashed the publish step, so no part of the website was updated. Each render is now unpacked
+    and checked on its own; one that can't be read is warned about ("render unreadable"), nothing of it is left
+    half unpacked, it shows as waiting, and it renders again on the next run, as a missing render already did.
+    The rest of the site is built as usual. A .tar holding unexpected files is still refused outright. New build
+    test (four kinds of damage) in test_site.py; it fails without the change. Checked: build tests (34), problem
+    checks, and the player, lessons, lesson-problem and Teacher page Chrome suites at 1280 and 390.
+75. **Every page, back at "Create your account" after signing up (loop round 15):** this browser only remembered
+    that it has an account after a sign-in, so someone who had signed up and not yet confirmed the email came
+    back to the sign-up form and had to find Sign in. It now remembers as soon as the confirmation email is sent,
+    so coming back starts at Sign in (which says to confirm the email first, if that's still to do). A browser
+    that never made an account still starts at sign-up. New Chrome test at 1280 and 390; it fails without the
+    change.
+76. **Website build, one damaged result file stopped the whole site (loop round 16):** each render job leaves a
+    small result file; one cut short, or not a result at all, crashed the publish step, so no part of the
+    website was updated. It is now left out with a warning ("… left out: this run's result for it could not be
+    read"): that render isn't counted, the lecture shows as waiting and renders again on the next run, and the
+    rest of the site is built. New build test (three kinds of damage) in test_site.py; it fails without the
+    change. Checked: build tests (35), problem checks, and the player, lessons and Teacher page Chrome suites at
+    1280 and 390.
+77. **Tests only: a new by-type suite for main's folder layout (loop round 17):** no site change. The old suite
+    tested the "squares" view that main removed (see 73); it is replaced by one for the layout main has now: each
+    type that has items under its name and count, in the fixed order (Manim, YouTube, Recordings, Web pages,
+    Problems, Slides); "One list" in the folder's own order; Next and Previous (arrow keys) following what is
+    shown and stopping at the end; the choice kept after a reload; an empty folder's message; and in Developer
+    mode a + per type that opens the item dialog with that type chosen. 6 checks, passing at 1280 and 390, 6 runs
+    clean. Also looked at this round and found sound: the Lectures page with a missing or garbled lecture name,
+    the build's handling of GitHub release errors (it stops with a clear message, on purpose), and the optional
+    moderator-email function in supabase/functions.
+78. **Problemset, a solved or tried mark lost without a word when the browser won't save (loop round 18):** a
+    right answer, a wrong one, or "Yes" / "Not quite" after the model answer marks the problem, but with storage
+    full or switched off the mark was dropped silently and the problem showed as new next time. progress.set()
+    in problemset/problems.js now says whether it saved, and when it didn't the card's own note gets one more
+    sentence: "This browser isn't saving your progress (its storage is full or switched off), so this won't be
+    remembered." No new element: it is the note already under the answer. New Chrome check (3 checks, fails on
+    the old code, passes at 1280 and 390). Not changed: "Show the answer" also records "shown", and that is still
+    dropped quietly, as it has no note of its own to put the sentence in; the mock tests already warn through
+    their own notice. Also found sound this round: the Problemset with bad addresses (?p= unknown, garbled or
+    "toString", ?folder= unknown, HTML in ?topic=, out-of-range filters, a garbled test link). The old
+    round_smoke Chrome check is out of date (it expects the 94 problems of Round 2; the bank has 143 now) and was
+    left as it is.
+79. **Website build, a draft or check crashed on a scenes_excluded that wasn't a list of reasons (loop round 19):**
+    meta.json's "scenes_excluded" (the scenes left out, each with why, as tools/smoke.py writes it) was read
+    without a type check. As a number it stopped a Draft or Check that named a scene with a Python error and no
+    message, and as text its letters counted as scene names (SCENES=O passed the check, then failed at render).
+    It is now checked with the other meta.json values: anything but {"Scene": "why"} (or nothing) makes the
+    lecture a "Problem" with the sentence '"scenes_excluded" must be the scenes left out, each with why, like
+    {"Outro": "it crashes"}, not ...', the same as a wrong "requires", and the rest of the site is still built.
+    Neither lecture uses scenes_excluded today, so nothing changes for them. Tests: three more wrong-type cases,
+    and a draft of a left-out scene (still allowed) and of a bad one (refused with the message); they fail on the
+    old code. Not changed: the desktop app's library (manim-teaching/app/library.py) reads the same value with
+    dict(), which also fails on a wrong type; that is the app's code, not the website's.
+80. **Teacher page, a wrong file was read in full before being refused (loop round 20):** dropping or choosing a
+    file that isn't .py (a video, say) read the whole file into memory first and only then said "Choose a Python
+    (.py) file.", which for a large video takes a while or can stall the tab. The name is now checked before
+    the file is read; the message is the same, and a .py file (in any case) is read as before. New Chrome check
+    (2 checks, fails on the old code, passes at 1280 and 390); the Teacher suite (29) passes at both widths.
+    Merge check (round 20): loop-improvements (16a7b4f) merge-trees cleanly onto main (f2214d9, unchanged
+    since round 10), no conflicts. The first fetch from GitHub was cut off ("Connection reset by peer"); the
+    second worked.
+81. **Lessons, Individual and Teaching, a folder picture that can't be one was only refused at Save (loop round
+    21):** choosing a file that isn't an image (or is over 25 MB) for a folder showed a broken preview, and the
+    reason came only when Save was pressed. It is now said when the file is chosen, in the dialog's own error
+    line, with the same words; the choice is cleared and the preview goes back to the folder's own picture (or
+    none), so Save keeps what was there. Choosing a second picture also let the first preview's address go
+    (it was kept until the page closed). The checks are one function, used at choosing and at Save. The
+    folder-picture Chrome suite has 10 checks now (fails on the old code, passes at 1280 and 390).
+    Test note: in round 18 a test loop that crashed left 12 headless browsers running, and later runs on their
+    ports joined those browsers, with their old cached files, instead of fresh ones. That is how this round's
+    suite first failed. They were stopped and their profiles (2.1 GB) removed; the test driver now refuses a
+    port that already has a browser. Every suite that could have joined one since round 18 was run again on
+    fresh browsers against the current code: folder pictures 10, folders 21, theme 6, progress storage 3, mock
+    test storage 2, lesson problems 12 and the page sweep (no sideways scroll, clean console), all passing at
+    1280 and 390. The "fails on the old code" checks of rounds 18 to 20 ran before then and stand.
+82. **Lessons, Individual and Teaching, a Recording took its title from a file that isn't a video (loop round
+    22):** choosing, say, a .txt for a Recording filled in the item's title from its name, and the reason it
+    can't be used came only at Save. It is now said when the file is chosen ("Choose a video file, such as an
+    .mp4.", the same words as at Save, which still checks), the choice is cleared and the title left alone. A
+    video still fills in an empty title and leaves a typed one. The check is one function for both. New Chrome
+    check, the first for Recording uploads (3 checks: the refusal, the title, and that Save keeps the item and
+    its recording in the browser's database); it fails on the old code and passes at 1280 and 390.
+83. **Study materials, a link change the browser wouldn't keep looked saved (loop round 23):** with storage full,
+    adding, editing or deleting a link closed the dialog and showed the change, with only a passing "Could not
+    save" notice, and a reload brought the old list back. Now, as in the folder and item dialogs, the change is
+    undone and the dialog stays open with "Could not save your changes in this browser." in its error line, so
+    what shows is what is saved and Save can simply be pressed again (no second copy is made). With storage
+    blocked from the start, changes still hold for the visit, as everywhere. New Chrome check, the first for
+    Study materials (3 checks: adding after the last link of its category, editing in place and into another
+    category, deleting, and each of those undone when storage is full); fails on the old code, passes at 1280
+    and 390. Not changed: the Workspace name and the ↑/↓ and drag reordering still only show the passing
+    notice when the save fails; for a reorder the order on screen and the saved one then differ until reload.
+84. **Lessons and Study materials, a move the browser wouldn't keep stayed on screen (loop round 24):** with
+    storage full, moving a folder (← →), an item (↑ ↓) or a link (↑ ↓), or dragging one, showed the new order
+    while the saved one stayed old, so a reload changed the order back. The move is now put back when it can't
+    be saved, so the order on screen is the saved one; the passing notice ("Could not save: this browser's
+    storage is full or blocked.") still says why. Dragging goes through the same two functions as the buttons.
+    With storage blocked from the start, moves hold for the visit, as everything does then. New Chrome check
+    (3 checks: a folder, an item and a link, each put back when storage is full and moved once there is room);
+    fails on the old code, passes at 1280 and 390. Not changed: the Workspace name still only gets the notice.
+85. **Lessons, a new Workspace name the browser wouldn't keep looked saved (loop round 25):** with storage full,
+    "Save name" closed the Workspace dialog and showed the new name in the header and the tab title, and a
+    reload brought the old one back. As in the other dialogs, the name is now put back and the dialog stays
+    open with "Could not save your changes in this browser."; pressing Save name again once there is room
+    works. This was the last Lessons change that ignored a failed save (see 83 and 84). One more check in the
+    storage suite (4 now); it fails on the old code and passes at 1280 and 390.
+86. **Teacher page, GitHub's own failures read like a vague refusal (loop round 26):** when GitHub itself
+    failed (500, 502, 503, 504) the page said "GitHub said: Server Error" or "GitHub answered with an error
+    (502).", which doesn't say whose fault it is or what to do. It now says "GitHub is having trouble right now
+    (error 502). Try again in a few minutes." (lectures/github.js, so also for the lesson problems a teacher
+    adds from the Lessons tab). It doesn't say nothing was changed, as a commit can go through even when GitHub
+    answers 502. New test .github/lectures/test_github.mjs (node, no network: fetch is stood in for), the
+    first for these messages: a rejected token, the hourly and the slow-down limits with their waits, a token
+    without the right, not found, other errors, GitHub's own failures, no connection, a Wi-Fi sign-in page in
+    GitHub's place, and a good answer; 14 checks, failing on the old code at the 500 case. Like
+    test_lecture_file.mjs it isn't run by the workflow; it can be added to it later.
+87. **Problemset, "Show the answer" still lost its mark without a word (loop round 27):** round 18 (entry 78)
+    left this one: showing the answer records the problem as "answer seen", and with storage full that was
+    dropped quietly. The card's note now gets the same sentence as the other marks ("This browser isn't saving
+    your progress ..."), once, after whatever the note said already (a wrong answer's "Not right yet", say);
+    nothing is added when it is kept. The progress Chrome check has 4 checks now; it fails on the old code and
+    passes at 1280 and 390.
+88. **Every page, Decline after a half-done accept left the folder in Curated (loop round 28):** entry 67 left
+    this: when Accept copied a suggested folder in but couldn't mark the suggestion (the connection dropped),
+    pressing Decline declined it and left the copy in Curated (or Public) until someone took it down. The copy's
+    id is now kept when it goes in, and Decline first takes that copy down, then declines; if it is gone already
+    that is fine, and if taking it down fails the error shows and nothing is marked, so Decline or Accept can be
+    pressed again. The page behind drops the folder at once. The accept-retry Chrome check has 3 checks now
+    (fails on the old code: the copy stays), and the test's stand-in for Supabase returns the rows an insert
+    wrote, as the real one does when asked. All the account suites pass at 1280 and 390. Still open from 67:
+    two moderators accepting the same suggestion at the same moment each add a copy (it needs the database to
+    refuse the second, see 69).
+89. **Tests only: the Problemset's rounds suite works again (loop round 29):** no site change. The broad
+    Problemset Chrome check (All problems, the round filter and an odd round in the address, a problem page's
+    round and title, a class folder, a Round 2 mock test and its remembered round, the editor) had stopped at
+    its first step since the bank grew: it expected Round 2's 94 problems numbered 1061 to 1094, and the bank has
+    143 now, Round 2 being 1110 to 1143. It now takes every count, number and folder from the site's own
+    bank.json, so new problems don't break it; it reads only the table's body for the numbers (the header's "#"
+    has the same class), and it now fails, not only prints, on a console error or sideways scrolling. 6 checks,
+    passing twice at 1280 and 390. Also looked at and found sound this round: the Lectures page with its list
+    missing, damaged or offline; a mock-test link with unknown problems, a bad or out-of-range time and a long
+    title; the sign-up checks against the database's own; and the build's reading of a damaged
+    problemset/folders.json. Noted, not changed: on the Problemset, a folder change the browser won't keep is
+    said plainly ("This browser would not save the change") but stays on screen until a reload, where the
+    Lessons tab now puts it back (83 to 85); doing the same there touches every Problemset change.
+90. **The current tab comes back into view when the window changes width (loop round 30):** on a narrow window
+    the header tabs scroll sideways, and on load the page scrolls them so the current tab isn't under the fade
+    at the right. Turning a phone or narrowing a desktop window after the page had loaded left it there (on the
+    Problemset at 390 wide the tabs stayed at the start, the current tab hidden). js/nav.js now does the same
+    scrolling again when the header gets narrower or wider; a change of height only (a phone's address bar
+    sliding away) still just updates the fades, so tabs scrolled by hand stay where they are. New Chrome check
+    (6 checks: narrowing from 1280 to 390 on several pages, a height-only change, the fades), failing on the old
+    code. The build tests, the lecture-file and GitHub checks, and the theme, accounts, account menu, race,
+    Model builder, Lessons, Problemset rounds, Teacher page and sideways-scroll and console suites pass at 1280
+    and 390. Every-10-rounds merge check: loop-improvements (674d69f) still merge-trees cleanly onto main
+    (f2214d9, unchanged since round 20); no conflicts.
+91. **The Problemset no longer says "Added" or "Saved" over the warning that nothing was kept (loop round 31):**
+    when the browser wouldn't store a change to your folders or problems (storage full or switched off), the
+    page showed "This browser would not save the change" and at once covered it with the plain message:
+    "Added to “Mine”.", "Took … out of this folder.", "Deleted …", or "Saved “…” in this browser." for a problem
+    that wasn't saved; deleting a folder from its own page lost the warning entirely. Those messages now carry
+    the warning (and are shown as a problem), and a problem written but not kept says "“…” is on this page, but
+    this browser would not save the change (…)". A teacher's publish or delete on GitHub that changes nothing
+    in this browser keeps its plain message. New Chrome check (4 checks: add to a folder and to a new folder,
+    take out, delete a folder, write a problem, each with storage full, then with storage working), failing on
+    the old code. The build tests, the lecture-file, GitHub and problem checks, and the progress, storage,
+    lesson-problem, theme, header-tab, Problemset rounds and sideways-scroll and console suites pass at 1280
+    and 390. Not fixed:
+    - Two older broad Problemset suites (the Problemset and mock-test suite, and the Lessons tab's practice
+      list) stop at their first checks since the bank grew from 60 problems and 3 class folders to 143 and
+      many more, as the rounds suite did (89); they test nothing until rewritten to read the bank.
+    - At 390 wide in Edit mode, a folder of yours holding both a bank problem and one of your own problems is
+      9px wider than the window (its tools column, "↑↓ Edit Remove", is 148px), so the page scrolls sideways a
+      little. Fixing it changes the table's layout (letting the tools wrap, or a narrower column), so it is
+      left for a layout change.
+92. **Lesson items and their practice problems work with storage blocked, as the rest of the Lessons tab does (loop
+    round 32):** when the browser blocks storage from the start, the tab says "changes won't be kept" and lets every
+    change hold for the visit: folders, materials, the workspace's name, reordering, deleting. Two places missed
+    that rule and refused instead. The item dialog said "Could not save your changes in this browser." for every
+    item (a slide, a YouTube video, a web page, a lecture, a problem), so nothing could be added or changed at all,
+    and a Manim lesson's "Add problems" and "Remove" said "This browser would not save the change". Both now hold
+    for the visit. An item with a new upload is still refused when storage is blocked, as before: its recording
+    would stay in the browser's file storage with no item to use it, as unused recordings are only cleared after a
+    reset or an import. When storage works but a save fails (full), both are still refused and undone. New Chrome
+    check (4 checks: a lecture lesson added, a problem added and removed with storage blocked, an upload refused
+    with nothing left stored, a problem refused with storage full and then kept), failing on the old code; with only
+    the item fix it fails at adding the problem. Not fixed: a lesson keeps at most 100 added problems and drops the
+    rest without a word ("Added 10 problems" when only 5 fit); 100 is more than the lesson list is meant for, so it
+    is left.
+93. **The build no longer publishes a lecture the player can't play (loop round 33):** before putting a render on
+    the website, the build checks its manifest.json and sends a damaged one back to be rendered again. It let three
+    shapes through that the player can't use: no slides, no qualities, or a quality without the folder of its clips.
+    Such a lecture appeared in the list, and its player (checked in Chrome) stopped on a script error with nothing
+    to play (no slides, no qualities) or said "This slide could not be loaded. Check the connection and try again."
+    for every slide (no folder), which blames the connection. A render always has at least one slide and one
+    quality, each with its folder, so these are now treated as damaged, like a manifest that isn't JSON: the lecture
+    waits for a new render and the rest of the site is built. The build test for damaged renders has the three new
+    cases (failing on the old build) and builds each from a good manifest. The build tests, the lecture-file, GitHub
+    and problem checks, and the player, Teacher page, Lessons and sideways-scroll and console suites pass at 1280
+    and 390. Also looked at and found sound this round: every page with the browser's storage blocked (each shows
+    the same content as with it working, the console stays clean, and the Lessons tab says changes won't be kept),
+    and the Teacher page's sign-in and refresh when GitHub fails.
+94. **The Problemset's list from a link shows each problem once and says what it left out (loop round 34):** a list
+    given in the address (?set=…&title=…, which the Lessons tab's practice problems and the mock test's results link
+    to) showed a problem twice if the link named it twice, and silently dropped problems taken out of the bank since
+    the link was made, while the test page, given the same link, takes each problem once and says how many were left
+    out. The list now does the same: each problem once (and once in its "Test yourself" link), and below the table,
+    in the same quiet line the page uses when none are left, "One problem of this list is no longer in the bank and
+    is left out." (or how many). New Chrome check (3 checks), failing on the old code. The build tests, the
+    lecture-file, GitHub and problem checks, and the Problemset storage, progress, rounds, lesson-problem, theme,
+    header-tab and sideways-scroll and console suites pass at 1280 and 390.
+95. **No 404 in the console for a link to a lecture that isn't on the website (loop round 35):** the Problemset's
+    page for a lecture's problems (?lecture=<name>) asked for the lecture's manifest before looking the lecture up,
+    so a link to one that isn't there (taken off the website, mistyped, or ?lecture= left empty) put "Failed to load
+    resource: 404" in the console, though the page said the right thing ("There is no such lecture on the
+    website."). It now asks only for a lecture in the website's list. New Chrome check (2 checks: three such links
+    with a clean console, and a real lecture still titling its sections from its manifest), failing on the old code.
+    The build tests, the lecture-file, GitHub and problem checks, and the Problemset storage, progress, rounds,
+    list-from-a-link, lesson-problem, theme, header-tab and sideways-scroll and console suites pass at 1280 and 390.
+    Also tried, and found sound: odd addresses on every Problemset view, the mock-test page and the player (a
+    problem, folder or round that doesn't exist, a slide past the end or below 1). Left: the player's own page for a
+    lecture that isn't there still shows a 404 in the console, as that is how it finds out (asking the list first
+    would slow every lecture's start).
+96. **Tests only: the two broad Problemset suites work again (loop round 36):** no site change. The Problemset and
+    mock-test suite (42 checks: folders, answering, hints, progress, own problems and folders, the player's links,
+    mock tests by number, by time and by lecture, finishing, timing out, saving in the background, the Teacher
+    page's problem panel, class folders, publishing problems to the bank with their numbers, and damaged saved data)
+    and the Lessons tab's practice-list suite (9 checks), noted in 91 as stopping at their first check since the
+    bank grew, now take the class folders, the counts, the last problem number and a topic with no hardest-level
+    problem from the site's own bank.json, so new problems and folders don't break them. Both pass at 1280 and 390
+    on the current code, which also checks round 31's change on the paths it hadn't been tried on (a teacher
+    publishing a problem with storage working).
+97. **A lesson no longer says it added problems it couldn't keep (loop round 37):** a Manim lesson keeps up to 100
+    practice problems of its own (beside its lecture's), and "Add problems" past that kept the first ones and
+    dropped the rest while saying "Added 10 problems to this lesson." (noted in 92). Adding more than fit is now
+    refused in the dialog, with what to do: "A lesson keeps up to 100 problems of its own; untick 1 problem or take
+    some out of the lesson first.", and nothing changes; up to the limit they are all added and kept. The limit is
+    now one setting in js/app.js that the practice list reads. New Chrome check (2 checks: 3 more than fit refused,
+    2 that fit added), failing on the old code. The build tests, the lecture-file, GitHub and problem checks, and
+    the Lessons, the three practice-list (broad, storage blocked, this one), lesson-problem, folders, item types,
+    recordings, materials, storage, folder picture, theme, accounts, refusals, password-reset and header-tab suites
+    and the sideways-scroll and console check pass at 1280 and 390.
+98. **A lecture's sections get their titles back after the website fails once (loop round 38):** the Problemset (a
+    lecture's problems, a problem's "In lectures", the Teacher panel's section choice) and the Lessons tab's
+    practice list read a lecture's manifest for its section titles, each with its own copy of the same code. Both
+    asked again after a lost connection, but an error from the website (500, 503) was kept as "no manifest" until a
+    reload, so the sections stayed "After section 6" with no "Watch this part" link. The one copy is now in
+    problemset/problems.js, used by both, and asks again after such an error too; a lecture without a manifest (404)
+    or with a damaged one is still not asked twice. New Chrome check (2 checks: an error 503, then a lost
+    connection, each followed by the titles coming back on the next page drawn), failing on the old code at the 503.
+    The build tests, the lecture-file, GitHub and problem checks, and the Problemset (the broad suite and its
+    storage, progress, rounds, list-from-a-link and lecture-page checks), mock test storage, the three practice-list
+    suites, lesson-problem, Lessons, theme, header-tab and sideways-scroll and console suites pass at 1280 and 390.
+    Left: the mock test's results read the manifests on their own, once, to link each topic to the section that
+    teaches it; after a failure there they link to the lecture's start.
+99. **A mock test's results get their section links after the website fails once (loop round 39):** the results link
+    each weak topic to the lecture section that teaches it ("Watch “Closed form”"), from the lecture's manifest.
+    They read the manifests with their own copy of the code, once a page, so after a failure (offline, an error 503)
+    every such link went to the lecture's start until a reload (left in 98). They now use the shared code from 98
+    and ask again for the manifests not had yet whenever the results are drawn again (marking a written answer,
+    coming back to them), so the links point to the sections once the website answers. New Chrome check (2 checks:
+    "Watch the lecture" while the website fails, then the section after marking an answer), failing on the old code.
+    The build tests, the lecture-file, GitHub and problem checks, and the Problemset and mock-test suite (42), the
+    manifest, lecture-page, list-from-a-link, storage, progress, rounds, lesson-problem, practice-list, Lessons,
+    theme, header-tab and sideways-scroll and console suites pass at 1280 and 390.
+100. **A new version of a lecture keeps its practice problems (loop round 40):** uploading a lecture over one
+    already on the site (Teacher page, "Replace and render") wrote a new meta.json from the file and the form, so
+    the practice problems attached to it from the Teacher page, the Problemset or Lessons were dropped without a
+    word, from the player's "Practise this part" and the Problemset's list for the lecture. The page now reads the
+    lecture's meta.json on GitHub just before such an upload (so problems attached since the page was opened count
+    too) and keeps its "problems" list; everything else comes from the new version, as before. An exported lecture
+    that brings its own list keeps it only for a new lecture, or over one with no list. The question before
+    replacing now ends "its practice problems stay." If GitHub can't be reached for that read, the upload stops with
+    "Could not reach GitHub. Check the internet connection." and nothing is committed. New lecture-file checks (in
+    test_lecture_file.mjs) and a new Chrome check (2 checks: a replacing upload after a problem was attached on
+    GitHub, a new lecture, and a dropped connection), each failing on the old code. The build tests, the
+    lecture-file, GitHub and problem checks, and the Teacher page (29), file-pick, player, Lessons, sideways-scroll
+    and console and blocked-storage suites pass at 1280 and 390. Not changed: a problem pinned to a section keeps
+    its section number, so if the new version has different sections it may sit after another one; the Teacher
+    page's Problems shows that and lets it be moved. Every-10-rounds merge check: loop-improvements still
+    merge-trees cleanly onto main (f2214d9, unchanged since round 30), with no conflicts.
+101. **Teacher page, a remembered sign-in the browser wouldn't keep (loop round 41):** with "Remember on this
+    computer" ticked and this browser's storage full, the sign-in was kept nowhere and nothing said so: a reload or
+    the next visit started signed out, and the Problemset and Lessons tabs (which use the Teacher page's sign-in to
+    attach problems) couldn't find it. It is now kept for the tab instead, so reloading and the other tabs in it
+    still work, and the message line under the sign-in says "This browser could not remember the sign-in on this
+    computer (its storage is full or switched off), so it lasts until this tab is closed." With storage switched off
+    altogether it says the sign-in lasts until the page is reloaded or left. A sign-in kept as asked says nothing,
+    as before. The repository and test-server address fall back the same way. New Chrome check (3 checks: kept as
+    asked, storage full with a reload and the Problemset finding the sign-in, nothing kept), failing on the old
+    code. The build tests, the lecture-file, GitHub and problem checks, and the Teacher page (29), upload (round
+    40), file-pick, player, Lessons, sideways-scroll and console and blocked-storage suites pass at 1280 and 390.
+102. **A damaged list of lectures no longer stops the Problemset (loop round 42):** the Problemset, the mock tests
+    and a lesson's practice problems read the website's list of lectures (lectures/rendered/index.json) with one
+    shared function that used it as it came. A list that is still JSON but not a list, or has entries without a
+    name, left the Problemset blank ("lectures.filter is not a function" in the console). The shared function now
+    tidies it as the Lessons tab's own copy already did: anything but a list counts as no lectures, an entry needs a
+    proper folder name, a missing title becomes the folder name, and a lecture's problems are kept only when they
+    name a problem (a section that isn't a whole number counts as the whole lecture). A good list reads as before.
+    New Chrome check (3 checks: a list that is an object, one that is a text, and one with odd entries, each opening
+    the Problemset, a lecture's list, the mock-test form and a lesson's practice problems with a clean console),
+    failing on the old code. The build tests, the lecture-file, GitHub and problem checks, and the Problemset and
+    mock-test suite (42), the practice-list (9), results, manifest, lecture-page, list-from-a-link, storage,
+    progress, lesson-problem, Lessons, theme, header-tab, rounds, blocked-storage and sideways-scroll and console
+    suites pass at 1280 and 390. Not fixed: once in the full run, the progress suite at 390 stopped at its last
+    check with a console line it didn't print; it then passed ten times in a row (three of them beside the
+    Problemset suite), and now prints that line if it happens again.
+103. **A damaged list of lectures no longer stops the Lectures page or the player (loop round 43):** the same list
+    as round 42 (lectures/rendered/index.json) is read by the Lectures page for its cards and by the player for a
+    lecture's practice problems and its link to the code. Used as it came, a list that wasn't one stopped every
+    lecture's player ("index.find is not a function"; the page stayed on its header), and an entry that wasn't an
+    object stopped the cards. Both now tidy it as the other tabs do: anything but a list counts as no lectures, an
+    entry needs a proper folder name, and on a card a missing title becomes the folder name while a wrong author,
+    slide count, length, description or picture is left out instead of showing "undefined". In the player, a
+    practice problem must name a problem, and the code link must be a web address (a "javascript:" one is not
+    linked). A good list shows as before. New Chrome check (4 checks: a list that is an object, a text, odd entries,
+    and a good list), failing on the old code. The build tests, the lecture-file, GitHub and problem checks, and the
+    player (17), file-pick, Lessons, damaged-list (round 42), theme, header-tab, blocked-storage and sideways-scroll
+    and console suites pass at 1280 and 390. Seen once while testing the old code: the Google Fonts stylesheet timed
+    out on this machine's connection and was logged in the console; that is outside the site and is likely what
+    round 42's one unexplained console line was.
+104. **Tests only: the build's tidying of a lecture's practice problems (loop round 44):** no site change. meta.json
+    is edited by hand as well as by the website, and the build already tidies its "problems" list (a section that is
+    true or false, negative, a fraction or a text counts as the whole lecture; an entry that names no problem is
+    left out and reported; a "problems" that isn't a list gives none and is reported), but no build test covered it.
+    New build test (test_site.py, now 36): all of those cases, the four warnings, and the not-a-list warning; it
+    fails if the true-or-false check is taken out. Also checked this round and found sound: the website only
+    publishes a manifest that has a list of sections (round 33), so the pages that read one can rely on it; new
+    folders and problems always get a valid id, even from a name with no letters. The build tests, the lecture-file,
+    GitHub and problem checks, and the sideways-scroll and console suite pass at 1280 and 390.
+105. **Teacher page, a double click on Render again rendered the lecture twice (loop round 45):** the button stayed
+    live while the page asked GitHub to start the render, so a double click sent two requests; the workflow queues
+    the second behind the first, so the same lecture was rendered twice, at the cost of the Actions minutes of a
+    whole render. The button is now off while GitHub is asked, and works again if it can't be reached (with the
+    usual "Could not reach GitHub. Check the internet connection."). It is not kept off while the lecture renders:
+    if GitHub never starts the run (Actions switched off, say), the page keeps that lecture at "Rendering…" with no
+    Close, even after a reload, and Render again would then never come back. New Chrome check (2 checks: a double
+    click asks once, and the button after a dropped connection), failing on the old code. The build tests, the
+    lecture-file, GitHub and problem checks, and the Teacher page (29), upload (40), sign-in (41), file-pick,
+    player, Lessons, blocked-storage and sideways-scroll and console suites pass at 1280 and 390. Not fixed, for
+    later rounds: that stuck "Rendering…" when GitHub never starts the run (the run box says so after 1½ minutes but
+    can't be closed), and Delete, which also stays live while its commit is made (its question comes first, so it
+    takes a second confirmed click).
+106. **Teacher page, a render GitHub never starts can be closed (loop round 46):** the box that follows a run (after
+    an upload, a Save or Render again) only offered Close once the run had ended. When GitHub never started it
+    (Actions switched off, say) or kept failing to answer about it, the box said so ("has not started the render
+    after 1½ minutes", "… Trying again…") but stayed for good, asking GitHub every few seconds, also after a reload.
+    Close now shows in those two cases too, with the same button; it stops the asking, forgets the run for the tab,
+    and the lecture's row no longer says "Rendering…". A run that is going still has no Close until it ends, as
+    before. New Chrome check (3 checks: a run never started, closed after the 1½ minutes and not followed again
+    after a reload; a run GitHub can't be asked about; a normal run), failing on the old code. The build tests, the
+    lecture-file, GitHub and problem checks, and the Teacher page (29), upload (40), sign-in (41), double-click
+    (45), file-pick, player, Lessons, blocked-storage and sideways-scroll and console suites pass at 1280 and 390. A
+    correction to entry 105: after a reload the row went back to its usual state; it was the run box that stayed,
+    not "Rendering…". Still open from 105: Delete stays live while its commit is made.
+107. **Teacher page, Delete asked again while it was deleting (loop round 47):** after "Delete …?" was answered, the
+    button stayed live while the commit was made, so a second click asked again and, if confirmed, sent a second
+    delete. It is now off from the answer until the commit is made (the row then goes) and works again if the commit
+    fails (with the usual "Could not reach GitHub. Check the internet connection."). This was the last item left
+    open in 105. New Chrome check (2 checks: two clicks ask once and make one commit; a dropped connection), failing
+    on the old code (it asked twice). The build tests, the lecture-file, GitHub and problem checks, and the Teacher
+    page (29), upload (40), sign-in (41), double-click (45), stuck-run (46), file-pick, player, Lessons,
+    blocked-storage and sideways-scroll and console suites pass at 1280 and 390.
+108. **Teacher page, Export packed the lecture as the page last read it (loop round 48):** "Download as one .py
+    file" (a lecture's Details) took the list of files from the last Refresh and the lecture's details from then
+    too, so a change made on GitHub since (a new title, a new file, problems attached from the Problemset or
+    Lessons) was missing or out of date in the download, and a file changed since came in its old version. Export
+    now reads the lecture from GitHub when it is pressed ("Reading the lecture from GitHub…", then the file count as
+    before), its support packages too. If GitHub can't be reached it says so and the button works again. New Chrome
+    check (2 checks: a new title, file and problem list made on GitHub after the page opened are all in the export;
+    a dropped connection), failing on the old code. The build tests, the lecture-file, GitHub and problem checks,
+    and the Teacher page (29, with the export the desktop app imports), upload (40), sign-in (41), double-click
+    (45), stuck-run (46), double-delete (47), file-pick, player, Lessons, blocked-storage and sideways-scroll and
+    console suites pass at 1280 and 390.
+109. **Teacher page, Problems could take out problems attached since the page was opened (loop round 49):** the
+    Problems editor started from the list read at the last Refresh, and Save wrote that list back, so a problem
+    attached in the meantime from the Problemset or Lessons tab (or by another teacher) was taken out of the lecture
+    without a word. Problems now opens with the list on GitHub at that moment, and Save checks it again: if it has
+    changed while the editor was open, nothing is saved and the page says "This lecture’s problems were changed on
+    GitHub since you opened them (…), so yours were not saved. Press Cancel, then open Problems again to see the new
+    list." If GitHub can't be reached when Problems opens, it says so. New Chrome check (3 checks: a problem
+    attached on GitHub after the page opened is shown and kept by Save; a change made while the editor is open is
+    not saved over; a dropped connection), failing on the old code. The build tests, the lecture-file, GitHub and
+    problem checks, and the Teacher page (29), upload (40), sign-in (41), double-click (45), stuck-run (46),
+    double-delete (47), export (48), file-pick, player, Lessons, blocked-storage and sideways-scroll and console
+    suites pass at 1280 and 390. In the full run, three suites at 1280 (file-pick, Lessons and blocked-storage)
+    failed once with "tailwind is not defined", the styling script the pages load from the internet not arriving;
+    none of them touches the changed code, and all three passed when run again. Not fixed: Edit has the same
+    weakness for a lecture's title, author, description, quality and "on the website": it starts from the last
+    Refresh and saves those fields, so a title changed on GitHub since would be put back.
+110. **The loop stopped here, after round 49 (as asked):** no site change. Final merge check: main is now be11449
+    (pull request #16 brought small-improvements in, up to 5578d48), and loop-improvements (94e088f, rounds 1–49 on
+    top of 5578d48) merge-trees cleanly onto it, with no conflicts. Still open, for later: Edit on the Teacher page
+    starting from the last Refresh (109); Back needing an extra press after another tab deletes the open folder; two
+    moderators accepting the same suggestion each adding a copy; the 390-wide Edit-mode folder that is 9px too wide
+    (91); test_lecture_file.mjs and test_github.mjs not yet run by the workflow.
+111. **Signed in, every page was slow to appear (asked for after the loop):** each page stayed hidden until Supabase
+    had answered for the profile and then, separately, for whether the account is a moderator, about two round trips
+    (0.6 to 2 s) on every page and tab switch; the Lessons pages then fetched the shared folders twice in a row, and
+    a moderator's badge fetched every open suggestion with its folder. Fixed on small-improvements (73b6230) and
+    merged here: the browser remembers the profile it last saw (prep.account.me, cleared on sign-out), so a page
+    shows as soon as the session is found (about 50 ms instead of 650 ms with 300 ms requests); the two checks run
+    together and their answer wins (renamed, no longer a moderator, profile gone); a lost connection then keeps the
+    page; the badge asks only for ids; the shared folders load once; whenBody keeps its order. Also removed
+    refreshCount, no longer used. Tests: account_cache_test (new, 8 steps, fails on the old code), accounts_test
+    (its offline step now checks both cases), and a probe with the real supabase-js. Not fixed: pages still wait for
+    the supabase-js library and Tailwind's CDN on a first visit.
+112. **Accounts are optional (asked for):** pages show at once for everyone, with a round Sign in button (a person
+    outline) where the initials go once signed in; the sign-in screen opens from it, and Continue without an account
+    or Escape goes back (a new password from a reset link is still asked for). Signing out returns to the page.
+    Without an account the shared folders show and Suggest a lesson / Suggest a change / Suggest to Curated go
+    anonymously (the dialog and the thank-you say so); + Public asks to sign in first. Moderators see “Anonymous (no
+    account)”; accepting an anonymous folder puts it in under the moderator. supabase/schema.sql: everyone reads
+    shared_folders; suggestions.author may be null; anon may insert suggestions, which get no author whatever they
+    send; at most 30 anonymous suggestions an hour in all (a clear message past that). notify-moderators handles
+    anonymous ones. Tests: anon_test (new, 9 steps, fails on the old code), the schema on PGlite (over the old one,
+    twice, and fresh), accounts_test, account_cache_test and known_test updated. Needs: schema.sql run again in
+    Supabase.
+113. **Settings in the account menu (asked for):** Profile (full name, username, role), Email (a link to the new
+    address; the current password first) and Password (the current one first). A new username shows on folders
+    shared before (a trigger in schema.sql), and only those three profile columns can be changed. Also fixed: in a
+    moderator's Suggestions, a suggested folder's items showed as “[object HTMLLIElement],…”: account.js's el()
+    didn't take lists. Tests: settings_test (new, 6 steps), schema checks for the profile rules. Not added: deleting
+    an account (it needs a database function that removes the auth user; logged as an idea).
+114. **Problemset and Lectures went missing on the live site (asked about):** not the code. Each push to main runs
+    two deployments: the Lectures workflow (the built site, with problems/bank.json and the rendered lectures) and
+    GitHub's own “pages build and deployment” (the branch as it is, without them). On 22 Dec at 16:44 the second
+    finished last and replaced the first. Fix, in the repository's settings: Pages → Source → GitHub Actions, then
+    run the Lectures workflow on main again.
 
 ## Ideas for bigger or visible changes (not made)
+
+- Individual and Teaching start from a copy of the Lessons template (Start here, Neural networks, …), so a new
+  visitor's "My lessons" is the site's own lessons, and + Public could republish them under their username.
+  Starting Individual empty (and Teaching with its own template) would be clearer, but it changes what a first
+  visit shows, so it is left for a decision.
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
   the fixed file into `manim-teaching/`.
@@ -493,3 +1012,5 @@ not be fixed. This file stays in the repository; the website build leaves it out
   Keeping floats apart (a small wrapper for float values, read by num() and refused by intArg() with "use //
   or int()") would catch this common mistake, but it touches every place the checker reads a number, so it
   wants its own set of checker tests first.
+- Deleting an account from Settings: a `delete_my_account()` database function (security definer, removing the
+  auth user, whose profile and shared folders go with it) and a confirm in Settings.

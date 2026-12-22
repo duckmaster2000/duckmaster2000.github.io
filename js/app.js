@@ -34,7 +34,7 @@
   function groupFolders(key) { return ws.folders.filter(function (f) { return groupOf(f) === key; }); }
 
   // Accounts (js/account.js). In the Lessons and Teaching tabs, Curated and Public also show the folders shared
-  // with everyone signed in (Supabase): read from there, after this browser's own, and never saved with them.
+  // with everyone (Supabase): read from there, after this browser's own, and never saved with them.
   var ACCOUNT = window.PREP_ACCOUNT || { configured: false };
   var SHARED_SPACE = SPACE.id === 'teaching' ? 'teaching' : SPACE.id === 'lessons' ? 'lessons' : null;
   var shared = [];
@@ -54,6 +54,7 @@
   // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
   var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
   var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
+  var MAX_LESSON_PROBLEMS = 100;                    // the problems a Manim lesson adds to its lecture's own
   // A folder's picture: an emoji (any short text), or an image made small and kept as a data: address, so it is
   // saved and exported with the lessons.
   var FOLDER_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/;
@@ -315,7 +316,7 @@
           // practice problems added to this lesson (bank ids), besides the ones the lecture itself has
           item.problems = [];
           list(raw.problems).forEach(function (pid) {
-            if (typeof pid === 'string' && PROBLEM_ID.test(pid) && item.problems.indexOf(pid) === -1 && item.problems.length < 100) item.problems.push(pid);
+            if (typeof pid === 'string' && PROBLEM_ID.test(pid) && item.problems.indexOf(pid) === -1 && item.problems.length < MAX_LESSON_PROBLEMS) item.problems.push(pid);
           });
         } else if (raw.type === 'problem') {
           if (typeof raw.problem !== 'string' || !PROBLEM_ID.test(raw.problem)) return;
@@ -577,7 +578,7 @@
           )
         ));
       });
-      // shared with everyone signed in: by whom; its owner and the moderators can take it down
+      // shared with everyone: by whom; its owner and the moderators can take it down
       others.forEach(function (folder) {
         var count = itemCount(folder) + (folder.shared.author ? ' · @' + folder.shared.author : '');
         grid.append(el('div', { class: 'folder-card is-shared', 'data-id': folder.id },
@@ -656,6 +657,22 @@
     return { folder: { name: folder.name, emoji: folder.emoji, image: folder.image, items: items }, dropped: dropped };
   }
 
+  // How many bytes the database counts for a folder (its JSON as Postgres writes it back: a space after each : and
+  // , between items). It takes under 2,000,000 (supabase/schema.sql); over that, nothing is sent.
+  var MAX_SHARED_BYTES = 2000000;
+  function storedSize(v) {
+    var commas = 0;
+    (function walk(x) {
+      if (Array.isArray(x)) { if (x.length) commas += x.length - 1; x.forEach(walk); }
+      else if (x && typeof x === 'object') {
+        var keys = Object.keys(x).filter(function (k) { return x[k] !== undefined && typeof x[k] !== 'function'; });
+        if (keys.length) commas += 2 * keys.length - 1;     // a : for each key, a , between them
+        keys.forEach(function (k) { walk(x[k]); });
+      }
+    })(v);
+    return new Blob([JSON.stringify(v)]).size + commas;
+  }
+
   function canRemove(folder) {
     return !!(folder.shared && ACCOUNT.user && (folder.shared.owner === ACCOUNT.user.id || ACCOUNT.moderator));
   }
@@ -670,7 +687,13 @@
   // kind: 'publish' (into Public), 'curated' or 'public' (a suggestion for that part), 'change' (to Curated).
   function openShareDialog(kind, group) {
     if (!ACCOUNT.configured) { toast('Accounts aren’t set up on this site yet, so nothing can be shared or suggested.'); return; }
-    if (!ACCOUNT.user) { toast('Sign in first.'); return; }
+    // Public shows who added a folder, so that needs an account; a suggestion can go without one, anonymously
+    if (kind === 'publish' && !ACCOUNT.user) {
+      if (ACCOUNT.signIn) ACCOUNT.signIn('Sign in to add a folder to Public: it shows there with your username.');
+      else toast('Sign in first.');
+      return;
+    }
+    var signed = !!ACCOUNT.user;
     var space = targetSpace(group);
     var where = SPACE_NAMES[space];
     var noun = space === 'teaching' ? 'teaching material' : 'lesson';
@@ -682,18 +705,21 @@
       none = 'Curated as a whole';
       needMessage = true;
       title = 'Suggest a change to Curated';
-      lead = 'Tell the moderators what to fix, add or take out. They see your name and email, so they can reply.';
+      lead = 'Tell the moderators what to fix, add or take out. ' + (signed
+        ? 'They see your name and email, so they can reply.'
+        : 'You aren’t signed in, so it is sent anonymously and they can’t reply.');
       submitLabel = 'Send to moderators';
       folderLabel = 'Which folder';
     } else {
       choices = individualFolders(space).filter(function (f) { return f.items.length; });
       if (kind === 'publish') {
         title = 'Add to Public in ' + where;
-        lead = 'Everyone signed in will see a copy of the folder in ' + where + ' → Public, with your username. Your own folder stays here; changes to it later aren’t copied.';
+        lead = 'Everyone will see a copy of the folder in ' + where + ' → Public, with your username. Your own folder stays here; changes to it later aren’t copied.';
         submitLabel = 'Add to Public';
       } else {
         title = 'Suggest ' + (noun === 'lesson' ? 'a lesson' : 'teaching material') + ' for ' + (kind === 'public' ? 'Public' : 'Curated');
-        lead = 'It goes to the moderators, who can add it to ' + where + ' → ' + (kind === 'public' ? 'Public' : 'Curated') + '. They see your name and email.';
+        lead = 'It goes to the moderators, who can add it to ' + where + ' → ' + (kind === 'public' ? 'Public' : 'Curated') + '. ' +
+          (signed ? 'They see your name and email.' : 'You aren’t signed in, so it is sent anonymously.');
         submitLabel = 'Send to moderators';
         if (!inIndividual) none = 'None: I’ll describe it below';
       }
@@ -751,6 +777,7 @@
       if (chosen && kind !== 'change') {
         copy = shareable(chosen);
         if (!copy.folder.items.length) return fail('Nothing in “' + chosen.name + '” can be shared: recordings saved in this browser stay in it.', select);
+        if (storedSize(copy.folder) >= MAX_SHARED_BYTES) return fail('That folder is too big to send (the limit is about 2 MB). Split it into smaller folders and try again.', select);
       }
       setBusy(dialog.querySelector('form'), true);
       submit.textContent = 'Sending…';
@@ -760,21 +787,23 @@
       done.then(function () {
         dialog.close();
         var note = copy && copy.dropped ? ' (' + copy.dropped + (copy.dropped === 1 ? ' recording' : ' recordings') + ' saved in this browser stayed out.)' : '';
-        toast(kind === 'publish' ? '“' + chosen.name + '” is in ' + where + ' → Public.' + note : 'Sent to the moderators. Thank you!' + note);
+        toast(kind === 'publish' ? '“' + chosen.name + '” is in ' + where + ' → Public.' + note
+          : (signed ? 'Sent to the moderators. Thank you!' : 'Sent to the moderators, anonymously. Thank you!') + note);
       }, function (err) { fail(err.message); });
     });
   }
 
   // The shared folders of this tab, as folders of this page (normalize() cleans them like any other). Their ids
   // start with s, so they never meet this browser's own.
-  var loading = null, loadAgain = false;
+  var loading = null, loadAgain = false, loadFailed = false;
   function loadShared() {
     if (loading) { loadAgain = true; return loading; }      // one at a time; asked again meanwhile: once more after
-    if (!SHARED_SPACE || !ACCOUNT.configured || !ACCOUNT.user) {
+    if (!SHARED_SPACE || !ACCOUNT.configured) {
       if (shared.length) { shared = []; afterShared(); }
       return Promise.resolve();
     }
     loading = ACCOUNT.listShared(SHARED_SPACE).then(function (rows) {
+      loadFailed = false;
       shared = [];
       rows.forEach(function (row) {
         if (!row || !row.folder || typeof row.id !== 'string') return;
@@ -788,6 +817,7 @@
       });
       afterShared();
     }, function (err) {
+      loadFailed = true;         // tried again when the connection comes back
       toast('Couldn’t load the shared folders: ' + err.message);
     }).then(function () {
       loading = null;
@@ -1029,10 +1059,13 @@
     var api = {
       item: item,
       dev: isDev() && !(folder && folder.shared),
+      maxProblems: MAX_LESSON_PROBLEMS,
+      // False, and undone, when the save fails. With storage blocked from the start the change holds for
+      // this visit, as every other change on the tab does (the page has said nothing is kept).
       setProblems: function (ids) {
         var backup = item.problems;
-        item.problems = ids.slice(0, 100);
-        if (save()) return true;
+        item.problems = ids.slice(0, MAX_LESSON_PROBLEMS);
+        if (save() || !storageWorks) return true;
         item.problems = backup;
         return false;
       }
@@ -1301,8 +1334,9 @@
     var next = ids.map(findFolder).filter(function (f) { return f && groupOf(f) === key; });
     if (next.length !== mine.length) return;
     var others = ws.folders.filter(function (f) { return groupOf(f) !== key; });
+    var before = ws.folders;
     ws.folders = others.concat(next);   // save() puts the parts back in order
-    save();
+    if (!save() && storageWorks) ws.folders = before;   // not kept (save() has said so): back as saved
     renderOutline();
     renderViewer();
   }
@@ -1328,8 +1362,9 @@
       if (ids.indexOf(it.id) !== -1) { byId[it.id] = it; places.push(k); }
     });
     if (places.length !== ids.length) return;
+    var before = folder.items.slice();
     ids.forEach(function (id, k) { folder.items[places[k]] = byId[id]; });
-    save();
+    if (!save() && storageWorks) folder.items = before;   // not kept (save() has said so): back as saved
     renderOutline();
     renderViewer();
   }
@@ -1473,7 +1508,7 @@
     while (j >= 0 && j < list.length && list[j].category !== list[i].category) j += dir;
     if (j < 0 || j >= list.length) return;
     var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
-    save();
+    if (!save() && storageWorks) { list[j] = list[i]; list[i] = tmp; }   // not kept (save() has said so): back as saved
     renderMaterials();
   }
 
@@ -1777,11 +1812,16 @@
     field(itemForm, 'embed').checked = !!(href && pageEmbed(href).known);
   });
 
-  // Fill in the title from the file name if it is still empty.
+  // A file that isn't a video is refused when it is chosen (Save says it too); a video fills in the title from
+  // its name if that is still empty.
+  function notVideo(file) { return !!(file.type && file.type.indexOf('video/') !== 0); }
   field(itemForm, 'videoFile').addEventListener('change', function () {
     var file = this.files && this.files[0];
+    if (!file) return;
+    if (notVideo(file)) { this.value = ''; showError(itemForm, 'Choose a video file, such as an .mp4.'); return; }
+    showError(itemForm, '');
     var title = field(itemForm, 'title');
-    if (file && !title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
   });
 
   itemForm.addEventListener('submit', function (e) {
@@ -1830,7 +1870,7 @@
       item.fileName = '';
       item.fileSize = 0;
       if (file) {
-        if (file.type && file.type.indexOf('video/') !== 0) { showError(itemForm, 'Choose a video file, such as an .mp4.'); return Promise.resolve(); }
+        if (notVideo(file)) { showError(itemForm, 'Choose a video file, such as an .mp4.'); return Promise.resolve(); }
         item.fileId = uid();
         item.fileName = file.name.slice(0, 200);
         item.fileSize = file.size;
@@ -1897,7 +1937,9 @@
       ui.selected = item.id;
       ui.last[folder.id] = item.id;
 
-      if (!save()) {
+      // With storage blocked from the start the change holds for this visit, as every other change on the tab
+      // does (the page has said nothing is kept); but not a new upload, which would stay stored with no item.
+      if (!save() && (storageWorks || upload)) {
         ws = JSON.parse(backup);   // undo, so a retry doesn't create duplicates
         if (upload) removeFile(item.fileId);
         throw new Error('Could not save your changes in this browser.');
@@ -1973,12 +2015,24 @@
     openDialog(folderDialog);
   }
 
+  // A file that can't be a picture is refused when it is chosen, not only at Save: the preview goes back to the
+  // folder's own picture (or none), as the choice is cleared. A new preview lets the last one go.
   field(folderForm, 'image').addEventListener('change', function () {
     var file = this.files[0];
     if (!file) return;
+    var problem = imageProblem(file);
+    if (problem) {
+      this.value = '';
+      var own = !folderImageRemoved && editingFolderId ? findFolder(editingFolderId) : null;
+      showFolderImage(own && own.image);
+      showError(folderForm, problem);
+      return;
+    }
+    showError(folderForm, '');
     folderImageRemoved = false;
-    folderPreviewUrl = URL.createObjectURL(file);
-    showFolderImage(folderPreviewUrl);
+    var url = URL.createObjectURL(file);
+    showFolderImage(url);
+    folderPreviewUrl = url;
   });
 
   $('#folder-image-remove').addEventListener('click', function () {
@@ -1987,11 +2041,18 @@
     showFolderImage(null);
   });
 
+  // Why a chosen file can't be a folder's picture, or '' when it can.
+  function imageProblem(file) {
+    if (!/^image\//.test(file.type)) return 'Choose an image file (PNG, JPEG, WebP or GIF).';
+    if (file.size > MAX_IMPORT_BYTES) return 'That image is too large (' + formatBytes(file.size) + '). Choose one under 25 MB.';
+    return '';
+  }
+
   // An image file made small enough to keep with the lessons: at most 480 pixels on its longer side, as WebP
   // where the browser can write it (else PNG, or JPEG when PNG is too large). Resolves to a data: address.
   function shrinkImage(file) {
-    if (!/^image\//.test(file.type)) return Promise.reject(new Error('Choose an image file (PNG, JPEG, WebP or GIF).'));
-    if (file.size > MAX_IMPORT_BYTES) return Promise.reject(new Error('That image is too large (' + formatBytes(file.size) + '). Choose one under 25 MB.'));
+    var problem = imageProblem(file);
+    if (problem) return Promise.reject(new Error(problem));
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
       var img = new Image();
@@ -2126,6 +2187,7 @@
       category: field(materialForm, 'category').value.trim().slice(0, 60) || 'General',
       note: field(materialForm, 'note').value.trim().slice(0, 400)
     };
+    var backup = JSON.stringify(ws.materials);
     var m = editingMaterialId ? ws.materials.find(function (x) { return x.id === editingMaterialId; }) : null;
     if (m && m.category === data.category) {
       Object.assign(m, data);
@@ -2142,17 +2204,28 @@
       ws.materials.forEach(function (x, i) { if (x.category === data.category) lastSame = i; });
       if (lastSame === -1) ws.materials.push(data); else ws.materials.splice(lastSame + 1, 0, data);
     }
-    save();
+    if (!keptOrUndone(backup)) return;
     closeDialog(materialDialog);
     renderMaterials();
   });
+
+  // A change to the links that this browser wouldn't keep is undone, so what shows is what is saved, and the
+  // dialog stays open saying so (as for folders and items). With storage blocked from the start it holds for
+  // this visit, as everything does then.
+  function keptOrUndone(backup) {
+    if (save() || !storageWorks) return true;
+    ws.materials = JSON.parse(backup);
+    showError(materialForm, 'Could not save your changes in this browser.');
+    return false;
+  }
 
   $('#material-delete').addEventListener('click', function () {
     var m = editingMaterialId ? ws.materials.find(function (x) { return x.id === editingMaterialId; }) : null;
     if (!m) return;
     if (!window.confirm('Delete the link “' + m.title + '”?')) return;
+    var backup = JSON.stringify(ws.materials);
     ws.materials = ws.materials.filter(function (x) { return x !== m; });
-    save();
+    if (!keptOrUndone(backup)) return;
     closeDialog(materialDialog);
     renderMaterials();
   });
@@ -2181,8 +2254,13 @@
     e.preventDefault();
     var name = field(workspaceForm, 'name').value.trim();
     if (!name) { showError(workspaceForm, 'Give your workspace a name.'); return; }
+    var before = ws.name;
     ws.name = name.slice(0, 60);
-    save();
+    if (!save() && storageWorks) {     // not kept: undone, so what shows is what is saved (as in the other dialogs)
+      ws.name = before;
+      showError(workspaceForm, 'Could not save your changes in this browser.');
+      return;
+    }
     closeDialog(workspaceDialog);
     renderChrome();
   });
@@ -2342,5 +2420,6 @@
     var heard = false;
     ACCOUNT.on(function (what) { if (what === 'auth' || what === 'shared') { heard = true; renderOutline(); loadShared(); } });
     ACCOUNT.ready.then(function () { if (!heard) loadShared(); });    // signed in before this page was listening
+    window.addEventListener('online', function () { if (loadFailed) loadShared(); });
   }
 })();

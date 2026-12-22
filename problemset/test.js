@@ -7,7 +7,7 @@
 // While a test runs there are no hints and nothing is checked: answers are marked when it is finished.
 
 import {
-  TYPES, LEVELS, ROUNDS, roundOf, MINUTES, loadBank, loadLectures, allTopics, checkable, checkPart,
+  TYPES, LEVELS, ROUNDS, roundOf, MINUTES, loadBank, loadLectures, lectureManifest, allTopics, checkable, checkPart,
   partPlaceholder, markdown, solutionHTML, progress, rng, shuffle, pageHref,
 } from './problems.js';
 
@@ -38,8 +38,18 @@ const clock = ms => {
 function read(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
 }
+// Storage full or switched off: the test still runs, but leaving the page would lose it, so that is said (once).
+let unsavedSaid = false;
 function write(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage off: the test still runs */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    if (key !== FORM && !unsavedSaid) {
+      unsavedSaid = true;
+      $('notice').textContent = 'This browser isn’t saving your test (its storage is full or switched off), so leaving or reloading the page will lose it.';
+      $('notice').hidden = false;
+    }
+  }
 }
 function forget(key) {
   try { localStorage.removeItem(key); } catch { /* off */ }
@@ -503,17 +513,27 @@ function score() {
 
 const nice = x => (Number.isInteger(x) ? String(x) : x.toFixed(2).replace(/0$/, ''));
 
-let manifests = null;
+// The manifests of the lectures with problems, for the results' "Watch" links to a section (without one a link goes
+// to the lecture's start). Those not had yet are asked for whenever the results are drawn, so a lecture missed
+// while offline or while the website failed gets its section links later; true when one came.
+const manifests = new Map();
+let asking = false;
 async function sectionLinks() {
-  const found = new Map();
-  await Promise.all(lectures.filter(l => (l.problems || []).length).map(async l => {
-    try {
-      const r = await fetch(`../lectures/rendered/${encodeURIComponent(l.slug)}/manifest.json`, { cache: 'no-cache' });
-      if (r.ok) found.set(l.slug, await r.json());
-    } catch { /* the lecture link goes to its start */ }
-  }));
-  manifests = found;
+  const missing = lectures.filter(l => (l.problems || []).length && !manifests.has(l.slug));
+  if (!missing.length || asking) return false;
+  asking = true;
+  let more = false;
+  try {
+    await Promise.all(missing.map(async l => {
+      const m = await lectureManifest(l.slug);
+      if (m) { manifests.set(l.slug, m); more = true; }
+    }));
+  } finally {
+    asking = false;
+  }
+  return more;
 }
+const moreSectionLinks = () => sectionLinks().then(more => { if (more && run && run.finished) refreshResults(); });
 
 // Where a topic is taught: the lecture section a problem on it is pinned to, else the lecture.
 function watchLink(topic) {
@@ -521,7 +541,7 @@ function watchLink(topic) {
     for (const x of l.problems || []) {
       const p = bank.get(x.id);
       if (!p || !p.topics.includes(topic)) continue;
-      const m = manifests && manifests.get(l.slug);
+      const m = manifests.get(l.slug);
       const beat = m && x.section !== null && m.beats.find(b => b.index === x.section);
       return { href: `../lectures/?lecture=${encodeURIComponent(l.slug)}${beat ? `&slide=${beat.slide}` : ''}`, label: beat ? `Watch “${beat.title}”` : 'Watch the lecture', title: l.title };
     }
@@ -646,7 +666,7 @@ function draw() {
   }
   if (run && run.finished) {
     app.innerHTML = resultsHTML();
-    if (!manifests) sectionLinks().then(() => { if (run && run.finished) refreshResults(); });
+    moreSectionLinks();
     return;
   }
   if (q.has('set')) {
@@ -675,6 +695,7 @@ function refreshResults() {
   $('app').innerHTML = resultsHTML();
   document.querySelectorAll('.review details').forEach((d, k) => { if (open[k] !== undefined) d.open = open[k]; });
   window.scrollTo(0, y);
+  moreSectionLinks();
 }
 
 function wire() {

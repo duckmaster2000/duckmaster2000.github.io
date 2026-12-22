@@ -14,7 +14,7 @@
 // are commits to the repository.
 
 import {
-  TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, allTopics, problemError,
+  TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, lectureManifest, allTopics, problemError,
   checkPart, partPlaceholder, markdown, solutionHTML, progress, pageHref, pageKey,
 } from './problems.js';
 import { editorHTML, wireEditor, readEditor, slugOf } from './editor.js';
@@ -73,8 +73,18 @@ function loadWorkspace() {
   return out;
 }
 
+const NOT_SAVED = 'This browser would not save the change (its storage is full or switched off).';
+
+// False when the browser wouldn't keep it; the warning is shown at once.
 function saveWorkspace() {
-  if (!store.set(WS_KEY, JSON.stringify(ws))) flash('This browser would not save the change (its storage is full or switched off).', 'bad');
+  if (store.set(WS_KEY, JSON.stringify(ws))) return true;
+  flash(NOT_SAVED, 'bad');
+  return false;
+}
+
+// The message after a change, which must not cover the warning when the browser didn't keep the change.
+function flashSaved(kept, text, kind = 'good') {
+  flash(kept ? text : `${text} ${NOT_SAVED}`, kept ? kind : 'bad');
 }
 
 // ws.mine is a plain object: an id from the address such as "toString" must not find its built-in methods
@@ -100,6 +110,9 @@ const canEditProblem = id => editing && (isMine(id) || !!teacher);
 // A one-line message under the page title.  It survives the re-render that usually follows a change, and goes
 // with the next action or page.
 let flashMsg = null;
+// Added to a card's note when progress.set() couldn't save, so nobody expects the mark to be there next time.
+const NOT_KEPT = ' This browser isn’t saving your progress (its storage is full or switched off), so this won’t be remembered.';
+
 function flash(text, kind = '') {
   flashMsg = text ? { text, kind } : null;
   showFlash();
@@ -155,16 +168,7 @@ function testLink(ids, title) {
   return `test.html?${q}`;
 }
 
-let manifests = new Map();
-function manifest(slug) {
-  if (!manifests.has(slug)) {
-    const got = fetch(`../lectures/rendered/${encodeURIComponent(slug)}/manifest.json`, { cache: 'no-cache' })
-      .catch(() => { if (manifests.get(slug) === got) manifests.delete(slug); return null; })   // offline: ask again next time
-      .then(r => (r && r.ok ? r.json() : null)).catch(() => null);
-    manifests.set(slug, got);
-  }
-  return manifests.get(slug);
-}
+const manifest = lectureManifest;
 
 // ------------------------------------------------------------------------------------------- chrome
 function mode() {
@@ -423,14 +427,19 @@ function lectureView(slug, man) {
 }
 
 // A list given in the address, e.g. the problems missed in a test: ?set=<id>,<id>&title=...
+// Each problem once; those taken out of the bank since the link was made are left out, and the page says so
+// (as the test page does with the same link).
 function setView(q) {
-  const list = (q.get('set') || '').split(',').map(get).filter(Boolean);
+  const asked = [...new Set((q.get('set') || '').split(',').filter(Boolean))];
+  const list = asked.map(get).filter(Boolean);
+  const missing = asked.length - list.length;
   const title = (q.get('title') || 'Problems').slice(0, 120);
   document.title = `${title} · Problemset`;
   listShown = { title, ids: list.map(p => p.id) };
+  const leftOut = missing ? `<p class="ps-quiet">${missing === 1 ? 'One problem of this list is' : `${missing} problems of this list are`} no longer in the bank and ${missing === 1 ? 'is' : 'are'} left out.</p>` : '';
   return `${titleRow(esc(title), esc(countLine(list.map(p => p.id))),
       list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), title))}">Test yourself</a>` : '')}
-    ${list.length ? probTable(list) : '<p class="ps-quiet">None of these problems are in the bank any more.</p>'}`;
+    ${list.length ? probTable(list) + leftOut : '<p class="ps-quiet">None of these problems are in the bank any more.</p>'}`;
 }
 
 // --------------------------------------------------------------------------------------- one problem
@@ -590,7 +599,7 @@ function check(id) {
   } else if (right === parts.length) {
     st.note = parts.length > 1 ? 'All right.' : 'Right.';
     st.noteKind = 'good';
-    progress.set(id, 'solved');
+    if (!progress.set(id, 'solved')) st.note += NOT_KEPT;
   } else if (unread >= 0) {
     st.note = parts[unread].kind === 'vector'
       ? `“${parts[unread].label}”: type the numbers separated by commas, like 2, 4, 6.`
@@ -601,7 +610,7 @@ function check(id) {
     st.note = parts.length === 1 ? 'Not right yet. Try again, or take a hint.'
       : `${right} of ${parts.length} right${empty ? `, ${empty} not answered` : ''}.`;
     st.noteKind = 'bad';
-    if (results.includes('wrong')) progress.set(id, 'tried');
+    if (results.includes('wrong') && !progress.set(id, 'tried')) st.note += NOT_KEPT;
   }
   refreshCard(id, 'button[type="submit"]');
 }
@@ -626,7 +635,11 @@ async function render() {
   listShown = null;
   let html;
   if (q.has('p')) html = await problemView(q.get('p'));
-  else if (q.has('lecture')) html = lectureView(q.get('lecture'), await manifest(q.get('lecture')));
+  else if (q.has('lecture')) {
+    // a lecture that isn't on the website has no manifest to ask for (asking only puts a 404 in the console)
+    const slug = q.get('lecture');
+    html = lectureView(slug, lectures.some(l => l.slug === slug) ? await manifest(slug) : null);
+  }
   else if (q.has('folder')) html = folderView(q.get('folder'));
   else if (q.has('set')) html = setView(q);
   else if (q.has('all') || q.has('topic')) html = allView(q);
@@ -692,19 +705,21 @@ function folderDialog(ref, kind) {
         }
         const list = found.kind === 'class' ? classFolders : ws.folders;
         list.splice(list.indexOf(found.folder), 1);
-        changed(found.kind);
+        const kept = changed(found.kind);
         closeDialog();
         if (new URLSearchParams(location.search).get('folder') === ref) nav('');
         else render();
-        flash(`Deleted “${name}”. Its problems are still in the bank.`);
+        flashSaved(kept, `Deleted “${name}”. Its problems are still in the bank.`, '');
       });
     }
   });
 }
 
+// False when the browser wouldn't keep the change (class folders are kept until they are published).
 function changed(kind) {
-  if (kind === 'class') classDirty = true;
-  else saveWorkspace();
+  if (kind !== 'class') return saveWorkspace();
+  classDirty = true;
+  return true;
 }
 
 // A searchable list of problems to tick.  have: ids already there.  Returns the chosen ids, live.
@@ -770,10 +785,10 @@ function addDialog(ref) {
     });
     button.addEventListener('click', () => {
       folder.problems.push(...[...chosen].filter(id => !folder.problems.includes(id)));
-      changed(kind);
+      const kept = changed(kind);
       closeDialog();
       render();
-      flash(`Added ${plural(chosen.size, 'problem')}.${kind === 'class' ? ' Publish to show them to everyone.' : ''}`, 'good');
+      flashSaved(kept, `Added ${plural(chosen.size, 'problem')}.${kind === 'class' ? ' Publish to show them to everyone.' : ''}`, 'good');
     });
     const sw = d.querySelector('.add-switch');
     if (sw) {
@@ -813,18 +828,18 @@ function addToDialog(id, onlyFolders) {
     d.querySelectorAll('.target').forEach(b => b.addEventListener('click', () => {
       const found = findFolder(b.dataset.ref);
       found.folder.problems.push(id);
-      changed(found.kind);
+      const kept = changed(found.kind);
       closeDialog();
       render();
-      flash(`Added to “${found.folder.name}”.${found.kind === 'class' ? ' Publish to show it to everyone.' : ''}`, 'good');
+      flashSaved(kept, `Added to “${found.folder.name}”.${found.kind === 'class' ? ' Publish to show it to everyone.' : ''}`);
     }));
     d.querySelector('#new-for').addEventListener('click', () => {
       const name = `My folder ${ws.folders.length + 1}`;
       ws.folders.push({ id: uniqueId(slugOf(name), new Set(ws.folders.map(f => f.id))), name, problems: [id] });
-      saveWorkspace();
+      const kept = saveWorkspace();
       closeDialog();
       render();
-      flash(`Added to a new folder, “${name}”. Rename it from the Problemset page.`, 'good');
+      flashSaved(kept, `Added to a new folder, “${name}”. Rename it from the Problemset page.`);
     });
     const toLecture = d.querySelector('#to-lecture');
     if (toLecture) toLecture.addEventListener('click', () => lectureDialog([id]));
@@ -975,6 +990,8 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
     const number = saveToBank ? (base && base.number) || Math.max(1000, ...[...bank.values(), ...newer].map(p => p.number || 0)) + 1 : undefined;
     const problem = { id: read.id, ...(number ? { number } : {}), ...read };
     if (!saveToBank) delete problem.number;
+    // whether this browser's folders or problems change too (a problem published to the bank, alone, doesn't)
+    const local = !saveToBank || !!(base && isMine(base.id)) || !!(into && into.kind !== 'class' && !into.folder.problems.includes(problem.id));
     if (saveToBank) {
       save.disabled = true;
       say('Publishing…', '');
@@ -996,13 +1013,15 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
       into.folder.problems.push(problem.id);
       changed(into.kind);
     }
-    saveWorkspace();
+    const kept = saveWorkspace();
     closeDialog();
     // on the problem's own page, follow it to its new address (a problem moved into the bank gets a number)
     if (new URLSearchParams(location.search).has('p')) history.replaceState(null, '', pageHref(problem));
     await render();
     const later = into && into.kind === 'class' ? ' Publish the class folders to show it there.' : '';
-    flash(saveToBank ? `Published problem ${problem.number}, “${problem.title}”. The website shows it in a minute or two.${later}` : `Saved “${problem.title}” in this browser.`, 'good');
+    if (saveToBank) flashSaved(kept || !local, `Published problem ${problem.number}, “${problem.title}”. The website shows it in a minute or two.${later}`);
+    else if (kept) flash(`Saved “${problem.title}” in this browser.`, 'good');
+    else flash(`“${problem.title}” is on this page, but ${NOT_SAVED.charAt(0).toLowerCase()}${NOT_SAVED.slice(1)}`, 'bad');
   });
   const del = box.querySelector('#delete-problem');
   if (del) del.addEventListener('click', () => deleteProblem(base, del, say));
@@ -1033,12 +1052,14 @@ function replaceMine(oldId, newId) {
   for (const f of ws.folders) f.problems = f.problems.map(x => (x === oldId ? newId : x));
 }
 
-// After a delete: on the problem's page, go back to the list it was opened from.
+// After a delete: on the problem's page, go back to the list it was opened from.  False when the browser
+// wouldn't keep the change.
 function afterDelete(back) {
-  saveWorkspace();
+  const kept = saveWorkspace();
   closeDialog();
   if (new URLSearchParams(location.search).has('p')) nav(back);
   else render();
+  return kept;
 }
 
 async function deleteProblem(p, button, say) {
@@ -1047,8 +1068,7 @@ async function deleteProblem(p, button, say) {
     if (button.dataset.sure !== '1') { button.dataset.sure = '1'; button.textContent = 'Delete it? Click again'; return; }
     delete ws.mine[p.id];
     for (const f of ws.folders) f.problems = f.problems.filter(x => x !== p.id);
-    afterDelete(back);
-    flash(`Deleted “${p.title}”.`);
+    flashSaved(afterDelete(back), `Deleted “${p.title}”.`, '');
     return;
   }
   const inLectures = lectures.filter(l => (l.problems || []).some(x => x.id === p.id)).map(l => l.title);
@@ -1067,9 +1087,9 @@ async function deleteProblem(p, button, say) {
     return;
   }
   bank.delete(p.id);
+  const local = ws.folders.some(f => f.problems.includes(p.id));
   for (const f of ws.folders) f.problems = f.problems.filter(x => x !== p.id);
-  afterDelete(back);
-  flash(`Deleted problem ${p.number}, “${p.title}”, from the bank.`);
+  flashSaved(afterDelete(back) || !local, `Deleted problem ${p.number}, “${p.title}”, from the bank.`, '');
 }
 
 function editDialog(id) {
@@ -1166,14 +1186,17 @@ function wire() {
       const li = document.querySelector(`[data-body="${CSS.escape(id)}"] .hints li:last-child`);
       if (li) { li.tabIndex = -1; li.focus(); }
     } else if (act === 'solution') {
-      cardState(id).shown = true;
-      if (!(progress.get(id) && progress.get(id).state === 'solved')) progress.set(id, 'shown');
+      const st = cardState(id);
+      st.shown = true;
+      // "answer seen" not kept: said under the answer, once, after whatever the note said already
+      if (!(progress.get(id) && progress.get(id).state === 'solved') && !progress.set(id, 'shown')
+          && !(st.note || '').includes(NOT_KEPT.trim())) st.note = `${st.note || ''}${NOT_KEPT}`.trim();
       refreshCard(id, '.solution h3');
     } else if (act === 'self') {
       const st = cardState(id);
       st.marked = true;
-      progress.set(id, b.dataset.ok === '1' ? 'solved' : 'tried');
-      st.note = b.dataset.ok === '1' ? 'Marked as solved.' : 'Marked as tried. Come back to it later.';
+      const kept = progress.set(id, b.dataset.ok === '1' ? 'solved' : 'tried');
+      st.note = (b.dataset.ok === '1' ? 'Marked as solved.' : 'Marked as tried. Come back to it later.') + (kept ? '' : NOT_KEPT);
       st.noteKind = b.dataset.ok === '1' ? 'good' : '';
       refreshCard(id);
     } else if (act === 'mode') {
@@ -1205,9 +1228,9 @@ function wire() {
       const list = found.folder.problems;
       if (act === 'remove-problem') {
         list.splice(list.indexOf(id), 1);
-        changed(found.kind);
+        const kept = changed(found.kind);
         render();
-        flash(`Took “${get(id).title}” out of this folder.`);
+        flashSaved(kept, `Took “${get(id).title}” out of this folder.`, '');
         return;
       }
       if (!moveIn(list, list.indexOf(id), Number(b.dataset.by))) return;
