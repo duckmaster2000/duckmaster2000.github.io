@@ -613,6 +613,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     and a draft of a left-out scene (still allowed) and of a bad one (refused with the message); they fail on the
     old code. Not changed: the desktop app's library (manim-teaching/app/library.py) reads the same value with
     dict(), which also fails on a wrong type; that is the app's code, not the website's.
+80. **Teacher page, a wrong file was read in full before being refused (loop round 20):** dropping or choosing a
+    file that isn't .py (a video, say) read the whole file into memory first and only then said "Choose a Python
+    (.py) file.", which for a large video takes a while or can stall the tab. The name is now checked before
+    the file is read; the message is the same, and a .py file (in any case) is read as before. New Chrome check
+    (2 checks, fails on the old code, passes at 1280 and 390); the Teacher suite (29) passes at both widths.
+    Merge check (round 20): loop-improvements (16a7b4f) merge-trees cleanly onto main (f2214d9, unchanged
+    since round 10), no conflicts. The first fetch from GitHub was cut off ("Connection reset by peer"); the
+    second worked.
 
 ## Ideas for bigger or visible changes (not made)
 

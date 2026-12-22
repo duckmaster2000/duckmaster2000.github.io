@@ -933,7 +933,8 @@ async function pick(file) {
   $('upload-form').hidden = true;
   say('add-msg', '');
   try {
-    const info = inspectLecture(file.name, await file.text());
+    // anything but a .py file is refused by its name, before it is read: a video dropped by mistake is not loaded
+    const info = inspectLecture(file.name, file.name.toLowerCase().endsWith('.py') ? await file.text() : '');
     let files = null;
     let meta = {};
     if (info.kind === 'bundle') {
