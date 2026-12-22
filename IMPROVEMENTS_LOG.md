@@ -498,6 +498,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
     big to send (the limit is about 2 MB). Split it into smaller folders and try again." New Chrome test at 1280 and
     390; it fails without the change. Not done: checking the size on the page before sending, which would save
     uploading a folder that is then refused (rare: it takes hundreds of long slides).
+66. **Every page, moderators told "Nothing waiting" when the list failed (loop round 6):** if the Suggestions
+    could not be loaded (no connection), the dialog said "Nothing waiting. New suggestions show up here.", so a
+    moderator could think there were none. It now says the suggestions couldn't be loaded and why, in the same
+    quiet text, and leaves the count on the account button as it was. New Chrome test at 1280 and 390; it fails
+    without the change. Seen, for a later round: if accepting a suggested folder puts it in Curated but marking the
+    suggestion done then fails, pressing Accept again adds the folder a second time.
 
 ## Ideas for bigger or visible changes (not made)
 

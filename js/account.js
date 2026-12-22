@@ -499,10 +499,15 @@
     document.body.appendChild(dialog);
     dialog.showModal();
 
-    refreshCount().then(function (rows) {
+    listSuggestions().then(function (rows) {
+      openCount = rows.length;
+      showCount();
       list.replaceChildren();
       if (!rows.length) { list.append(el('p', { class: 'acct-quiet', text: 'Nothing waiting. New suggestions show up here.' })); return; }
       rows.forEach(function (s) { list.append(card(s)); });
+    }, function (err) {
+      // not "nothing waiting": there may well be some
+      list.replaceChildren(el('p', { class: 'acct-quiet', role: 'alert', text: 'The suggestions couldn’t be loaded. ' + err.message }));
     });
 
     function card(s) {
