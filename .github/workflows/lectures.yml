@@ -50,6 +50,7 @@ permissions:
   contents: write   # keep renders in the lecture-renders release
   pages: write
   id-token: write
+  actions: read     # see when GitHub's own branch deployment of the same commit is done (deploy, below)
 
 # One run at a time per branch: the release's state.json is read and written by each run.
 # A run that waits here and is replaced by a newer one loses nothing: the newer run renders whatever is out of date.
@@ -174,5 +175,25 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}lectures/
     steps:
+      # While the repository's Pages source is "Deploy from a branch", GitHub also publishes main as it is, without
+      # the problem bank and lectures built here, and whichever finishes last is what the site shows. So this waits
+      # for that run of the same commit to finish first (up to 15 minutes). With the source set to "GitHub Actions"
+      # there is no such run, and this goes on after a minute.
+      - name: Wait for GitHub's branch deployment of this commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API: ${{ github.api_url }}/repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}&event=dynamic
+        run: |
+          for i in $(seq 1 90); do
+            state=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API" \
+              | python3 -c 'import json, sys; runs = [r for r in json.load(sys.stdin)["workflow_runs"] if r["name"] == "pages build and deployment"]; print(runs[0]["status"] if runs else "none")' \
+              || echo "unknown")
+            echo "pages build and deployment: $state"
+            if [ "$state" = "completed" ]; then exit 0; fi
+            if [ "$state" = "none" ] && [ "$i" -ge 6 ]; then exit 0; fi
+            sleep 10
+          done
+          echo "Still not finished after 15 minutes: publishing anyway."
       - id: deployment
         uses: actions/deploy-pages@v4
