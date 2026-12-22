@@ -676,6 +676,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
     without the right, not found, other errors, GitHub's own failures, no connection, a Wi-Fi sign-in page in
     GitHub's place, and a good answer; 14 checks, failing on the old code at the 500 case. Like
     test_lecture_file.mjs it isn't run by the workflow; it can be added to it later.
+87. **Problemset, "Show the answer" still lost its mark without a word (loop round 27):** round 18 (entry 78)
+    left this one: showing the answer records the problem as "answer seen", and with storage full that was
+    dropped quietly. The card's note now gets the same sentence as the other marks ("This browser isn't saving
+    your progress ..."), once, after whatever the note said already (a wrong answer's "Not right yet", say);
+    nothing is added when it is kept. The progress Chrome check has 4 checks now; it fails on the old code and
+    passes at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

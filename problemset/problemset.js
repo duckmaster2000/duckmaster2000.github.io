@@ -1169,8 +1169,11 @@ function wire() {
       const li = document.querySelector(`[data-body="${CSS.escape(id)}"] .hints li:last-child`);
       if (li) { li.tabIndex = -1; li.focus(); }
     } else if (act === 'solution') {
-      cardState(id).shown = true;
-      if (!(progress.get(id) && progress.get(id).state === 'solved')) progress.set(id, 'shown');
+      const st = cardState(id);
+      st.shown = true;
+      // "answer seen" not kept: said under the answer, once, after whatever the note said already
+      if (!(progress.get(id) && progress.get(id).state === 'solved') && !progress.set(id, 'shown')
+          && !(st.note || '').includes(NOT_KEPT.trim())) st.note = `${st.note || ''}${NOT_KEPT}`.trim();
       refreshCard(id, '.solution h3');
     } else if (act === 'self') {
       const st = cardState(id);
