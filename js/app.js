@@ -13,6 +13,15 @@
   var SPACE = window.PREP_SPACE || { id: 'lessons', name: 'Lessons', storage: '', groups: { curated: 'Curated', public: 'Public' } };
   var STORE_KEY = 'prep.workspace.v1' + SPACE.storage;
   var UI_KEY = 'prep.ui.v1' + SPACE.storage;
+  // The Individual tab is each person's own, and starts empty. With accounts set up it belongs to the account
+  // signed in: kept in this browser under the account's id, and with the account (Supabase), so it is the same on
+  // every device. Nobody signed in: no Individual tab (STORE_KEY null), only a Sign in prompt.
+  var INDIVIDUAL = SPACE.id === 'individual';
+  var ACCOUNTS_ON = !!(window.PREP_ACCOUNT && window.PREP_ACCOUNT.configured);
+  var accountId = null;              // whose Individual tab is loaded
+  var accountKnown = !ACCOUNTS_ON;   // whether we know yet if someone is signed in
+  if (INDIVIDUAL && ACCOUNTS_ON) STORE_KEY = null;
+  function individualKey(id) { return 'prep.workspace.v1.individual.' + id; }
   var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim', problem: 'Problem' };
   // An open folder lists all its items beside the viewer: grouped under their types, in this order, with the
   // type names as subtitles (ui.layout 'types'), or in one list, in the order the teacher gave them ('list').
@@ -210,7 +219,7 @@
       if (!dbPromise) {
         dbPromise = new Promise(function (resolve, reject) {
           if (!window.indexedDB) { reject(new Error('IndexedDB is not available')); return; }
-          var req = indexedDB.open('prep-recordings' + SPACE.storage, 1);
+          var req = indexedDB.open('prep-recordings' + SPACE.storage + (accountId ? '.' + accountId : ''), 1);
           req.onupgradeneeded = function () { req.result.createObjectStore('files'); };
           req.onsuccess = function () { resolve(req.result); };
           req.onerror = function () { reject(req.error); };
@@ -236,7 +245,12 @@
       put: function (id, blob) { return run('readwrite', function (s) { return s.put(blob, id); }); },
       get: function (id) { return run('readonly', function (s) { return s.get(id); }); },
       remove: function (id) { return run('readwrite', function (s) { return s.delete(id); }); },
-      keys: function () { return run('readonly', function (s) { return s.getAllKeys(); }); }
+      keys: function () { return run('readonly', function (s) { return s.getAllKeys(); }); },
+      // another account's Individual tab: its own recordings
+      reset: function () {
+        if (dbPromise) dbPromise.then(function (d) { d.close(); }, function () { /* never opened */ });
+        dbPromise = null;
+      }
     };
   })();
 
@@ -349,6 +363,12 @@
   function fromTemplate() {
     return normalize(JSON.parse(JSON.stringify(window.PREP_TEMPLATE || {})));
   }
+  // Nothing in it, for the Individual tab: only the site's name, from the template.
+  function emptyWorkspace() {
+    return normalize({ name: (window.PREP_TEMPLATE || {}).name, folders: [], materials: [] });
+  }
+  // What a space starts with: the template, or nothing for the Individual tab.
+  function startingWorkspace() { return INDIVIDUAL ? emptyWorkspace() : fromTemplate(); }
 
   // How many folders, items and links a saved copy holds, to see whether normalize() left any out.
   function counts(data) {
@@ -358,6 +378,7 @@
   }
 
   function loadWorkspace() {
+    if (!STORE_KEY) return emptyWorkspace();      // Individual, nobody signed in
     var raw = null;
     try { raw = localStorage.getItem(STORE_KEY); } catch (e) { storageWorks = false; }
     // A copy that can't be read, or that has parts this version of the page can't use, is kept aside instead
@@ -374,14 +395,16 @@
         keepAside();
       }
     }
-    return fromTemplate();
+    return startingWorkspace();
   }
 
   function save() {
     orderFolders();
+    if (!STORE_KEY) return true;                  // Individual, nobody signed in: nothing of theirs to keep
     if (!storageWorks) return false;
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(ws));
+      if (INDIVIDUAL && accountId) queueSync();
       return true;
     } catch (e) {
       toast('Could not save: this browser’s storage is full or blocked.');
@@ -426,7 +449,10 @@
   var ws = loadWorkspace();
   var ui = loadUI();
 
-  function isDev() { return ui.mode === 'developer'; }
+  // Developer mode is for people signed in. With accounts set up, everyone else only presents; on a copy of the
+  // site without accounts, everyone can still edit, as before.
+  function canEdit() { return !ACCOUNTS_ON || !!(ACCOUNT.user); }
+  function isDev() { return ui.mode === 'developer' && canEdit(); }
 
   // fi is the folder's place in ws.folders, or -1 for a shared folder.
   function findItem(itemId) {
@@ -505,15 +531,20 @@
   }
 
   function renderChrome() {
-    document.body.setAttribute('data-mode', ui.mode);
-    document.querySelectorAll('.mode-switch button').forEach(function (b) {
-      b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === ui.mode));
+    var mode = isDev() ? 'developer' : 'presenter';
+    document.body.setAttribute('data-mode', mode);
+    document.querySelectorAll('.page-tools .mode-switch button').forEach(function (b) {
+      var dev = b.getAttribute('data-mode') === 'developer';
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === mode));
+      if (dev) b.title = canEdit() ? '' : 'Sign in to use Developer mode';
     });
     $('#brand-name').textContent = ws.name;
     document.title = SPACE.id === 'lessons' ? ws.name : SPACE.name + ' · ' + ws.name;
-    $('#storage-note').textContent = storageWorks
-      ? 'Your changes are saved in this browser only.'
-      : 'This browser is blocking storage, so changes will be lost when you leave.';
+    $('#storage-note').textContent = !storageWorks
+      ? 'This browser is blocking storage, so changes will be lost when you leave.'
+      : INDIVIDUAL && accountId ? 'Your Individual tab is saved to your account.'
+      : INDIVIDUAL && ACCOUNTS_ON ? ''
+      : canEdit() ? 'Your changes are saved in this browser only.' : '';
   }
 
   function toolButton(label, title, onClick, disabled) {
@@ -542,6 +573,18 @@
     var box = $('#folder-grid');
     box.replaceChildren();
     var dev = isDev();
+
+    // Individual, nobody signed in: it is each person's own, so there is nothing to show but how to start.
+    if (INDIVIDUAL && ACCOUNTS_ON && !accountId) {
+      if (!accountKnown) return;          // still finding out who is here
+      box.append(el('div', { class: 'individual-signin' },
+        el('h2', { class: 'folder-group-title', text: 'Your own lessons' }),
+        el('p', { text: 'The Individual tab is yours alone: ' + SPACE.groups.curated + ' and ' + SPACE.groups.public +
+          ', kept with your account. Sign in to start.' }),
+        ACCOUNT.signIn && el('button', { type: 'button', class: 'btn', onclick: function () { ACCOUNT.signIn(); } }, 'Sign in')
+      ));
+      return;
+    }
 
     function cardFace(folder, count) {
       return el('button', {
@@ -634,8 +677,10 @@
   // Your own folders for a space, from the Individual tab's copy in this browser (My lessons or My teaching).
   function individualFolders(space) {
     if (SPACE.id === 'individual') return groupFolders(space === 'teaching' ? 'public' : 'curated');
+    var key = !ACCOUNTS_ON ? 'prep.workspace.v1.individual' : ACCOUNT.user ? individualKey(ACCOUNT.user.id) : null;
+    if (!key) return [];
     try {
-      var raw = localStorage.getItem('prep.workspace.v1.individual');
+      var raw = localStorage.getItem(key);
       var data = raw ? normalize(JSON.parse(raw)) : null;
       return data ? data.folders.filter(function (f) { return groupOf(f) === (space === 'teaching' ? 'public' : 'curated'); }) : [];
     } catch (e) {
@@ -1525,6 +1570,8 @@
   function setMode(mode) {
     ui.mode = mode === 'developer' ? 'developer' : 'presenter';
     saveUI();
+    // not signed in: Developer mode starts once they are
+    if (ui.mode === 'developer' && !canEdit() && ACCOUNT.signIn) ACCOUNT.signIn('Sign in to use Developer mode.');
     renderAll();
   }
 
@@ -2238,6 +2285,13 @@
   function openWorkspaceDialog() {
     workspaceForm.reset();
     field(workspaceForm, 'name').value = ws.name;
+    if (INDIVIDUAL && accountId) {
+      $('#copy-hint').textContent = 'Your Individual tab is saved to your account, so it is the same on every device where you sign in. Export a copy to keep a backup.';
+    }
+    if (INDIVIDUAL) {
+      $('#reset-hint').textContent = 'Empty your Individual tab: delete all its folders, items and links.';
+      $('#reset-btn').textContent = 'Clear everything';
+    }
     var usage = $('#storage-usage');
     var bytes = 0;
     var count = 0;
@@ -2328,9 +2382,11 @@
   });
 
   $('#reset-btn').addEventListener('click', function () {
-    if (!window.confirm('Reset to the template? Your folders, items, links and uploaded recordings in this browser will be deleted.')) return;
+    if (!window.confirm(INDIVIDUAL
+      ? 'Clear your Individual tab? All its folders, items and links will be deleted' + (accountId ? ', on every device.' : '.')
+      : 'Reset to the template? Your folders, items, links and uploaded recordings in this browser will be deleted.')) return;
     var before = snapshot();
-    ws = fromTemplate();
+    ws = startingWorkspace();
     ui.selected = null;
     ui.last = {};
     openId = null;
@@ -2340,8 +2396,86 @@
     if (kept === 'saved') collectGarbage();
     closeDialog(workspaceDialog);
     renderAll();
-    toast('Reset to the template.');
+    toast(INDIVIDUAL ? 'Cleared.' : 'Reset to the template.');
   });
+
+  /* ------------------------------------------------- following the account (sign in, sign out) */
+
+  // Signed in or out. Without edit rights, the editing dialogs close. In the Individual tab, the account's own
+  // copy replaces whatever showed: from this browser at once, then from the account.
+  function followAccount() {
+    if (!canEdit()) {
+      [itemDialog, folderDialog, materialDialog, workspaceDialog].forEach(function (d) { if (d && d.open) closeDialog(d); });
+    }
+    if (!INDIVIDUAL || !ACCOUNTS_ON) return;
+    var id = ACCOUNT.user ? ACCOUNT.user.id : null;
+    if (id === accountId) return;
+    flushSync();                       // the last account's changes still waiting go to it first
+    accountId = id;
+    STORE_KEY = id ? individualKey(id) : null;
+    files.reset();
+    ws = loadWorkspace();
+    if (openId && !findFolder(openId)) openId = null;
+    ensureSelection();
+    if (id) pullIndividual();
+  }
+
+  // Saving the Individual tab to the account: a moment after each change, and when the page is left. A change
+  // that hasn't reached the account yet is marked, so it is sent on the next visit if this one ends first.
+  var syncTimer = null;
+  var syncWarned = false;
+  function unsyncedKey(key) { return key + '.unsynced'; }
+  function isUnsynced() {
+    try { return !!STORE_KEY && localStorage.getItem(unsyncedKey(STORE_KEY)) === '1'; } catch (e) { return false; }
+  }
+  function queueSync() {
+    try { localStorage.setItem(unsyncedKey(STORE_KEY), '1'); } catch (e) { /* sent anyway, below */ }
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushIndividual, 1500);
+  }
+  function flushSync() {
+    if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; pushIndividual(); }
+  }
+  function pushIndividual() {
+    syncTimer = null;
+    if (!INDIVIDUAL || !accountId || !ACCOUNT.user || ACCOUNT.user.id !== accountId) return;
+    var key = STORE_KEY;
+    var sent = JSON.stringify(ws);
+    ACCOUNT.saveIndividual(JSON.parse(sent)).then(function () {
+      syncWarned = false;
+      // unchanged since it was sent: the account has it all
+      if (key === STORE_KEY && JSON.stringify(ws) === sent) {
+        try { localStorage.removeItem(unsyncedKey(key)); } catch (e) { /* sent again next time: harmless */ }
+      }
+    }).catch(syncProblem);
+  }
+  function syncProblem(e) {
+    if (syncWarned) return;
+    syncWarned = true;
+    toast('Couldn’t save your Individual tab to your account: ' + (e && e.message ? e.message : 'try again later.') +
+      ' It is kept in this browser and sent again with your next change.');
+  }
+  // The account's copy, once signed in. Changes made here that never reached the account win: they are sent.
+  function pullIndividual() {
+    var id = accountId;
+    ACCOUNT.loadIndividual().then(function (row) {
+      if (id !== accountId) return;                       // signed out or switched meanwhile
+      if (isUnsynced()) { pushIndividual(); return; }
+      if (!row || !row.workspace) {
+        if (ws.folders.length || ws.materials.length) pushIndividual();   // kept here before the account could
+        return;
+      }
+      var theirs = normalize(row.workspace);
+      if (JSON.stringify(theirs) === JSON.stringify(ws)) return;
+      ws = theirs;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(ws)); } catch (e) { /* shown anyway */ }
+      if (openId && !findFolder(openId)) openId = null;
+      ensureSelection();
+      renderAll();
+    }).catch(syncProblem);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushSync(); });
+  window.addEventListener('pagehide', flushSync);
 
   /* ------------------------------------------------------------ wiring up */
 
@@ -2404,7 +2538,7 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
 
   if (!storageWorks) toast('This browser is blocking storage, so changes won’t be kept.');
-  else if (!localStorageHasWorkspace()) save();
+  else if (STORE_KEY && !INDIVIDUAL && !localStorageHasWorkspace()) save();
 
   function localStorageHasWorkspace() {
     try { return localStorage.getItem(STORE_KEY) !== null; } catch (e) { return false; }
@@ -2418,8 +2552,16 @@
   // Signed in (or out), or a folder shared or taken down: fetch the shared folders again.
   if (ACCOUNT.configured && ACCOUNT.on) {
     var heard = false;
-    ACCOUNT.on(function (what) { if (what === 'auth' || what === 'shared') { heard = true; renderOutline(); loadShared(); } });
-    ACCOUNT.ready.then(function () { if (!heard) loadShared(); });    // signed in before this page was listening
+    ACCOUNT.on(function (what) {
+      if (what === 'auth') { accountKnown = true; followAccount(); renderAll(); }
+      if (what === 'auth' || what === 'shared') { heard = true; renderOutline(); loadShared(); }
+    });
+    ACCOUNT.ready.then(function () {          // signed in before this page was listening
+      accountKnown = true;
+      followAccount();
+      renderAll();
+      if (!heard) loadShared();
+    });
     window.addEventListener('online', function () { if (loadFailed) loadShared(); });
   }
 })();

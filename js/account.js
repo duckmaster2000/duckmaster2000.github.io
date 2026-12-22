@@ -44,6 +44,8 @@
     // the database's own checks (supabase/schema.sql), for what got past the ones on the page
     if (/duplicate key.*username/i.test(m)) return 'That username is taken. Try another.';
     if (/check constraint "\w*_folder_check"|payload too large|entity too large/i.test(m)) return 'That folder is too big to send (the limit is about 2 MB). Split it into smaller folders and try again.';
+    if (/individual_workspaces_workspace_check/i.test(m)) return 'Your Individual tab is too big to save to your account (the limit is about 5 MB, and pictures count most).';
+    if (/individual_workspaces/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before it can keep your Individual tab (supabase/README.md).';
     if (/row-level security|permission denied/i.test(m)) return 'You aren’t allowed to do that.';
     if (/jwt|not authenticated|session/i.test(m)) return 'You’ve been signed out. Sign in again.';
     return m || 'Something went wrong. Try again.';
@@ -95,6 +97,20 @@
         return result(c.from('suggestions').insert({
           kind: s.kind, space: s.space, target: s.target || '', folder: s.folder || null, message: s.message || ''
         }));
+      });
+    },
+    // Your Individual tab, kept with your account: { workspace, updated_at }, or null before the first save.
+    loadIndividual: function () {
+      return needClient().then(function (c) {
+        return result(c.from('individual_workspaces').select('workspace, updated_at').eq('owner', state.user.id).maybeSingle());
+      });
+    },
+    saveIndividual: function (workspace) {
+      return needClient().then(function (c) {
+        return result(c.from('individual_workspaces').upsert(
+          { owner: state.user.id, workspace: workspace, updated_at: new Date().toISOString() },
+          { onConflict: 'owner' }
+        ));
       });
     },
     signOut: signOut,

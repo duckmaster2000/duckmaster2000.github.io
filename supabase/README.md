@@ -30,7 +30,13 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
 
 ## What people can do
 
-- An account is optional: without one, people use the site as before, see the shared folders, and can send
+- Without an account, people only *watch*: Presenter mode, the shared folders, and suggestions. Developer mode
+  (adding and editing folders) needs an account. The **Individual** tab is each account's own: it starts empty,
+  is saved with the account (table `individual_workspaces`, readable only by its owner) and is the same on every
+  device. Signed out, it just offers Sign in. (After updating to this, run `schema.sql` again: that adds the
+  table. Until then, each account's Individual tab is kept in that browser only, and a note says it couldn't be
+  saved to the account.)
+- An account is optional for watching: without one, people see the shared folders and can send
   suggestions, which go anonymously (the moderators see "Anonymous (no account)" and can't reply). At most 30
   anonymous suggestions come in an hour, from everyone together. Adding a folder to Public needs an account.
 - An account takes a real name, a username, an email and a password, and the email is confirmed. Only

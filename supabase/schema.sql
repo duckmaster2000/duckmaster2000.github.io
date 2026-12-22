@@ -13,6 +13,8 @@
 --   suggestions     sent by anyone; without an account anonymously (no author), and at most 30 of those an hour
 --                   in all; read by the sender and the moderators; moderators close them
 --   moderators      a list of email addresses, read only inside the database
+--   individual_workspaces  each person's Individual tab (My lessons, My teaching materials): one row per
+--                   account, read and changed only by its owner
 
 -- ------------------------------------------------------------------ tables
 
@@ -38,6 +40,12 @@ create table if not exists public.shared_folders (
   created_at timestamptz not null default now()
 );
 create index if not exists shared_folders_space on public.shared_folders (space, shelf, created_at);
+
+create table if not exists public.individual_workspaces (
+  owner      uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  workspace  jsonb not null check (jsonb_typeof(workspace) = 'object' and octet_length(workspace::text) < 5000000),
+  updated_at timestamptz not null default now()
+);
 
 create table if not exists public.suggestions (
   id              uuid primary key default gen_random_uuid(),
@@ -170,6 +178,7 @@ alter table public.profiles enable row level security;
 alter table public.moderators enable row level security;      -- no policies: not readable from the site
 alter table public.shared_folders enable row level security;
 alter table public.suggestions enable row level security;
+alter table public.individual_workspaces enable row level security;
 
 drop policy if exists "read own profile, moderators read all" on public.profiles;
 create policy "read own profile, moderators read all" on public.profiles
@@ -193,6 +202,10 @@ drop policy if exists "owners and moderators remove" on public.shared_folders;
 create policy "owners and moderators remove" on public.shared_folders
   for delete to authenticated using (owner = auth.uid() or public.is_moderator());
 
+drop policy if exists "own Individual tab" on public.individual_workspaces;
+create policy "own Individual tab" on public.individual_workspaces
+  for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
+
 drop policy if exists "send suggestions" on public.suggestions;
 create policy "send suggestions" on public.suggestions
   for insert to anon, authenticated with check (author is not distinct from auth.uid());   -- anonymous: both null
@@ -213,6 +226,7 @@ grant select, insert, delete on public.shared_folders to authenticated;
 grant select on public.shared_folders to anon;
 grant select, insert, update on public.suggestions to authenticated;
 grant insert on public.suggestions to anon;
+grant select, insert, update, delete on public.individual_workspaces to authenticated;
 revoke all on public.moderators from anon, authenticated;
 
 grant execute on function public.username_taken(text) to anon, authenticated;
