@@ -232,6 +232,7 @@
       mode = known ? 'signin' : 'signup';
     }
     closeGate();
+    root.classList.add('acct-pending');      // the page behind stays hidden (and out of reach of Tab) until signed in
     var box = el('div', { class: 'acct-box' });
     gate = el('div', { class: 'acct-gate', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'acct-title' }, box);
     document.body.appendChild(gate);

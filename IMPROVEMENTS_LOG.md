@@ -479,6 +479,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     body had started but before its header was parsed (a slow script above the header, on a slow connection),
     the account button was never added, so there was no way to see who was signed in or to sign out. It is now
     added once the page is all there. New Chrome test: a script held back 1.5 s inside the body, at 1280 and 390.
+62. **Every page, the new-password form over a page you could still reach (loop round 2):** opening a reset link
+    in a tab that was already signed in showed "Choose a new password" over the page without hiding it, so Tab
+    and the page's shortcuts still reached what was behind. The sign-in screen now always hides the page while
+    it shows. New Chrome test (an auth event in a signed-in tab), at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 
