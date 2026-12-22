@@ -488,9 +488,6 @@
     countBadge.hidden = !(state.moderator && openCount);
     countBadge.textContent = openCount > 9 ? '9+' : String(openCount);
   }
-  function refreshCount() {
-    return listSuggestions().then(function (rows) { openCount = rows.length; showCount(); return rows; }, function () { return []; });
-  }
   // the badge, on every page: only the ids, not the folders the suggestions carry
   function countOpen() {
     return needClient().then(function (c) {

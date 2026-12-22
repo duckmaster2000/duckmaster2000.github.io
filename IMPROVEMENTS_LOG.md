@@ -956,6 +956,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     starting from the last Refresh (109); Back needing an extra press after another tab deletes the open folder; two
     moderators accepting the same suggestion each adding a copy; the 390-wide Edit-mode folder that is 9px too wide
     (91); test_lecture_file.mjs and test_github.mjs not yet run by the workflow.
+111. **Signed in, every page was slow to appear (asked for after the loop):** each page stayed hidden until Supabase
+    had answered for the profile and then, separately, for whether the account is a moderator, about two round trips
+    (0.6 to 2 s) on every page and tab switch; the Lessons pages then fetched the shared folders twice in a row, and
+    a moderator's badge fetched every open suggestion with its folder. Fixed on small-improvements (73b6230) and
+    merged here: the browser remembers the profile it last saw (prep.account.me, cleared on sign-out), so a page
+    shows as soon as the session is found (about 50 ms instead of 650 ms with 300 ms requests); the two checks run
+    together and their answer wins (renamed, no longer a moderator, profile gone); a lost connection then keeps the
+    page; the badge asks only for ids; the shared folders load once; whenBody keeps its order. Also removed
+    refreshCount, no longer used. Tests: account_cache_test (new, 8 steps, fails on the old code), accounts_test
+    (its offline step now checks both cases), and a probe with the real supabase-js. Not fixed: pages still wait for
+    the supabase-js library and Tailwind's CDN on a first visit.
 
 ## Ideas for bigger or visible changes (not made)
 
