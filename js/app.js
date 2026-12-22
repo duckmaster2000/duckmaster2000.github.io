@@ -9,8 +9,10 @@
 (function () {
   'use strict';
 
-  var STORE_KEY = 'prep.workspace.v1';
-  var UI_KEY = 'prep.ui.v1';
+  // The space this page shows (js/space.js): Lessons, Individual or Teaching, each saved under its own keys.
+  var SPACE = window.PREP_SPACE || { id: 'lessons', name: 'Lessons', storage: '', groups: { curated: 'Curated', public: 'Public' } };
+  var STORE_KEY = 'prep.workspace.v1' + SPACE.storage;
+  var UI_KEY = 'prep.ui.v1' + SPACE.storage;
   var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim', problem: 'Problem' };
   // An open folder lists all its items beside the viewer: grouped under their types, in this order, with the
   // type names as subtitles (ui.layout 'types'), or in one list, in the order the teacher gave them ('list').
@@ -22,10 +24,11 @@
     { type: 'problem', name: 'Problems', one: 'problem', many: 'problems', add: 'Add a problem' },
     { type: 'slide', name: 'Slides', one: 'slide', many: 'slides', add: 'Add a slide' }
   ];
-  // The Lessons tab's two parts, in order: folders chosen by the teacher, then folders anyone added.
+  // The tab's two parts, in order: folders chosen by the teacher, then folders anyone added. Their titles
+  // depend on the space (Individual calls them My Lessons and My Teaching).
   var GROUPS = [
-    { key: 'curated', name: 'Curated' },
-    { key: 'public', name: 'Public' }
+    { key: 'curated', name: SPACE.groups.curated },
+    { key: 'public', name: SPACE.groups.public }
   ];
   function groupOf(folder) { return folder && folder.group === 'public' ? 'public' : 'curated'; }
   function groupFolders(key) { return ws.folders.filter(function (f) { return groupOf(f) === key; }); }
@@ -195,7 +198,7 @@
       if (!dbPromise) {
         dbPromise = new Promise(function (resolve, reject) {
           if (!window.indexedDB) { reject(new Error('IndexedDB is not available')); return; }
-          var req = indexedDB.open('prep-recordings', 1);
+          var req = indexedDB.open('prep-recordings' + SPACE.storage, 1);
           req.onupgradeneeded = function () { req.result.createObjectStore('files'); };
           req.onsuccess = function () { resolve(req.result); };
           req.onerror = function () { reject(req.error); };
@@ -492,7 +495,7 @@
       b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === ui.mode));
     });
     $('#brand-name').textContent = ws.name;
-    document.title = ws.name;
+    document.title = SPACE.id === 'lessons' ? ws.name : SPACE.name + ' · ' + ws.name;
     $('#storage-note').textContent = storageWorks
       ? 'Your changes are saved in this browser only.'
       : 'This browser is blocking storage, so changes will be lost when you leave.';
@@ -555,7 +558,7 @@
         grid.append(el('button', {
           type: 'button', class: 'folder-new',
           onclick: function () { openFolderDialog(null, group.key); }
-        }, el('span', { 'aria-hidden': 'true', class: 'plus', text: '+' }), 'New ' + group.name.toLowerCase() + ' folder'));
+        }, el('span', { 'aria-hidden': 'true', class: 'plus', text: '+' }), 'New folder in ' + group.name));
       }
       var titleId = 'folder-group-' + group.key;
       box.append(el('section', { class: 'folder-group', 'aria-labelledby': titleId },
@@ -956,6 +959,7 @@
 
   function renderMaterials() {
     var box = $('#materials-list');
+    if (!box) return;                  // Individual and Teaching have no Study materials tab
     box.replaceChildren();
     var dev = isDev();
 
@@ -1718,6 +1722,9 @@
     field(folderForm, 'name').value = folder ? folder.name : '';
     field(folderForm, 'emoji').value = folder ? folder.emoji : '';
     var chosen = folder ? groupOf(folder) : (group === 'public' ? 'public' : 'curated');
+    folderForm.querySelectorAll('input[name=group]').forEach(function (r) {
+      r.nextElementSibling.textContent = SPACE.groups[r.value];
+    });
     folderForm.querySelectorAll('input[name=group]').forEach(function (r) { r.checked = r.value === chosen; });
     showFolderImage(folder && folder.image);
     openDialog(folderDialog);
