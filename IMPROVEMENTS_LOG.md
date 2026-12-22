@@ -967,6 +967,28 @@ not be fixed. This file stays in the repository; the website build leaves it out
     refreshCount, no longer used. Tests: account_cache_test (new, 8 steps, fails on the old code), accounts_test
     (its offline step now checks both cases), and a probe with the real supabase-js. Not fixed: pages still wait for
     the supabase-js library and Tailwind's CDN on a first visit.
+112. **Accounts are optional (asked for):** pages show at once for everyone, with a round Sign in button (a person
+    outline) where the initials go once signed in; the sign-in screen opens from it, and Continue without an account
+    or Escape goes back (a new password from a reset link is still asked for). Signing out returns to the page.
+    Without an account the shared folders show and Suggest a lesson / Suggest a change / Suggest to Curated go
+    anonymously (the dialog and the thank-you say so); + Public asks to sign in first. Moderators see “Anonymous (no
+    account)”; accepting an anonymous folder puts it in under the moderator. supabase/schema.sql: everyone reads
+    shared_folders; suggestions.author may be null; anon may insert suggestions, which get no author whatever they
+    send; at most 30 anonymous suggestions an hour in all (a clear message past that). notify-moderators handles
+    anonymous ones. Tests: anon_test (new, 9 steps, fails on the old code), the schema on PGlite (over the old one,
+    twice, and fresh), accounts_test, account_cache_test and known_test updated. Needs: schema.sql run again in
+    Supabase.
+113. **Settings in the account menu (asked for):** Profile (full name, username, role), Email (a link to the new
+    address; the current password first) and Password (the current one first). A new username shows on folders
+    shared before (a trigger in schema.sql), and only those three profile columns can be changed. Also fixed: in a
+    moderator's Suggestions, a suggested folder's items showed as “[object HTMLLIElement],…”: account.js's el()
+    didn't take lists. Tests: settings_test (new, 6 steps), schema checks for the profile rules. Not added: deleting
+    an account (it needs a database function that removes the auth user; logged as an idea).
+114. **Problemset and Lectures went missing on the live site (asked about):** not the code. Each push to main runs
+    two deployments: the Lectures workflow (the built site, with problems/bank.json and the rendered lectures) and
+    GitHub's own “pages build and deployment” (the branch as it is, without them). On 22 Dec at 16:44 the second
+    finished last and replaced the first. Fix, in the repository's settings: Pages → Source → GitHub Actions, then
+    run the Lectures workflow on main again.
 
 ## Ideas for bigger or visible changes (not made)
 
@@ -990,3 +1012,5 @@ not be fixed. This file stays in the repository; the website build leaves it out
   Keeping floats apart (a small wrapper for float values, read by num() and refused by intArg() with "use //
   or int()") would catch this common mistake, but it touches every place the checker reads a number, so it
   wants its own set of checker tests first.
+- Deleting an account from Settings: a `delete_my_account()` database function (security definer, removing the
+  auth user, whose profile and shared folders go with it) and a confirm in Settings.

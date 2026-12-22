@@ -1,10 +1,10 @@
-// Accounts (Supabase, set in js/accounts-config.js). Everyone signs up with their real name, a username,
-// their email and a password, and signs in before using the site. Also: the account button in the header,
-// and for moderators the list of suggestions to accept or decline.
+// Accounts (Supabase, set in js/accounts-config.js). An account is optional: without one the site works, the
+// shared folders show, and suggestions go to the moderators anonymously. An account (a real name, a username,
+// an email and a password) is for adding folders to Public and putting your name to suggestions. Also: the
+// account button in the header (Sign in, or the initials and a menu), and for moderators the suggestions.
 //
-// Loaded in <head> without defer on every page, after js/accounts-config.js, so a page never shows before
-// it is known who is signed in. Pages use window.PREP_ACCOUNT (below); js/app.js shows the shared folders.
-// While accounts aren't configured nothing here runs and the site works as before.
+// Loaded in <head> without defer on every page, after js/accounts-config.js. Pages use window.PREP_ACCOUNT
+// (below); js/app.js shows the shared folders. While accounts aren't configured nothing here runs.
 (function () {
   'use strict';
 
@@ -38,6 +38,7 @@
     if (/invalid login credentials/i.test(m)) return 'That email and password don’t match an account.';
     if (/email not confirmed/i.test(m)) return 'Confirm your email first: open the link we sent you, then sign in.';
     if (/already (been )?registered|already exists/i.test(m)) return 'There’s already an account with this email. Sign in instead.';
+    if (/anonymous suggestions/i.test(m)) return 'Many suggestions were sent without an account just now. Try again later, or sign in first.';
     if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then try again.';
     if (/database error saving new user/i.test(m)) return 'The account couldn’t be made: that username may have just been taken. Try another.';
     // the database's own checks (supabase/schema.sql), for what got past the ones on the page
@@ -47,8 +48,11 @@
     if (/jwt|not authenticated|session/i.test(m)) return 'You’ve been signed out. Sign in again.';
     return m || 'Something went wrong. Try again.';
   }
-  function needClient() {
-    if (!client || !state.user) return Promise.reject(new Error(configured ? 'Sign in first.' : 'Accounts aren’t set up on this site yet.'));
+  // anyone: also for someone without an account (reading the shared folders, sending a suggestion)
+  function needClient(anyone) {
+    if (!configured) return Promise.reject(new Error('Accounts aren’t set up on this site yet.'));
+    if (!client) return Promise.reject(new Error('Couldn’t reach the account service. Check your connection and try again.'));
+    if (!anyone && !state.user) return Promise.reject(new Error('Sign in first.'));
     return Promise.resolve(client);
   }
 
@@ -64,12 +68,12 @@
 
     // The Curated and Public folders of the Lessons or Teaching tab, oldest first.
     listShared: function (space) {
-      return needClient().then(function (c) {
+      return needClient(true).then(function (c) {
         return result(c.from('shared_folders').select('id, space, shelf, folder, owner, author, created_at')
           .eq('space', space).order('created_at', { ascending: true }));
       }).then(function (rows) { return rows || []; });
     },
-    // One of your folders, into Public of the Lessons or Teaching tab, for everyone signed in to see.
+    // One of your folders, into Public of the Lessons or Teaching tab, for everyone to see.
     publish: function (space, folder) {
       return needClient().then(function (c) {
         return result(c.from('shared_folders').insert({ space: space, shelf: 'public', folder: folder }));
@@ -85,21 +89,23 @@
       });
     },
     // { kind: 'curated' | 'change' | 'public', space: 'lessons' | 'teaching', target, folder, message }
+    // Without an account it goes anonymously: the database gives it no author.
     suggest: function (s) {
-      return needClient().then(function (c) {
+      return needClient(true).then(function (c) {
         return result(c.from('suggestions').insert({
           kind: s.kind, space: s.space, target: s.target || '', folder: s.folder || null, message: s.message || ''
         }));
       });
     },
-    signOut: signOut
+    signOut: signOut,
+    // the sign-in screen, with a line saying why (optional)
+    signIn: function (note) { openGate(note); }
   };
 
   if (!configured || embed) { markReady(); return; }
 
   /* ------------------------------------------------------------------ start */
 
-  root.classList.add('acct-pending');                       // hides the page until it's known who is signed in
   try {                                                     // its first request then needn't set up the connection
     var early = document.createElement('link');
     early.rel = 'preconnect';
@@ -148,13 +154,25 @@
     return result(client.auth.getSession());
   }).then(function (data) {
     var session = data && data.session;
-    if (!session) return whenBody(function () { showGate(); });
+    if (!session) return signedOut();
     if (recovering) return whenBody(function () { showGate('reset'); });   // came from a reset link: a new password first
     return signedIn(session.user);
   }).catch(function (e) {
     if (state.user) return;     // shown already, as this browser last knew the account
-    whenBody(function () { showGate('offline', e.message); });
+    unreachable = friendly(e);  // the page works without an account; Sign in says why it can't
+    signedOut();
   });
+
+  // Nobody signed in: the page as it is, with Sign in in the header.
+  var unreachable = '';
+  function signedOut() {
+    whenBody(function () {
+      if (state.user) return;   // signed in meanwhile
+      addHeaderButton();
+      markReady();
+      emit('auth');
+    });
+  }
 
   var recovering = /(^|[#&])type=recovery(&|$)/.test(location.hash);
   function authChanged(event, session) {
@@ -164,8 +182,7 @@
       state.user = null; state.profile = null; state.moderator = false;
       forget();
       removeHeaderButton();
-      root.classList.add('acct-pending');
-      whenBody(function () { showGate('signin'); });
+      whenBody(function () { closeGate(); root.classList.remove('acct-pending'); addHeaderButton(); });
       emit('auth');
       return;
     }
@@ -263,11 +280,14 @@
       else if (k.slice(0, 2) === 'on') node.addEventListener(k.slice(2), v);
       else node.setAttribute(k, v === true ? '' : v);
     });
-    for (var i = 2; i < arguments.length; i++) {
-      var c = arguments[i];
-      if (c === null || c === undefined || c === false) continue;
-      node.append(c instanceof Node ? c : String(c));
-    }
+    (function add(list) {        // children, and lists of them
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (c === null || c === undefined || c === false) continue;
+        if (Array.isArray(c)) add(c);
+        else node.append(c instanceof Node ? c : String(c));
+      }
+    })(Array.prototype.slice.call(arguments, 2));
     return node;
   }
 
@@ -282,6 +302,16 @@
   function closeGate() {
     if (gate) { gate.remove(); gate = null; }
   }
+  // An account is optional: back to the page, as someone without one.
+  function leaveGate() {
+    closeGate();
+    root.classList.remove('acct-pending');
+    if (button) button.focus();
+  }
+  function openGate(note) {
+    if (!client) return showGate('offline', unreachable || 'Couldn’t reach the account service. Check your connection and try again.');
+    showGate(null, '', note);
+  }
 
   function field(label, input, hint) {
     return el('label', { class: 'acct-field' },
@@ -291,8 +321,8 @@
   }
 
   // mode: 'signup', 'signin', 'forgot', 'reset' (a new password, from the emailed link), 'profile' (name and
-  // username for an account that has none), 'check' (look in your email), 'offline'.
-  function showGate(mode, message) {
+  // username for an account that has none), 'check' (look in your email), 'offline'. note: a line saying why.
+  function showGate(mode, message, note) {
     if (!mode) {
       var known = false;
       try { known = localStorage.getItem(KNOWN) === '1'; } catch (e) { /* no storage */ }
@@ -304,6 +334,10 @@
     gate = el('div', { class: 'acct-gate', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'acct-title' }, box);
     document.body.appendChild(gate);
     box.append(el('p', { class: 'acct-brand', text: 'USAAIO Prep' }));
+    // without an account the site works too; signed in (a new password, a profile to finish) it is asked for
+    var leavable = !state.user && mode !== 'reset';
+    var leave = leavable && el('div', {}, el('button', { type: 'button', class: 'acct-link', onclick: leaveGate }, 'Continue without an account'));
+    if (leavable) gate.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); leaveGate(); } });
 
     if (mode === 'check' || mode === 'offline') {
       box.append(
@@ -312,7 +346,8 @@
         el('button', {
           type: 'button', class: 'acct-submit',
           onclick: function () { if (mode === 'offline') location.reload(); else showGate('signin'); }
-        }, mode === 'check' ? 'Back to sign in' : 'Try again'));
+        }, mode === 'check' ? 'Back to sign in' : 'Try again'),
+        leave);
       box.querySelector('button').focus();
       // couldn't reach the account service: try again by itself once the connection is back
       if (mode === 'offline') {
@@ -327,7 +362,8 @@
       reset: 'Choose a new password', profile: 'Finish your account'
     };
     box.append(el('h1', { id: 'acct-title', class: 'acct-title', text: titles[mode] }));
-    if (mode === 'signup') box.append(el('p', { class: 'acct-lead', text: 'Everyone who uses USAAIO Prep has an account. Moderators see your name and email; everyone else sees your username.' }));
+    if (note) box.append(el('p', { class: 'acct-lead', text: note }));
+    else if (mode === 'signup') box.append(el('p', { class: 'acct-lead', text: 'An account lets you add your folders to Public and put your name to suggestions. Moderators see your name and email; everyone else sees your username.' }));
     if (mode === 'forgot') box.append(el('p', { class: 'acct-lead', text: 'We’ll email you a link to choose a new one.' }));
 
     if (mode === 'signup' || mode === 'signin') {
@@ -370,6 +406,7 @@
     if (mode === 'signin') box.append(el('button', { type: 'button', class: 'acct-link', onclick: function () { showGate('forgot'); } }, 'Forgot your password?'));
     if (mode === 'forgot') box.append(el('button', { type: 'button', class: 'acct-link', onclick: function () { showGate('signin'); } }, 'Back to sign in'));
     if (mode === 'profile') box.append(el('button', { type: 'button', class: 'acct-link', onclick: signOut }, 'Sign out'));
+    if (leave) box.append(leave);
 
     if (message) { error.textContent = message; error.hidden = false; }
     var first = form.querySelector('input, select');
@@ -456,18 +493,52 @@
   function removeHeaderButton() {
     closeMenu();
     if (button) { button.remove(); button = null; }
+    countBadge = null;
   }
 
+  // a head and shoulders, for Sign in
+  function personIcon() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.4');
+    svg.setAttribute('stroke-linecap', 'round');
+    var head = document.createElementNS(NS, 'circle');
+    head.setAttribute('cx', '8'); head.setAttribute('cy', '5.5'); head.setAttribute('r', '2.75');
+    var body = document.createElementNS(NS, 'path');
+    body.setAttribute('d', 'M2.75 14c.6-2.9 2.7-4.5 5.25-4.5s4.65 1.6 5.25 4.5');
+    svg.append(head, body);
+    return svg;
+  }
+
+  // Signed in: the initials, for the menu. Nobody signed in: Sign in. Signed in without a profile yet: nothing.
   function addHeaderButton() {
-    if (button || !state.profile) return;
+    var kind = state.profile ? 'account' : state.user ? '' : 'signin';
+    if (button && button.getAttribute('data-kind') === kind) return;
+    if (button) removeHeaderButton();
+    if (!kind) return;
     var after = document.querySelector('.theme-toggle') || document.querySelector('.site-nav, .site-tabs, .bh-nav');
     if (!after) {
       // signed in before the header was parsed (a slow script above it): once the page is all there
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addHeaderButton);
       return;
     }
+    if (kind === 'signin') {
+      button = el('button', {
+        type: 'button', class: 'acct-button', 'data-kind': 'signin',
+        'aria-label': 'Sign in or create an account (optional)', title: 'Sign in',
+        onclick: function () { openGate(); }
+      }, personIcon());
+      after.insertAdjacentElement('afterend', button);
+      return;
+    }
     button = el('button', {
-      type: 'button', class: 'acct-button', 'aria-haspopup': 'true', 'aria-expanded': 'false',
+      type: 'button', class: 'acct-button', 'data-kind': 'account', 'aria-haspopup': 'true', 'aria-expanded': 'false',
       'aria-label': 'Account: ' + state.profile.full_name, title: state.profile.full_name,
       onclick: function (e) { e.stopPropagation(); menu ? closeMenu() : openMenu(); }
     }, el('span', { class: 'acct-initials', text: initials(state.profile.full_name) }));
@@ -518,6 +589,7 @@
         el('span', { class: 'acct-email', text: state.user.email || '' })),
       state.moderator && el('button', { type: 'button', role: 'menuitem', onclick: function () { closeMenu(); openSuggestions(); } },
         'Suggestions' + (openCount ? ' (' + openCount + ')' : '')),
+      el('button', { type: 'button', role: 'menuitem', onclick: function () { closeMenu(); openSettings(); } }, 'Settings'),
       el('button', { type: 'button', role: 'menuitem', onclick: function () { closeMenu(); signOut(); } }, 'Sign out'));
     document.body.appendChild(menu);
     var w = menu.offsetWidth;
@@ -531,6 +603,144 @@
     if (first) first.focus();
   }
 
+  /* ------------------------------------------------------------------ settings: name, username, email, password */
+
+  function openSettings() {
+    var p = state.profile;
+    var dialog = el('dialog', { class: 'acct-dialog', 'aria-labelledby': 'acct-settings-heading' });
+    dialog.append(el('div', { class: 'acct-dialog-head' },
+      el('h2', { id: 'acct-settings-heading', text: 'Settings' }),
+      el('button', { type: 'button', class: 'acct-close', 'aria-label': 'Close', onclick: function () { dialog.close(); } }, '×')));
+    dialog.addEventListener('close', function () { dialog.remove(); });
+
+    function input(name, type, value, extra) {
+      return el('input', Object.assign({ name: name, type: type, value: value || '' }, extra || {}));
+    }
+    // One part of the settings: its fields, a button, and a line saying how it went. check() gives [message,
+    // field] for something to fix first; go() saves and gives what to say.
+    function part(title, fields, label, check, go) {
+      var error = el('p', { class: 'acct-error', role: 'alert', hidden: true });
+      var status = el('p', { class: 'acct-quiet acct-settings-done', role: 'status', hidden: true });
+      var submit = el('button', { type: 'submit', class: 'acct-submit acct-small', text: label });
+      var form = el('form', { class: 'acct-form acct-settings-part', novalidate: true },
+        el('h3', { class: 'acct-settings-title', text: title }), fields, error, status, submit);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (submit.disabled) return;
+        error.hidden = true;
+        status.hidden = true;
+        var bad = check();
+        if (bad) {
+          error.textContent = bad[0];
+          error.hidden = false;
+          if (bad[1]) bad[1].focus();
+          return;
+        }
+        submit.disabled = true;
+        submit.textContent = 'One moment…';
+        Promise.resolve().then(go).then(function (said) {
+          status.textContent = said;
+          status.hidden = false;
+        }, function (err) {
+          error.textContent = err.message;
+          error.hidden = false;
+        }).then(function () {
+          submit.disabled = false;
+          submit.textContent = label;
+        });
+      });
+      return form;
+    }
+    // Email and password changes ask for the current password first, in case someone else is at this computer.
+    function checkPassword(pw) {
+      return result(client.auth.signInWithPassword({ email: state.user.email, password: pw })).catch(function (e) {
+        throw new Error(/don’t match/.test(e.message) ? 'Your current password isn’t right.' : e.message);
+      });
+    }
+
+    // name, username, what you are
+    var name = input('full_name', 'text', p.full_name, { autocomplete: 'name', maxlength: '80' });
+    var username = input('username', 'text', p.username, { autocomplete: 'username', maxlength: '20', autocapitalize: 'none', spellcheck: 'false' });
+    var role = el('select', { name: 'role' },
+      el('option', { value: 'student', text: 'Student' }),
+      el('option', { value: 'teacher', text: 'Teacher or coach' }),
+      el('option', { value: 'other', text: 'Something else' }));
+    role.value = ROLES.hasOwnProperty(p.role) ? p.role : 'other';
+    var profile = part('Profile', [
+      field('Full name', name, 'Your real first and last name. Only moderators see it.'),
+      field('Username', username, '3 to 20 lowercase letters, numbers or _. Shown on what you share.'),
+      field('I am a', role)
+    ], 'Save', function () {
+      name.value = name.value.trim().replace(/\s+/g, ' ');
+      username.value = username.value.trim().toLowerCase();
+      if (name.value.length < 3 || !NAME.test(name.value)) return ['Enter your first and last name.', name];
+      if (!USERNAME.test(username.value)) return ['A username is 3 to 20 lowercase letters, numbers or _.', username];
+    }, function () {
+      var v = { full_name: name.value, username: username.value, role: role.value };
+      var renamed = v.username !== state.profile.username;
+      return (renamed ? result(client.rpc('username_taken', { name: v.username })) : Promise.resolve(false)).then(function (taken) {
+        if (taken) throw new Error('That username is taken. Try another.');
+        return result(client.from('profiles').update(v).eq('id', state.user.id).select('full_name, username, role'));
+      }).then(function (rows) {
+        // nothing changed: the database's rules let nothing through
+        if (!rows || !rows.length) throw new Error('Your profile couldn’t be saved. Reload the page and try again.');
+        state.profile = { full_name: rows[0].full_name, username: rows[0].username, role: rows[0].role };
+        remember();
+        removeHeaderButton();
+        addHeaderButton();
+        if (renamed) emit('shared');       // what you shared shows the new username
+        return 'Saved.';
+      });
+    });
+
+    // email: changes once the link sent to the new address is opened
+    var email = input('email', 'email', '', { autocomplete: 'email', maxlength: '254' });
+    var emailPw = input('password', 'password', '', { autocomplete: 'current-password', maxlength: '72' });
+    var mail = part('Email', [
+      el('p', { class: 'acct-quiet acct-settings-now', text: 'Now: ' + (state.user.email || '') }),
+      field('New email', email),
+      field('Current password', emailPw)
+    ], 'Change email', function () {
+      email.value = email.value.trim();
+      if (!EMAIL.test(email.value)) return ['Enter the new email address.', email];
+      if (email.value.toLowerCase() === String(state.user.email || '').toLowerCase()) return ['That is the email you have now.', email];
+      if (!emailPw.value) return ['Enter your current password.', emailPw];
+    }, function () {
+      var to = email.value;
+      return checkPassword(emailPw.value).then(function () {
+        return result(client.auth.updateUser({ email: to }, { emailRedirectTo: here() }));
+      }).then(function () {
+        emailPw.value = '';
+        return 'We sent a link to ' + to + '. Your email changes once you open it (Supabase may ask you to confirm from your current address too). Until then, sign in with the one you have now.';
+      });
+    });
+
+    // password
+    var oldPw = input('current', 'password', '', { autocomplete: 'current-password', maxlength: '72' });
+    var newPw = input('new', 'password', '', { autocomplete: 'new-password', minlength: '8', maxlength: '72' });
+    var pass = part('Password', [
+      field('Current password', oldPw),
+      field('New password', newPw, 'At least 8 characters.')
+    ], 'Change password', function () {
+      if (!oldPw.value) return ['Enter your current password.', oldPw];
+      if (newPw.value.length < 8) return ['A password needs at least 8 characters.', newPw];
+      if (newPw.value === oldPw.value) return ['The new password is the same as the current one.', newPw];
+    }, function () {
+      return checkPassword(oldPw.value).then(function () {
+        return result(client.auth.updateUser({ password: newPw.value }));
+      }).then(function () {
+        oldPw.value = '';
+        newPw.value = '';
+        return 'Password changed.';
+      });
+    });
+
+    dialog.append(profile, mail, pass);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    name.focus();
+  }
+
   /* ------------------------------------------------------------------ moderators: the suggestions */
 
   function listSuggestions() {
@@ -539,14 +749,13 @@
     }).then(function (rows) { return rows || []; });
   }
 
-  // Accepting a suggested folder puts a copy of it in Curated (or Public) under its author's name. If the copy
-  // went in but marking the suggestion failed, pressing Accept again only marks it: the copy isn't added twice.
-  // Accepting a suggested folder copies it in, then marks the suggestion. If the marking failed after the copy
-  // went in, Accept again only marks it, and Decline first takes that copy down again.
+  // Accepting a suggested folder puts a copy of it in Curated (or Public) under its author's username (one sent
+  // without an account: the moderator's), then marks the suggestion. If the marking failed after the copy went
+  // in, Accept again only marks it, and Decline first takes that copy down again.
   function resolve(s, accept) {
     return needClient().then(function (c) {
       var first = accept && s.folder && s.kind !== 'change' && !s.added
-        ? result(c.from('shared_folders').insert({ space: s.space, shelf: s.kind === 'public' ? 'public' : 'curated', folder: s.folder, owner: s.author }).select('id'))
+        ? result(c.from('shared_folders').insert({ space: s.space, shelf: s.kind === 'public' ? 'public' : 'curated', folder: s.folder, owner: s.author || undefined }).select('id'))
           .then(function (rows) { s.added = (rows && rows[0] && rows[0].id) || true; emit('shared'); })
         : !accept && typeof s.added === 'string'
           ? result(c.from('shared_folders').delete().eq('id', s.added).select('id'))   // nothing left (taken down already) is fine
@@ -598,7 +807,7 @@
       var acceptLabel = s.kind === 'change' || !s.folder ? 'Mark done' : (s.kind === 'public' ? 'Add to Public' : 'Add to Curated');
       var node = el('article', { class: 'acct-sugg' },
         el('p', { class: 'acct-sugg-kind', text: KIND[s.kind] + ' · ' + SPACE[s.space] + (s.target ? ' · “' + s.target + '”' : '') }),
-        el('p', { class: 'acct-sugg-from', text: [s.author_name + ' (@' + s.author_username + ')', s.author_email, when(s.created_at)].filter(Boolean).join(' · ') }),
+        el('p', { class: 'acct-sugg-from', text: [s.author ? s.author_name + ' (@' + s.author_username + ')' : 'Anonymous (no account)', s.author_email, when(s.created_at)].filter(Boolean).join(' · ') }),
         s.message && el('p', { class: 'acct-sugg-message', text: s.message }),
         s.folder && el('details', { class: 'acct-sugg-folder' },
           el('summary', { text: (s.folder.name || 'Untitled folder') + ' · ' + items.length + (items.length === 1 ? ' item' : ' items') }),
