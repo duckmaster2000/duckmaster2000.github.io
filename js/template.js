@@ -2,13 +2,16 @@
   The template every visitor starts from.
 
   The first time someone opens the site, this content is copied into their own
-  browser. From then on they edit their copy (in Developer mode) and this file
-  is only used again if they choose "Reset to template".
+  browser. From then on they edit their copy (signed in) and this file is only
+  used again if they choose "Reset to template".
 
-  Folders: { name, group?, emoji?, items }       group: 'curated' (the default) or 'public', the part
+  Folders: { name, key?, group?, emoji?, items } group: 'curated' (the default) or 'public', the part
                                                 of the Lessons tab it shows in
                                                 emoji: shown on the folder's card, e.g. '🧠'
                                                 (an image for the card is uploaded in the app)
+                                                key: give a folder added to this file later a
+                                                new key, and copies made before get it once
+                                                (js/app.js, addTemplateFolders)
 
   Item types:
     slide    { title, body, image?, notes? }   body: blank line = new paragraph,
@@ -33,13 +36,13 @@ window.PREP_TEMPLATE = {
           type: 'slide',
           title: 'How this page works',
           body: [
-            'This page is yours. Whatever you change is saved in your own browser, so everyone starts from the same template and builds their own copy.',
+            'Open a folder, then use ← and → to move between its items, and F for full screen.',
             '',
-            '- **Presenter mode** is for watching and teaching. Use ← and → to move between items, and F for full screen.',
-            '- **Developer mode** is for building. Add slides, YouTube videos, recordings, web pages and Manim lectures, and sort them into folders.',
-            '- **Study materials** keeps your reading list.',
+            '- **Lectures** has the animated Manim lectures, with practice problems.',
+            '- **Study materials** is a reading list: courses, books and documentation.',
+            '- Signed in, you can add slides, YouTube videos, recordings, web pages and Manim lectures, and sort them into folders. The **Individual** tab is your own.',
             '',
-            'To take your copy to another computer, open Workspace in Developer mode and export it.'
+            'To suggest a lesson for everyone, sign in and use the buttons beside Curated and Public.'
           ].join('\n')
         },
         {
@@ -55,6 +58,25 @@ window.PREP_TEMPLATE = {
             '',
             'Work through the folders roughly in this order, and practise on real datasets as you go.'
           ].join('\n')
+        }
+      ]
+    },
+    {
+      name: 'Lectures',
+      key: 'lectures',
+      emoji: '🎬',
+      items: [
+        {
+          type: 'manim',
+          title: 'Gradient Descent in Three Steps',
+          lecture: 'gradient_descent_intro',
+          notes: 'A short demo: a loss curve, the slope at a point, and the steps that walk downhill.'
+        },
+        {
+          type: 'manim',
+          title: 'Linear Regression and Basis Expansion',
+          lecture: 'linear_regression',
+          notes: 'By Cooper Sigrist. Least squares, loss surfaces and the closed form, then basis expansion, overfitting and regularization.'
         }
       ]
     },
@@ -133,98 +155,103 @@ window.PREP_TEMPLATE = {
           notes: 'A free book on the linear algebra, calculus and probability behind machine learning.'
         }
       ]
-    }
-  ],
-  materials: [
-    {
-      category: 'Official',
-      title: 'USA Artificial Intelligence Olympiad',
-      url: 'https://www.usaaio.org/',
-      note: 'Contest information and announcements. USAAIO also selects Team USA for the international AI olympiads.'
     },
     {
-      category: 'Courses',
-      title: 'Neural Networks: Zero to Hero',
-      url: 'https://karpathy.ai/zero-to-hero.html',
-      note: 'Build neural networks from scratch in Python, all the way up to a GPT.'
-    },
-    {
-      category: 'Courses',
-      title: 'Machine Learning Crash Course',
-      url: 'https://developers.google.com/machine-learning/crash-course',
-      note: "Google's short, practical introduction, with interactive exercises."
-    },
-    {
-      category: 'Courses',
-      title: 'Kaggle Learn',
-      url: 'https://www.kaggle.com/learn',
-      note: 'Bite-sized lessons on Python, pandas and machine learning, with notebooks you can run.'
-    },
-    {
-      category: 'Courses',
-      title: 'CS231n: Deep Learning for Computer Vision',
-      url: 'https://cs231n.github.io/',
-      note: "Stanford's course notes on neural networks and convolutional networks."
-    },
-    {
-      category: 'Courses',
-      title: 'CS229: Machine Learning',
-      url: 'https://cs229.stanford.edu/',
-      note: "Stanford's machine learning course."
-    },
-    {
-      category: 'Courses',
-      title: 'Hugging Face LLM Course',
-      url: 'https://huggingface.co/learn/llm-course',
-      note: 'Transformers, tokenizers and fine-tuning with the Hugging Face libraries.'
-    },
-    {
-      category: 'Books',
-      title: 'Dive into Deep Learning',
-      url: 'https://d2l.ai/',
-      note: 'A free, interactive book. Every chapter comes with code you can run.'
-    },
-    {
-      category: 'Books',
-      title: 'Mathematics for Machine Learning',
-      url: 'https://mml-book.github.io/',
-      note: 'The linear algebra, calculus and probability you need, in one free book.'
-    },
-    {
-      category: 'Documentation',
-      title: 'NumPy: the absolute basics',
-      url: 'https://numpy.org/doc/stable/user/absolute_beginners.html',
-      note: 'Arrays, indexing and broadcasting. Worth knowing cold.'
-    },
-    {
-      category: 'Documentation',
-      title: 'scikit-learn User Guide',
-      url: 'https://scikit-learn.org/stable/user_guide.html',
-      note: 'Every classical model and evaluation tool, with short explanations.'
-    },
-    {
-      category: 'Documentation',
-      title: 'PyTorch Tutorials',
-      url: 'https://docs.pytorch.org/tutorials/',
-      note: 'Start with "Learn the Basics", then build and train your own models.'
-    },
-    {
-      category: 'Visual explanations',
-      title: '3Blue1Brown: Neural networks',
-      url: 'https://www.3blue1brown.com/topics/neural-networks',
-      note: 'The full animated series on deep learning.'
-    },
-    {
-      category: 'Visual explanations',
-      title: '3Blue1Brown: Essence of linear algebra',
-      url: 'https://www.3blue1brown.com/topics/linear-algebra',
-      note: 'Linear algebra as geometry: vectors, matrices, determinants, eigenvectors.'
-    },
-    {
-      category: 'Visual explanations',
-      title: 'Manim Community',
-      url: 'https://docs.manim.community/',
-      note: 'The open-source animation library, if you want to make math animations of your own.'
+      name: 'Study materials',
+      key: 'study-materials',
+      emoji: '📚',
+      items: [
+        {
+          type: 'link',
+          title: 'USA Artificial Intelligence Olympiad',
+          url: 'https://www.usaaio.org/',
+          notes: 'Official — Contest information and announcements. USAAIO also selects Team USA for the international AI olympiads.'
+        },
+        {
+          type: 'link',
+          title: 'Neural Networks: Zero to Hero',
+          url: 'https://karpathy.ai/zero-to-hero.html',
+          notes: 'Courses — Build neural networks from scratch in Python, all the way up to a GPT.'
+        },
+        {
+          type: 'link',
+          title: 'Machine Learning Crash Course',
+          url: 'https://developers.google.com/machine-learning/crash-course',
+          notes: "Courses — Google's short, practical introduction, with interactive exercises."
+        },
+        {
+          type: 'link',
+          title: 'Kaggle Learn',
+          url: 'https://www.kaggle.com/learn',
+          notes: 'Courses — Bite-sized lessons on Python, pandas and machine learning, with notebooks you can run.'
+        },
+        {
+          type: 'link',
+          title: 'CS231n: Deep Learning for Computer Vision',
+          url: 'https://cs231n.github.io/',
+          notes: "Courses — Stanford's course notes on neural networks and convolutional networks."
+        },
+        {
+          type: 'link',
+          title: 'CS229: Machine Learning',
+          url: 'https://cs229.stanford.edu/',
+          notes: "Courses — Stanford's machine learning course."
+        },
+        {
+          type: 'link',
+          title: 'Hugging Face LLM Course',
+          url: 'https://huggingface.co/learn/llm-course',
+          notes: 'Courses — Transformers, tokenizers and fine-tuning with the Hugging Face libraries.'
+        },
+        {
+          type: 'link',
+          title: 'Dive into Deep Learning',
+          url: 'https://d2l.ai/',
+          notes: 'Books — A free, interactive book. Every chapter comes with code you can run.'
+        },
+        {
+          type: 'link',
+          title: 'Mathematics for Machine Learning',
+          url: 'https://mml-book.github.io/',
+          notes: 'Books — The linear algebra, calculus and probability you need, in one free book.'
+        },
+        {
+          type: 'link',
+          title: 'NumPy: the absolute basics',
+          url: 'https://numpy.org/doc/stable/user/absolute_beginners.html',
+          notes: 'Documentation — Arrays, indexing and broadcasting. Worth knowing cold.'
+        },
+        {
+          type: 'link',
+          title: 'scikit-learn User Guide',
+          url: 'https://scikit-learn.org/stable/user_guide.html',
+          notes: 'Documentation — Every classical model and evaluation tool, with short explanations.'
+        },
+        {
+          type: 'link',
+          title: 'PyTorch Tutorials',
+          url: 'https://docs.pytorch.org/tutorials/',
+          notes: 'Documentation — Start with "Learn the Basics", then build and train your own models.'
+        },
+        {
+          type: 'link',
+          title: '3Blue1Brown: Neural networks',
+          url: 'https://www.3blue1brown.com/topics/neural-networks',
+          notes: 'Visual explanations — The full animated series on deep learning.'
+        },
+        {
+          type: 'link',
+          title: '3Blue1Brown: Essence of linear algebra',
+          url: 'https://www.3blue1brown.com/topics/linear-algebra',
+          notes: 'Visual explanations — Linear algebra as geometry: vectors, matrices, determinants, eigenvectors.'
+        },
+        {
+          type: 'link',
+          title: 'Manim Community',
+          url: 'https://docs.manim.community/',
+          notes: 'Visual explanations — The open-source animation library, if you want to make math animations of your own.'
+        }
+      ]
     }
   ]
 };

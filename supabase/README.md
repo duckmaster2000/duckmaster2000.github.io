@@ -30,15 +30,15 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
 
 ## What people can do
 
-- Without an account, people only *watch*: Presenter mode, the shared folders, and suggestions. Developer mode
-  (adding and editing folders) needs an account. The **Individual** tab is each account's own: it starts empty,
+- Without an account, people only *watch*: the folders, shared ones too. Editing (adding and changing folders and
+  items), suggesting and adding to Public all need an account; the site asks them to sign in. The **Individual** tab is each account's own: it starts empty,
   is saved with the account (table `individual_workspaces`, readable only by its owner) and is the same on every
   device. Signed out, it just offers Sign in. (After updating to this, run `schema.sql` again: that adds the
   table. Until then, each account's Individual tab is kept in that browser only, and a note says it couldn't be
   saved to the account.)
-- An account is optional for watching: without one, people see the shared folders and can send
-  suggestions, which go anonymously (the moderators see "Anonymous (no account)" and can't reply). At most 30
-  anonymous suggestions come in an hour, from everyone together. Adding a folder to Public needs an account.
+- An account is optional for watching: without one, people see the shared folders. Sending a suggestion or
+  adding a folder to Public needs an account: the site asks them to sign in first. (Older pages could send suggestions anonymously; the moderators see those as "Anonymous (no
+  account)", and at most 30 an hour come in.)
 - An account takes a real name, a username, an email and a password, and the email is confirmed. Only
   moderators see names and emails; shared folders show the username. *Sign in* is the round button at the top
   right. Signed in, its menu has *Settings*: name, username and role; email (a link goes to the new address);
@@ -46,7 +46,7 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
 - **Individual** → *My lessons* / *My teaching materials*: **+ Public** puts a copy of one of your folders in
   Public of the Lessons / Teaching tab at once; **Suggest to Curated** sends it to the moderators.
 - **Problemset** → *Curated* (the class folders, and folders the moderators accepted) has **Suggest to add**:
-  a message to the moderators, with one of your folders if you like (anyone; anonymously without an account).
+  a message to the moderators, with one of your folders if you like (signed in).
   *Public* has **+ Add to Public**: anyone signed in adds a folder of bank problems at once, under their
   username. (After updating to this, run `schema.sql` again: that lets the database take Problemset folders
   and suggestions.)

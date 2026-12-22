@@ -804,14 +804,18 @@ function message(d, text, kind = 'bad') {
   m.hidden = !text;
 }
 
-// Curated: a message to the moderators, with one of your folders if you like. Without an account it goes
-// anonymously.
+// Curated: a message to the moderators, with one of your folders if you like. Needs an account, so they can
+// reply.
 function suggestDialog() {
   if (!ACCOUNT.configured) { flash('Accounts aren’t set up on this site yet, so suggestions can’t be sent.', 'bad'); return; }
+  if (!ACCOUNT.user) {
+    if (ACCOUNT.signIn) ACCOUNT.signIn('Sign in to send a suggestion to the moderators.');
+    return;
+  }
   const mine = ws.folders.filter(f => f.problems.length);
   dialog(`<form class="dialog-body" id="suggest-form">
       <h2 id="dialog-title">Suggest a folder for Curated</h2>
-      <p class="help">The moderators read every suggestion. ${ACCOUNT.user ? 'It goes with your name.' : 'You aren’t signed in, so it goes anonymously and they can’t reply.'}</p>
+      <p class="help">The moderators read every suggestion. It goes with your name, so they can reply.</p>
       <label class="field"><span>Your folder <em>optional</em></span>
         <select name="folder"><option value="">None, just a message</option>${mine.map(f => `<option value="${esc(f.id)}">${esc(f.name)} (${plural(f.problems.length, 'problem')})</option>`).join('')}</select>
       </label>

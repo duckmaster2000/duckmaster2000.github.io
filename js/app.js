@@ -1,5 +1,5 @@
 /*
-  Lessons and study materials.
+  Lessons: folders of slides, videos, web pages, Manim lectures and problems (study materials are a folder).
 
   Each visitor gets their own copy of the template in js/template.js:
     - lessons, folders and links  -> localStorage (small, JSON)
@@ -288,7 +288,9 @@
       version: 1,
       name: str(data && data.name, 60) || 'USAAIO Prep',
       folders: [],
-      materials: []
+      materials: [],      // no longer used: study materials are links in a folder (below)
+      // folders added to the template after this copy was made that it has been given (addTemplateFolders)
+      additions: list(data && data.additions).filter(function (k) { return typeof k === 'string' && /^[\w-]{1,40}$/.test(k); })
     };
 
     list(data && data.folders).forEach(function (f) {
@@ -341,18 +343,30 @@
       out.folders.push(folder);
     });
 
+    // Study materials used to be a tab of their own. Their links now go in a "Study materials" folder (made if
+    // there isn't one), so an older copy or export keeps them.
+    var links = [];
     list(data && data.materials).forEach(function (m) {
       if (!m || typeof m !== 'object') return;
       var url = safeUrl(m.url);
       if (!url) return;
-      out.materials.push({
-        id: id(m.id),
-        title: str(m.title, 140) || hostOf(url),
-        url: url,
-        category: str(m.category, 60) || 'General',
-        note: str(m.note, 400)
+      var category = str(m.category, 60);
+      var note = str(m.note, 400);
+      links.push({
+        id: id(m.id), type: 'link', title: str(m.title, 140) || hostOf(url), url: url, embed: false,
+        notes: category && note ? category + ' — ' + note : category || note
       });
     });
+    if (links.length) {
+      var home = out.folders.filter(function (f) { return f.name === STUDY_FOLDER; })[0];
+      if (!home) {
+        home = { id: id(), name: STUDY_FOLDER, group: 'curated', emoji: '📚', image: '', items: [] };
+        out.folders.push(home);
+      }
+      links.forEach(function (it) {
+        if (!home.items.some(function (x) { return x.url === it.url; })) home.items.push(it);
+      });
+    }
 
     out.folders = GROUPS.reduce(function (all, g) {
       return all.concat(out.folders.filter(function (f) { return f.group === g.key; }));
@@ -360,8 +374,30 @@
     return out;
   }
 
+  var STUDY_FOLDER = 'Study materials';
+
   function fromTemplate() {
-    return normalize(JSON.parse(JSON.stringify(window.PREP_TEMPLATE || {})));
+    var out = normalize(JSON.parse(JSON.stringify(window.PREP_TEMPLATE || {})));
+    out.additions = templateKeys();       // it has every folder of the template already
+    return out;
+  }
+  function templateKeys() {
+    return ((window.PREP_TEMPLATE || {}).folders || []).map(function (f) { return f.key; }).filter(Boolean);
+  }
+  // Folders added to the template later (those with a key, such as the Lectures folder): each copy made from an
+  // older template gets them once, at the end of its part, unless it has a folder of that name already. A
+  // copy that deleted one doesn't get it back. Returns whether anything changed.
+  function addTemplateFolders(w) {
+    var changed = false;
+    ((window.PREP_TEMPLATE || {}).folders || []).forEach(function (f) {
+      if (!f.key || w.additions.indexOf(f.key) !== -1) return;
+      w.additions.push(f.key);
+      changed = true;
+      if (w.folders.some(function (x) { return x.name === f.name; })) return;
+      var copy = normalize({ folders: [JSON.parse(JSON.stringify(f))] }).folders[0];
+      if (copy) w.folders.push(copy);
+    });
+    return changed;
   }
   // Nothing in it, for the Individual tab: only the site's name, from the template.
   function emptyWorkspace() {
@@ -374,7 +410,8 @@
   function counts(data) {
     var objects = function (v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; };
     var folders = objects(data && data.folders);
-    return [folders.length, folders.reduce(function (n, f) { return n + objects(f.items).length; }, 0), objects(data && data.materials).length];
+    // study materials become items of a folder, so they count with the items
+    return [folders.length, folders.reduce(function (n, f) { return n + objects(f.items).length; }, 0) + objects(data && data.materials).length];
   }
 
   function loadWorkspace() {
@@ -447,12 +484,13 @@
   }
 
   var ws = loadWorkspace();
+  var templateGrew = !INDIVIDUAL && addTemplateFolders(ws);   // saved below, once the page is set up
   var ui = loadUI();
 
-  // Developer mode is for people signed in. With accounts set up, everyone else only presents; on a copy of the
-  // site without accounts, everyone can still edit, as before.
+  // Editing (adding, changing and moving folders and items) is for people signed in; everyone else watches.
+  // On a copy of the site without accounts, everyone can edit, as before.
   function canEdit() { return !ACCOUNTS_ON || !!(ACCOUNT.user); }
-  function isDev() { return ui.mode === 'developer' && canEdit(); }
+  function isDev() { return canEdit(); }
 
   // fi is the folder's place in ws.folders, or -1 for a shared folder.
   function findItem(itemId) {
@@ -527,17 +565,10 @@
     renderChrome();
     renderOutline();
     renderViewer();
-    renderMaterials();
   }
 
   function renderChrome() {
-    var mode = isDev() ? 'developer' : 'presenter';
-    document.body.setAttribute('data-mode', mode);
-    document.querySelectorAll('.page-tools .mode-switch button').forEach(function (b) {
-      var dev = b.getAttribute('data-mode') === 'developer';
-      b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === mode));
-      if (dev) b.title = canEdit() ? '' : 'Sign in to use Developer mode';
-    });
+    document.body.setAttribute('data-mode', isDev() ? 'developer' : 'presenter');
     $('#brand-name').textContent = ws.name;
     document.title = SPACE.id === 'lessons' ? ws.name : SPACE.name + ' · ' + ws.name;
     $('#storage-note').textContent = !storageWorks
@@ -734,10 +765,14 @@
   // kind: 'publish' (into Public), 'curated' or 'public' (a suggestion for that part), 'change' (to Curated).
   function openShareDialog(kind, group) {
     if (!ACCOUNT.configured) { toast('Accounts aren’t set up on this site yet, so nothing can be shared or suggested.'); return; }
-    // Public shows who added a folder, so that needs an account; a suggestion can go without one, anonymously
-    if (kind === 'publish' && !ACCOUNT.user) {
-      if (ACCOUNT.signIn) ACCOUNT.signIn('Sign in to add a folder to Public: it shows there with your username.');
-      else toast('Sign in first.');
+    // Suggesting and publishing both need an account: Public shows who added a folder, and the moderators can
+    // reply to a suggestion.
+    if (!ACCOUNT.user) {
+      if (ACCOUNT.signIn) {
+        ACCOUNT.signIn(kind === 'publish'
+          ? 'Sign in to add a folder to Public: it shows there with your username.'
+          : 'Sign in to send a suggestion to the moderators.');
+      } else toast('Sign in first.');
       return;
     }
     var signed = !!ACCOUNT.user;
@@ -1042,7 +1077,7 @@
         el('p', { text: 'Nothing in this folder yet.' }),
         el('p', { class: 'quiet-note' }, isDev()
           ? 'Add a slide, a YouTube video, a recording, a web page, a Manim lecture or a problem with “Add to this folder”.'
-          : 'Switch to Developer mode to add slides and videos.')
+          : 'Sign in to add slides and videos.')
       ));
       return;
     }
@@ -1275,47 +1310,6 @@
     });
   }
 
-  function renderMaterials() {
-    var box = $('#materials-list');
-    if (!box) return;                  // Individual and Teaching have no Study materials tab
-    box.replaceChildren();
-    var dev = isDev();
-
-    if (!ws.materials.length) {
-      box.append(el('p', { class: 'quiet-note' },
-        dev ? 'No links yet. Use “Add link” to start your reading list.' : 'No study materials yet.'));
-      return;
-    }
-
-    var order = [];
-    var groups = {};
-    ws.materials.forEach(function (m) {
-      if (!groups.hasOwnProperty(m.category)) { groups[m.category] = []; order.push(m.category); }
-      groups[m.category].push(m);
-    });
-
-    order.forEach(function (category) {
-      var list = el('ul', { class: 'materials' });
-      groups[category].forEach(function (m, i, arr) {
-        list.append(el('li', { class: 'material' },
-          el('div', { class: 'material-main' },
-            el('a', { href: m.url, target: '_blank', rel: 'noopener noreferrer', class: 'material-title' }, m.title),
-            el('span', { class: 'material-host', text: hostOf(m.url) }),
-            m.note && el('p', { class: 'material-note', text: m.note })
-          ),
-          dev && el('span', { class: 'tools' },
-            toolButton('Edit', 'Edit “' + m.title + '”', function () { openMaterialDialog(m.id); }),
-            toolButton('↑', 'Move up', function () { moveMaterial(m.id, -1); }, i === 0),
-            toolButton('↓', 'Move down', function () { moveMaterial(m.id, 1); }, i === arr.length - 1)
-          )
-        ));
-      });
-      box.append(el('section', { class: 'material-group' }, el('h3', { class: 'group-title', text: category }), list));
-    });
-  }
-
-  /* ---------------------------------------------------------------- actions */
-
   function select(itemId, fromOutline) {
     var at = findItem(itemId);
     if (!at) return;
@@ -1547,18 +1541,6 @@
     });
   }
 
-  function moveMaterial(materialId, dir) {
-    var list = ws.materials;
-    var i = list.findIndex(function (m) { return m.id === materialId; });
-    if (i === -1) return;
-    var j = i + dir;
-    while (j >= 0 && j < list.length && list[j].category !== list[i].category) j += dir;
-    if (j < 0 || j >= list.length) return;
-    var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
-    if (!save() && storageWorks) { list[j] = list[i]; list[i] = tmp; }   // not kept (save() has said so): back as saved
-    renderMaterials();
-  }
-
   // By type or one list: the same items, grouped under their types or in the teacher's order.
   function setLayout(layout) {
     if (ui.layout === layout) return;
@@ -1567,14 +1549,6 @@
     ensureSelection();
     renderOutline();
     renderViewer();
-  }
-
-  function setMode(mode) {
-    ui.mode = mode === 'developer' ? 'developer' : 'presenter';
-    saveUI();
-    // not signed in: Developer mode starts once they are
-    if (ui.mode === 'developer' && !canEdit() && ACCOUNT.signIn) ACCOUNT.signIn('Sign in to use Developer mode.');
-    renderAll();
   }
 
   function isFullscreen() {
@@ -2203,86 +2177,6 @@
     toast('Folder deleted.');
   });
 
-  /* --- study material */
-
-  var materialDialog = $('#material-dialog');
-  var materialForm = $('#material-form');
-  var editingMaterialId = null;
-
-  function openMaterialDialog(materialId) {
-    var m = materialId ? ws.materials.find(function (x) { return x.id === materialId; }) : null;
-    editingMaterialId = m ? m.id : null;
-    materialForm.reset();
-    $('#material-dialog-title').textContent = m ? 'Edit link' : 'Add a link';
-    $('#material-delete').hidden = !m;
-
-    var categories = $('#material-categories');
-    categories.replaceChildren();
-    var seen = {};
-    ws.materials.forEach(function (x) {
-      if (!seen[x.category]) { seen[x.category] = true; categories.append(el('option', { value: x.category })); }
-    });
-
-    field(materialForm, 'title').value = m ? m.title : '';
-    field(materialForm, 'url').value = m ? m.url : '';
-    field(materialForm, 'category').value = m ? m.category : '';
-    field(materialForm, 'note').value = m ? m.note : '';
-    openDialog(materialDialog);
-  }
-
-  materialForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var url = safeUrl(field(materialForm, 'url').value);
-    if (!url) { showError(materialForm, 'That doesn’t look like a web address.'); field(materialForm, 'url').focus(); return; }
-    var data = {
-      title: field(materialForm, 'title').value.trim().slice(0, 140) || hostOf(url),
-      url: url,
-      category: field(materialForm, 'category').value.trim().slice(0, 60) || 'General',
-      note: field(materialForm, 'note').value.trim().slice(0, 400)
-    };
-    var backup = JSON.stringify(ws.materials);
-    var m = editingMaterialId ? ws.materials.find(function (x) { return x.id === editingMaterialId; }) : null;
-    if (m && m.category === data.category) {
-      Object.assign(m, data);
-    } else {
-      // New link, or a link changing category: put it after the last link of
-      // its category (or at the end for a new category) so groups stay together.
-      if (m) {
-        ws.materials = ws.materials.filter(function (x) { return x !== m; });
-        data = Object.assign(m, data);
-      } else {
-        data.id = uid();
-      }
-      var lastSame = -1;
-      ws.materials.forEach(function (x, i) { if (x.category === data.category) lastSame = i; });
-      if (lastSame === -1) ws.materials.push(data); else ws.materials.splice(lastSame + 1, 0, data);
-    }
-    if (!keptOrUndone(backup)) return;
-    closeDialog(materialDialog);
-    renderMaterials();
-  });
-
-  // A change to the links that this browser wouldn't keep is undone, so what shows is what is saved, and the
-  // dialog stays open saying so (as for folders and items). With storage blocked from the start it holds for
-  // this visit, as everything does then.
-  function keptOrUndone(backup) {
-    if (save() || !storageWorks) return true;
-    ws.materials = JSON.parse(backup);
-    showError(materialForm, 'Could not save your changes in this browser.');
-    return false;
-  }
-
-  $('#material-delete').addEventListener('click', function () {
-    var m = editingMaterialId ? ws.materials.find(function (x) { return x.id === editingMaterialId; }) : null;
-    if (!m) return;
-    if (!window.confirm('Delete the link “' + m.title + '”?')) return;
-    var backup = JSON.stringify(ws.materials);
-    ws.materials = ws.materials.filter(function (x) { return x !== m; });
-    if (!keptOrUndone(backup)) return;
-    closeDialog(materialDialog);
-    renderMaterials();
-  });
-
   /* --- workspace (name, export, import, reset) */
 
   var workspaceDialog = $('#workspace-dialog');
@@ -2367,7 +2261,7 @@
       var count = incoming.folders.reduce(function (n, f) { return n + f.items.length; }, 0);
       var ok = window.confirm(
         'Replace everything here with “' + incoming.name + '” (' + incoming.folders.length + ' folders, ' +
-        count + ' items, ' + incoming.materials.length + ' links)?\n\n' +
+        count + ' items)?\n\n' +
         'Uploaded recordings that the imported copy doesn’t use will be removed from this browser.');
       if (!ok) return;
       var before = snapshot();
@@ -2411,7 +2305,7 @@
   // copy replaces whatever showed: from this browser at once, then from the account.
   function followAccount() {
     if (!canEdit()) {
-      [itemDialog, folderDialog, materialDialog, workspaceDialog].forEach(function (d) { if (d && d.open) closeDialog(d); });
+      [itemDialog, folderDialog, workspaceDialog].forEach(function (d) { if (d && d.open) closeDialog(d); });
     }
     if (!INDIVIDUAL || !ACCOUNTS_ON) return;
     var id = ACCOUNT.user ? ACCOUNT.user.id : null;
@@ -2496,15 +2390,11 @@
     });
   });
 
-  document.querySelectorAll('.mode-switch button').forEach(function (b) {
-    b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
-  });
 
   $('#workspace-btn').addEventListener('click', openWorkspaceDialog);
   $('#add-item-btn').addEventListener('click', function () { openItemDialog(null); });
   $('#add-folder-btn').addEventListener('click', function () { openFolderDialog(null); });
   if (SHARED_SPACE) $('#add-folder-btn').style.display = 'none';   // Lessons and Teaching: no new folders here
-  $('#add-material-btn').addEventListener('click', function () { openMaterialDialog(null); });
 
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (name) {
     document.addEventListener(name, function () {
@@ -2545,7 +2435,7 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
 
   if (!storageWorks) toast('This browser is blocking storage, so changes won’t be kept.');
-  else if (STORE_KEY && !INDIVIDUAL && !localStorageHasWorkspace()) save();
+  else if (STORE_KEY && !INDIVIDUAL && (templateGrew || !localStorageHasWorkspace())) save();
 
   function localStorageHasWorkspace() {
     try { return localStorage.getItem(STORE_KEY) !== null; } catch (e) { return false; }
