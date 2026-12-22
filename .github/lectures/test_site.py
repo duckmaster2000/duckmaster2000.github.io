@@ -469,7 +469,14 @@ class SiteTest(unittest.TestCase):
     def test_a_damaged_render_renders_again_and_the_site_is_still_built(self):
         # a .tar cut short on the way, or one whose manifest.json is damaged: that lecture waits for a new
         # render; the rest of the site is built as usual
-        for damage in ("cut short", "bad manifest", "manifest of the wrong shape", "a title that isn't text"):
+        good = {"title": "T", "variants": {"720p": {"bytes": 5, "dir": "clips/720p"}},
+                "beats": [{"index": 0, "slide": 0, "title": "B"}], "slides": [{"i": 0, "beat": 0, "duration": 1.0}]}
+        shapes = {"manifest of the wrong shape": {"slides": "x", "beats": [], "variants": {}},
+                  "a title that isn't text": {"title": 7, "slides": [], "beats": [], "variants": {}},
+                  "no slides": {**good, "slides": []},          # the player would have nothing to show
+                  "no qualities": {**good, "variants": {}},    # or no clips to play
+                  "a quality without its folder": {**good, "variants": {"720p": {"bytes": 5}}}}
+        for damage in ("cut short", "bad manifest", *shapes):
             with self.subTest(damage):
                 shutil.rmtree(self.release, ignore_errors=True)
                 self.fake_render(DEMO, self.plan()[DEMO])
@@ -481,10 +488,7 @@ class SiteTest(unittest.TestCase):
                     src = self.tmp / "damaged" / DEMO
                     shutil.rmtree(src.parent, ignore_errors=True)
                     src.mkdir(parents=True)
-                    (src / "manifest.json").write_text(
-                        "{ not json" if damage == "bad manifest"
-                        else json.dumps({"slides": "x", "beats": [], "variants": {}}) if damage == "manifest of the wrong shape"
-                        else json.dumps({"title": 7, "slides": [], "beats": [], "variants": {}}))
+                    (src / "manifest.json").write_text("{ not json" if damage == "bad manifest" else json.dumps(shapes[damage]))
                     with tarfile.open(tar, "w") as t:
                         t.add(src, arcname=DEMO)
                 index, status = self.publish()

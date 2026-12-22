@@ -541,10 +541,14 @@ def _unpack(tar_path, rendered, slug):
     try:
         _extract(tar_path, rendered, slug)
         man = json.loads((rendered / slug / "manifest.json").read_text(encoding="utf-8"))
+        # The player needs a slide to show and a quality to play it in (a render always has both), with the
+        # folder of that quality's clips.
         ok = (isinstance(man, dict) and isinstance(man.get("slides"), list) and isinstance(man.get("beats"), list)
+              and len(man["slides"]) > 0
               and all(isinstance(x, dict) and _is_num(x.get("duration", 0)) for x in man["slides"])
-              and isinstance(man.get("variants"), dict)
-              and all(isinstance(v, dict) and _is_num(v.get("bytes")) for v in man["variants"].values())
+              and isinstance(man.get("variants"), dict) and len(man["variants"]) > 0
+              and all(isinstance(v, dict) and _is_num(v.get("bytes")) and isinstance(v.get("dir"), str)
+                      for v in man["variants"].values())
               and all(isinstance(man.get(k, ""), str) for k in ("title", "author", "description")))
         if not ok:
             raise ValueError("manifest.json is not a lecture's manifest")

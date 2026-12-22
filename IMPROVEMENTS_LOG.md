@@ -749,6 +749,19 @@ not be fixed. This file stays in the repository; the website build leaves it out
     the item fix it fails at adding the problem. Not fixed: a lesson keeps at most 100 added problems and drops the
     rest without a word ("Added 10 problems" when only 5 fit); 100 is more than the lesson list is meant for, so it
     is left.
+93. **The build no longer publishes a lecture the player can't play (loop round 33):** before putting a render on
+    the website, the build checks its manifest.json and sends a damaged one back to be rendered again. It let three
+    shapes through that the player can't use: no slides, no qualities, or a quality without the folder of its clips.
+    Such a lecture appeared in the list, and its player (checked in Chrome) stopped on a script error with nothing
+    to play (no slides, no qualities) or said "This slide could not be loaded. Check the connection and try again."
+    for every slide (no folder), which blames the connection. A render always has at least one slide and one
+    quality, each with its folder, so these are now treated as damaged, like a manifest that isn't JSON: the lecture
+    waits for a new render and the rest of the site is built. The build test for damaged renders has the three new
+    cases (failing on the old build) and builds each from a good manifest. The build tests, the lecture-file, GitHub
+    and problem checks, and the player, Teacher page, Lessons and sideways-scroll and console suites pass at 1280
+    and 390. Also looked at and found sound this round: every page with the browser's storage blocked (each shows
+    the same content as with it working, the console stays clean, and the Lessons tab says changes won't be kept),
+    and the Teacher page's sign-in and refresh when GitHub fails.
 
 ## Ideas for bigger or visible changes (not made)
 
