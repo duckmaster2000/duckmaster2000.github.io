@@ -771,6 +771,18 @@ not be fixed. This file stays in the repository; the website build leaves it out
     is left out." (or how many). New Chrome check (3 checks), failing on the old code. The build tests, the
     lecture-file, GitHub and problem checks, and the Problemset storage, progress, rounds, lesson-problem, theme,
     header-tab and sideways-scroll and console suites pass at 1280 and 390.
+95. **No 404 in the console for a link to a lecture that isn't on the website (loop round 35):** the Problemset's
+    page for a lecture's problems (?lecture=<name>) asked for the lecture's manifest before looking the lecture up,
+    so a link to one that isn't there (taken off the website, mistyped, or ?lecture= left empty) put "Failed to load
+    resource: 404" in the console, though the page said the right thing ("There is no such lecture on the
+    website."). It now asks only for a lecture in the website's list. New Chrome check (2 checks: three such links
+    with a clean console, and a real lecture still titling its sections from its manifest), failing on the old code.
+    The build tests, the lecture-file, GitHub and problem checks, and the Problemset storage, progress, rounds,
+    list-from-a-link, lesson-problem, theme, header-tab and sideways-scroll and console suites pass at 1280 and 390.
+    Also tried, and found sound: odd addresses on every Problemset view, the mock-test page and the player (a
+    problem, folder or round that doesn't exist, a slide past the end or below 1). Left: the player's own page for a
+    lecture that isn't there still shows a 404 in the console, as that is how it finds out (asking the list first
+    would slow every lecture's start).
 
 ## Ideas for bigger or visible changes (not made)
 

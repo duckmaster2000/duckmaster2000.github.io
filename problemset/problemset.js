@@ -644,7 +644,11 @@ async function render() {
   listShown = null;
   let html;
   if (q.has('p')) html = await problemView(q.get('p'));
-  else if (q.has('lecture')) html = lectureView(q.get('lecture'), await manifest(q.get('lecture')));
+  else if (q.has('lecture')) {
+    // a lecture that isn't on the website has no manifest to ask for (asking only puts a 404 in the console)
+    const slug = q.get('lecture');
+    html = lectureView(slug, lectures.some(l => l.slug === slug) ? await manifest(slug) : null);
+  }
   else if (q.has('folder')) html = folderView(q.get('folder'));
   else if (q.has('set')) html = setView(q);
   else if (q.has('all') || q.has('topic')) html = allView(q);
