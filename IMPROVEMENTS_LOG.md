@@ -642,6 +642,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     video still fills in an empty title and leaves a typed one. The check is one function for both. New Chrome
     check, the first for Recording uploads (3 checks: the refusal, the title, and that Save keeps the item and
     its recording in the browser's database); it fails on the old code and passes at 1280 and 390.
+83. **Study materials, a link change the browser wouldn't keep looked saved (loop round 23):** with storage full,
+    adding, editing or deleting a link closed the dialog and showed the change, with only a passing "Could not
+    save" notice, and a reload brought the old list back. Now, as in the folder and item dialogs, the change is
+    undone and the dialog stays open with "Could not save your changes in this browser." in its error line, so
+    what shows is what is saved and Save can simply be pressed again (no second copy is made). With storage
+    blocked from the start, changes still hold for the visit, as everywhere. New Chrome check, the first for
+    Study materials (3 checks: adding after the last link of its category, editing in place and into another
+    category, deleting, and each of those undone when storage is full); fails on the old code, passes at 1280
+    and 390. Not changed: the Workspace name and the ↑/↓ and drag reordering still only show the passing
+    notice when the save fails; for a reorder the order on screen and the saved one then differ until reload.
 
 ## Ideas for bigger or visible changes (not made)
 

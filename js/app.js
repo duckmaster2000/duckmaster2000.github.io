@@ -2169,6 +2169,7 @@
       category: field(materialForm, 'category').value.trim().slice(0, 60) || 'General',
       note: field(materialForm, 'note').value.trim().slice(0, 400)
     };
+    var backup = JSON.stringify(ws.materials);
     var m = editingMaterialId ? ws.materials.find(function (x) { return x.id === editingMaterialId; }) : null;
     if (m && m.category === data.category) {
       Object.assign(m, data);
@@ -2185,17 +2186,28 @@
       ws.materials.forEach(function (x, i) { if (x.category === data.category) lastSame = i; });
       if (lastSame === -1) ws.materials.push(data); else ws.materials.splice(lastSame + 1, 0, data);
     }
-    save();
+    if (!keptOrUndone(backup)) return;
     closeDialog(materialDialog);
     renderMaterials();
   });
+
+  // A change to the links that this browser wouldn't keep is undone, so what shows is what is saved, and the
+  // dialog stays open saying so (as for folders and items). With storage blocked from the start it holds for
+  // this visit, as everything does then.
+  function keptOrUndone(backup) {
+    if (save() || !storageWorks) return true;
+    ws.materials = JSON.parse(backup);
+    showError(materialForm, 'Could not save your changes in this browser.');
+    return false;
+  }
 
   $('#material-delete').addEventListener('click', function () {
     var m = editingMaterialId ? ws.materials.find(function (x) { return x.id === editingMaterialId; }) : null;
     if (!m) return;
     if (!window.confirm('Delete the link “' + m.title + '”?')) return;
+    var backup = JSON.stringify(ws.materials);
     ws.materials = ws.materials.filter(function (x) { return x !== m; });
-    save();
+    if (!keptOrUndone(backup)) return;
     closeDialog(materialDialog);
     renderMaterials();
   });
