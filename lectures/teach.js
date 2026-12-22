@@ -666,7 +666,10 @@ function showRunBox() {
   if (r.top < 0 || r.top > innerHeight - 80) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-async function renderAgain(lec) {
+// The button is off while GitHub is asked: a second click (a double click) would queue the same render again, to
+// run after this one.
+async function renderAgain(lec, button) {
+  button.disabled = true;
   try {
     await gh.dispatch(BRANCH, { lecture: lec.slug, force: 'true' });
     follow({ kind: 'dispatch', slugs: [lec.slug], label: `Rendering “${lec.meta.title || lec.slug}” again` });
@@ -674,6 +677,7 @@ async function renderAgain(lec) {
     showRunBox();
   } catch (e) {
     say('lec-msg', e.message, 'bad');
+    button.disabled = false;
   }
 }
 
@@ -1101,7 +1105,7 @@ function start() {
     const lec = lectures.find(l => l.slug === row.dataset.slug);
     if (!lec) return;
     say('lec-msg', '');
-    if (b.dataset.act === 'render') renderAgain(lec);
+    if (b.dataset.act === 'render') renderAgain(lec, b);
     else if (b.dataset.act === 'details') showDetails(row, lec);
     else if (b.dataset.act === 'edit') showEdit(row, lec);
     else if (b.dataset.act === 'problems') showProblems(row, lec);

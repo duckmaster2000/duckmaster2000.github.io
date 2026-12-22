@@ -890,6 +890,19 @@ not be fixed. This file stays in the repository; the website build leaves it out
     publishes a manifest that has a list of sections (round 33), so the pages that read one can rely on it; new
     folders and problems always get a valid id, even from a name with no letters. The build tests, the lecture-file,
     GitHub and problem checks, and the sideways-scroll and console suite pass at 1280 and 390.
+105. **Teacher page, a double click on Render again rendered the lecture twice (loop round 45):** the button stayed
+    live while the page asked GitHub to start the render, so a double click sent two requests; the workflow queues
+    the second behind the first, so the same lecture was rendered twice, at the cost of the Actions minutes of a
+    whole render. The button is now off while GitHub is asked, and works again if it can't be reached (with the
+    usual "Could not reach GitHub. Check the internet connection."). It is not kept off while the lecture renders:
+    if GitHub never starts the run (Actions switched off, say), the page keeps that lecture at "Rendering…" with no
+    Close, even after a reload, and Render again would then never come back. New Chrome check (2 checks: a double
+    click asks once, and the button after a dropped connection), failing on the old code. The build tests, the
+    lecture-file, GitHub and problem checks, and the Teacher page (29), upload (40), sign-in (41), file-pick,
+    player, Lessons, blocked-storage and sideways-scroll and console suites pass at 1280 and 390. Not fixed, for
+    later rounds: that stuck "Rendering…" when GitHub never starts the run (the run box says so after 1½ minutes but
+    can't be closed), and Delete, which also stays live while its commit is made (its question comes first, so it
+    takes a second confirmed click).
 
 ## Ideas for bigger or visible changes (not made)
 
