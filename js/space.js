@@ -4,7 +4,7 @@
 (function () {
   var SPACES = {
     lessons: { id: 'lessons', name: 'Lessons', storage: '', groups: { curated: 'Curated', public: 'Public' } },
-    individual: { id: 'individual', name: 'Individual', storage: '.individual', groups: { curated: 'My Lessons', public: 'My Teaching' } },
+    individual: { id: 'individual', name: 'Individual', storage: '.individual', groups: { curated: 'My lessons', public: 'My teaching materials' } },
     teaching: { id: 'teaching', name: 'Teaching', storage: '.teaching', groups: { curated: 'Curated', public: 'Public' } }
   };
   var id = null;

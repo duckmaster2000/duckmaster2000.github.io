@@ -442,6 +442,39 @@ not be fixed. This file stays in the repository; the website build leaves it out
     images, broken images, images too detailed to keep, and a full storage are refused with a reason and change
     nothing. Saved copies with any other kind of picture address are cleaned up. New Chrome suite (9 steps, 1280 and
     390).
+58. **Lessons, a tidier look (asked for):** folder cards are shorter now that they list no titles, with the count at
+    the bottom so a row of cards lines up, and an open folder shows its emoji beside its name. (This change first
+    also had a › on each type row and an "All folders / folder" line inside a type; main has since replaced the type
+    rows with every item listed under its type (PR #13), so merging main dropped those parts.)
+59. **Every page, a less cluttered header (asked for):** the subtitle "USA Artificial Intelligence Olympiad" is gone
+    (it is the site name's tooltip now); on the Lessons tab it ran into the tabs and pushed the site's name off the
+    left edge. The site's name never shrinks. The seven tabs sit closer (10px each side, no gap) in slightly smaller
+    text, and Individual and Teaching are the same grey as the other tabs (Tailwind's grey had been winning). Where
+    the tabs don't fit (about 640 to 850 pixels wide) they scroll inside the header with a fade, instead of the whole
+    Lectures, Teacher and Problemset pages scrolling sideways as they did at 800 pixels, and the current tab is
+    scrolled clear of the fade, measured again once the web fonts have loaded. Checked at 1280, 1060, 900, 800, 700
+    and 390 on all six pages, in both themes. Couldn't fix here: types_test, folder_pic_test and lesson_test test
+    the Lessons page as it was before PRs #13 to #15 and fail the same way on main alone; they need rewriting for
+    the new layout.
+60. **Accounts, Public and suggestions (asked for):** everyone now signs up (real first and last name, a
+    username, email, password, and whether they're a student or teacher) and confirms their email before any page
+    shows; there are Sign in, Forgot password and a new-password form from the emailed link. Accounts and what is
+    shared live in Supabase (`supabase/schema.sql`, with row rules: names and emails only for moderators; anyone
+    adds to Public, only moderators to Curated); `js/account.js` on every page, the project's public key in
+    `js/accounts-config.js`. An account button by the light / dark one shows who is signed in and signs out.
+    Individual's parts are now My lessons and My teaching materials, each with **+ Public** (a copy goes to Public
+    of Lessons or Teaching at once) and **Suggest to Curated** beside its title. Lessons and Teaching have
+    **Suggest a change** and **Suggest a lesson** (Teaching: **Suggest teaching material**) beside Curated and
+    Public. Suggestions go to the moderators, who see a count on their account button and accept or decline each
+    one (accepting a folder copies it into Curated or Public under its author's username); owners and moderators
+    can take a shared folder down. Shared folders open like any other but can't be edited; recordings kept in a
+    browser are left out of anything shared. Every folder card is now the same size, shape and colour: a picture
+    band (image, emoji, or the name's first letter), the name and the count; two to a row on a phone. The
+    moderators' addresses are added in Supabase (`supabase/README.md`), not in this repository; emailing them
+    about each suggestion is optional (an Edge Function through Resend, also in the README). The Model builder is
+    being reworked elsewhere, so its files are as on main apart from the three account lines in its head (the
+    header tidy of change 59 is not applied there). New Chrome suite against a stand-in Supabase (18 steps, 1280
+    and 390). Couldn't test against the real project: that would make a real account and send real email.
 
 ## Ideas for bigger or visible changes (not made)
 
