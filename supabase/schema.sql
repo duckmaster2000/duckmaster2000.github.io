@@ -7,8 +7,8 @@
 -- Who can do what (row level security, at the bottom):
 --   profiles        an account is optional; everyone with one has a profile, made when they sign up; each person
 --                   reads and edits their own, moderators read all (to see who sent a suggestion)
---   shared_folders  folders everyone can see, with or without an account, in Curated or Public of the Lessons or
---                   Teaching tab; anyone signed in adds their own to Public, only moderators add to Curated;
+--   shared_folders  folders everyone can see, with or without an account, in Curated or Public of the Lessons,
+--                   Teaching or Problemset tab; anyone signed in adds their own to Public, only moderators add to Curated;
 --                   owners and moderators remove
 --   suggestions     sent by anyone; without an account anonymously (no author), and at most 30 of those an hour
 --                   in all; read by the sender and the moderators; moderators close them
@@ -32,7 +32,7 @@ create table if not exists public.moderators (
 
 create table if not exists public.shared_folders (
   id         uuid primary key default gen_random_uuid(),
-  space      text not null check (space in ('lessons', 'teaching')),
+  space      text not null check (space in ('lessons', 'teaching', 'problemset')),
   shelf      text not null check (shelf in ('curated', 'public')),
   folder     jsonb not null check (jsonb_typeof(folder) = 'object' and octet_length(folder::text) < 2000000),
   owner      uuid not null default auth.uid() references public.profiles (id) on delete cascade,
@@ -50,7 +50,7 @@ create table if not exists public.individual_workspaces (
 create table if not exists public.suggestions (
   id              uuid primary key default gen_random_uuid(),
   kind            text not null check (kind in ('curated', 'change', 'public')),
-  space           text not null check (space in ('lessons', 'teaching')),
+  space           text not null check (space in ('lessons', 'teaching', 'problemset')),
   target          text not null default '' check (char_length(target) <= 200),
   folder          jsonb check (folder is null or (jsonb_typeof(folder) = 'object' and octet_length(folder::text) < 2000000)),
   message         text not null default '' check (char_length(message) <= 4000),
@@ -65,6 +65,11 @@ create table if not exists public.suggestions (
 create index if not exists suggestions_open on public.suggestions (status, created_at);
 -- made before accounts were optional: a suggestion without an account has no author
 alter table public.suggestions alter column author drop not null;
+-- the Problemset tab has Curated and Public too (a database made before it allowed only Lessons and Teaching)
+alter table public.shared_folders drop constraint if exists shared_folders_space_check;
+alter table public.shared_folders add constraint shared_folders_space_check check (space in ('lessons', 'teaching', 'problemset'));
+alter table public.suggestions drop constraint if exists suggestions_space_check;
+alter table public.suggestions add constraint suggestions_space_check check (space in ('lessons', 'teaching', 'problemset'));
 
 -- ------------------------------------------------------------------ functions
 

@@ -68,14 +68,14 @@
     get moderator() { return state.moderator; },
     on: function (fn) { listeners.push(fn); },
 
-    // The Curated and Public folders of the Lessons or Teaching tab, oldest first.
+    // The Curated and Public folders of the Lessons, Teaching or Problemset tab, oldest first.
     listShared: function (space) {
       return needClient(true).then(function (c) {
         return result(c.from('shared_folders').select('id, space, shelf, folder, owner, author, created_at')
           .eq('space', space).order('created_at', { ascending: true }));
       }).then(function (rows) { return rows || []; });
     },
-    // One of your folders, into Public of the Lessons or Teaching tab, for everyone to see.
+    // One of your folders, into Public of the Lessons, Teaching or Problemset tab, for everyone to see.
     publish: function (space, folder) {
       return needClient().then(function (c) {
         return result(c.from('shared_folders').insert({ space: space, shelf: 'public', folder: folder }));
@@ -90,7 +90,7 @@
         if (!rows || !rows.length) throw new Error('Nothing was taken down: it may be gone already, or only the person who shared it and moderators can.');
       });
     },
-    // { kind: 'curated' | 'change' | 'public', space: 'lessons' | 'teaching', target, folder, message }
+    // { kind: 'curated' | 'change' | 'public', space: 'lessons' | 'teaching' | 'problemset', target, folder, message }
     // Without an account it goes anonymously: the database gives it no author.
     suggest: function (s) {
       return needClient(true).then(function (c) {
@@ -787,7 +787,7 @@
   }
 
   var KIND = { curated: 'For Curated', change: 'A change to Curated', public: 'For Public' };
-  var SPACE = { lessons: 'Lessons', teaching: 'Teaching' };
+  var SPACE = { lessons: 'Lessons', teaching: 'Teaching', problemset: 'Problemset' };
 
   function when(iso) {
     var d = new Date(iso);
@@ -818,7 +818,10 @@
     });
 
     function card(s) {
-      var items = s.folder && Array.isArray(s.folder.items) ? s.folder.items : [];
+      // a Lessons or Teaching folder has items; a Problemset folder has problem ids
+      var items = !s.folder ? [] : Array.isArray(s.folder.items) ? s.folder.items
+        : Array.isArray(s.folder.problems) ? s.folder.problems.map(function (id) { return { title: 'Problem ' + id }; }) : [];
+      var noun = s.folder && !Array.isArray(s.folder.items) ? ['problem', 'problems'] : ['item', 'items'];
       var status = el('p', { class: 'acct-error', role: 'alert', hidden: true });
       var acceptLabel = s.kind === 'change' || !s.folder ? 'Mark done' : (s.kind === 'public' ? 'Add to Public' : 'Add to Curated');
       var node = el('article', { class: 'acct-sugg' },
@@ -826,7 +829,7 @@
         el('p', { class: 'acct-sugg-from', text: [s.author ? s.author_name + ' (@' + s.author_username + ')' : 'Anonymous (no account)', s.author_email, when(s.created_at)].filter(Boolean).join(' · ') }),
         s.message && el('p', { class: 'acct-sugg-message', text: s.message }),
         s.folder && el('details', { class: 'acct-sugg-folder' },
-          el('summary', { text: (s.folder.name || 'Untitled folder') + ' · ' + items.length + (items.length === 1 ? ' item' : ' items') }),
+          el('summary', { text: (s.folder.name || 'Untitled folder') + ' · ' + items.length + ' ' + (items.length === 1 ? noun[0] : noun[1]) }),
           el('ul', {}, items.slice(0, 50).map(function (it) { return el('li', { text: (it && it.title) || 'Untitled' }); }))),
         status);
       var buttons = el('div', { class: 'acct-sugg-actions' });

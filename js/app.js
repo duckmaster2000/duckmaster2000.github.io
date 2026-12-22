@@ -631,11 +631,13 @@
           )
         ));
       });
-      if (dev) {
+      // Lessons and Teaching get new folders through suggestions (and + Public from Individual), not here.
+      if (dev && !SHARED_SPACE) {
         grid.append(el('button', {
           type: 'button', class: 'folder-new',
           onclick: function () { openFolderDialog(null, group.key); }
-        }, el('span', { 'aria-hidden': 'true', class: 'plus', text: '+' }), 'New folder in ' + group.name));
+        }, el('span', { 'aria-hidden': 'true', class: 'plus', text: '+' }),
+          INDIVIDUAL ? (group.key === 'curated' ? 'Lesson' : 'Teaching Material') : 'New folder in ' + group.name));
       }
       var titleId = 'folder-group-' + group.key;
       box.append(el('section', { class: 'folder-group', 'aria-labelledby': titleId },
@@ -1634,7 +1636,7 @@
     ws.folders.forEach(function (f) {
       select.append(el('option', { value: f.id, selected: f.id === chosenId }, f.name));
     });
-    select.append(el('option', { value: '__new' }, 'New folder…'));
+    if (!SHARED_SPACE) select.append(el('option', { value: '__new' }, 'New folder…'));
     syncNewFolder();
   }
 
@@ -1647,6 +1649,10 @@
   function openItemDialog(itemId, folderId, presetType) {
     var at = itemId ? findItem(itemId) : null;
     if (at && at.folder.shared) return;                 // shared folders are changed through a suggestion
+    if (!at && SHARED_SPACE && !ws.folders.length) {    // Lessons and Teaching make no new folders here
+      toast('There is no folder here to add to. Suggest a lesson instead.');
+      return;
+    }
     if (folderId && findFolder(folderId) && findFolder(folderId).shared) folderId = null;
     var item = at ? at.item : null;
     editingItemId = item ? item.id : null;
@@ -2497,6 +2503,7 @@
   $('#workspace-btn').addEventListener('click', openWorkspaceDialog);
   $('#add-item-btn').addEventListener('click', function () { openItemDialog(null); });
   $('#add-folder-btn').addEventListener('click', function () { openFolderDialog(null); });
+  if (SHARED_SPACE) $('#add-folder-btn').style.display = 'none';   // Lessons and Teaching: no new folders here
   $('#add-material-btn').addEventListener('click', function () { openMaterialDialog(null); });
 
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (name) {
