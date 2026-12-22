@@ -903,6 +903,18 @@ not be fixed. This file stays in the repository; the website build leaves it out
     later rounds: that stuck "Rendering…" when GitHub never starts the run (the run box says so after 1½ minutes but
     can't be closed), and Delete, which also stays live while its commit is made (its question comes first, so it
     takes a second confirmed click).
+106. **Teacher page, a render GitHub never starts can be closed (loop round 46):** the box that follows a run (after
+    an upload, a Save or Render again) only offered Close once the run had ended. When GitHub never started it
+    (Actions switched off, say) or kept failing to answer about it, the box said so ("has not started the render
+    after 1½ minutes", "… Trying again…") but stayed for good, asking GitHub every few seconds, also after a reload.
+    Close now shows in those two cases too, with the same button; it stops the asking, forgets the run for the tab,
+    and the lecture's row no longer says "Rendering…". A run that is going still has no Close until it ends, as
+    before. New Chrome check (3 checks: a run never started, closed after the 1½ minutes and not followed again
+    after a reload; a run GitHub can't be asked about; a normal run), failing on the old code. The build tests, the
+    lecture-file, GitHub and problem checks, and the Teacher page (29), upload (40), sign-in (41), double-click
+    (45), file-pick, player, Lessons, blocked-storage and sideways-scroll and console suites pass at 1280 and 390. A
+    correction to entry 105: after a reload the row went back to its usual state; it was the run box that stayed,
+    not "Rendering…". Still open from 105: Delete stays live while its commit is made.
 
 ## Ideas for bigger or visible changes (not made)
 

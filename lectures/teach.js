@@ -810,7 +810,9 @@ function jobLine(j) {
   return `<li class="${cls}"><span class="mark">${mark}</span><span>${esc(jobName(j))}${sub ? ` <span class="sub">· ${esc(sub)}</span>` : ''}</span><span class="t">${time}</span></li>`;
 }
 
-function drawRun(w, run, jobs, detail) {
+// Close shows once the run has ended, and while it can't be followed (GitHub hasn't started it after 1½ minutes, or
+// keeps failing to answer): otherwise the page would follow it for good, even after a reload.
+function drawRun(w, run, jobs, detail, stuck = false) {
   const box = $('run');
   box.hidden = false;
   const end = run && run.status === 'completed' ? Date.parse(run.updated_at) : Date.now();
@@ -824,9 +826,18 @@ function drawRun(w, run, jobs, detail) {
   box.innerHTML = `<div class="run-head"><b>${esc(w.label)}</b><span class="time">${clock(end - start)}</span>
       ${run ? `<a href="${esc(run.html_url)}" target="_blank" rel="noopener">Details on GitHub</a>` : ''}</div>
     <ul class="steps">${lines}</ul>${detail || ''}
-    ${w.done ? '<div class="row" style="margin-top: 10px"><button class="btn-quiet bordered" type="button" id="run-close">Close</button></div>' : ''}`;
+    ${w.done || stuck ? '<div class="row" style="margin-top: 10px"><button class="btn-quiet bordered" type="button" id="run-close">Close</button></div>' : ''}`;
   const close = $('run-close');
-  if (close) close.onclick = () => { box.hidden = true; watch = null; store.drop('lectures.watch'); };
+  if (close) {
+    close.onclick = () => {
+      box.hidden = true;
+      clearTimeout(pollTimer);
+      const was = watch;
+      watch = null;
+      store.drop('lectures.watch');
+      if (was && !was.done) drawLectures();   // its lectures no longer say Rendering…
+    };
+  }
 }
 
 async function failureNotes(jobs) {
@@ -901,7 +912,7 @@ async function poll() {
     if (watch !== w) return;
     if (!run) {
       const late = Date.now() - w.since > 90000;
-      drawRun(w, null, [], late ? '<p class="message bad">GitHub has not started the render after 1½ minutes. Actions may be switched off for this repository, or the Lectures workflow is not on the main branch.</p>' : '');
+      drawRun(w, null, [], late ? '<p class="message bad">GitHub has not started the render after 1½ minutes. Actions may be switched off for this repository, or the Lectures workflow is not on the main branch.</p>' : '', late);
       pollTimer = setTimeout(poll, POLL_MS);
       return;
     }
@@ -920,7 +931,7 @@ async function poll() {
     pollTimer = setTimeout(poll, POLL_MS);
   } catch (e) {
     if (watch !== w) return;
-    drawRun(w, null, [], `<p class="message bad">${esc(e.message)} Trying again…</p>`);
+    drawRun(w, null, [], `<p class="message bad">${esc(e.message)} Trying again…</p>`, true);
     pollTimer = setTimeout(poll, 10000);
   }
 }
