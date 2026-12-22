@@ -1,0 +1,287 @@
+/* Accounts (js/account.js): the sign-in screen, the account button and its menu, and the moderators'
+   list of suggestions. Every page links it, so it uses only the colours all pages define. */
+
+.acct-gate *,
+.acct-menu *,
+.acct-dialog * { box-sizing: border-box; }
+
+.acct-gate button,
+.acct-menu button,
+.acct-dialog button,
+.acct-button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ the sign-in screen */
+
+.acct-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: 9vh 16px 40px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.acct-box { width: 100%; max-width: 380px; }
+
+.acct-brand {
+  margin: 0 0 28px;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+}
+
+.acct-title {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.acct-lead {
+  margin: 0 0 18px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.acct-switch {
+  display: inline-flex;
+  margin: 4px 0 20px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+.acct-switch button {
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.acct-switch button:hover { color: var(--ink-2); }
+.acct-switch button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+.acct-form { margin: 0; }
+
+.acct-field { display: block; margin-bottom: 14px; }
+.acct-label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.acct-field input,
+.acct-field select,
+.acct-field textarea {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius, 6px);
+  background: var(--bg-sunken);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.acct-field input:focus,
+.acct-field select:focus,
+.acct-field textarea:focus { border-color: var(--accent); outline: none; }
+.acct-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.acct-error {
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: var(--danger);
+}
+.acct-error[hidden] { display: none; }
+
+.acct-submit {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: var(--radius, 6px);
+  background: var(--ink) !important;
+  color: var(--bg) !important;
+  font-size: 0.88rem !important;
+  font-weight: 600;
+}
+.acct-submit:hover { background: var(--btn-hover, #ffffff) !important; }
+.acct-submit:disabled { opacity: 0.5; cursor: default; }
+.acct-submit.acct-small { width: auto; padding: 6px 12px; font-size: 0.8rem !important; }
+
+.acct-link {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.acct-link:hover { color: var(--ink); }
+
+.acct-gate :focus-visible,
+.acct-menu :focus-visible,
+.acct-dialog :focus-visible,
+.acct-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ------------------------------------------------------------------ the account button, after the light / dark one */
+
+.acct-button {
+  position: relative;
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong) !important;
+  background: var(--bg-raised) !important;
+  color: var(--ink-2) !important;
+  transition: border-color 0.15s, color 0.15s;
+}
+.acct-button:hover,
+.acct-button[aria-expanded="true"] { border-color: var(--muted) !important; color: var(--ink) !important; }
+.acct-initials { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; line-height: 1; }
+.acct-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.acct-badge[hidden] { display: none; }
+
+/* each header has its own gap; the button sits close to the light / dark one */
+.site-tabs ~ .acct-button { margin-left: -16px; }
+.header-row > .acct-button { margin-left: -16px; }
+.bh-nav ~ .acct-button { margin-left: -10px; }
+
+/* phones: the light / dark button sits top right beside the site's name; this one takes the corner */
+@media (max-width: 639px) {
+  .site-header > div { position: relative; }
+  .site-tabs ~ .acct-button,
+  .header-row > .acct-button { position: absolute; top: 9px; right: 12px; margin: 0; }
+  .bh-nav ~ .acct-button { position: absolute; top: 27px; right: 12px; margin: 0; }
+  .site-tabs + .theme-toggle:has(+ .acct-button),
+  .header-row > .theme-toggle:has(+ .acct-button),
+  .bh-nav + .theme-toggle:has(+ .acct-button) { right: 50px !important; }
+}
+@media (max-width: 640px) {
+  .header-row > .acct-button { position: absolute; top: 9px; right: 12px; margin: 0; }
+  .header-row > .theme-toggle:has(+ .acct-button) { right: 50px !important; }
+}
+
+.acct-menu {
+  position: fixed;
+  z-index: 900;
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--ink);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.acct-who {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.acct-who strong { font-weight: 600; }
+.acct-who span { font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
+.acct-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--ink-2);
+}
+.acct-menu button:hover { background: var(--card-hover, rgba(127, 127, 127, 0.12)); color: var(--ink); }
+
+/* ------------------------------------------------------------------ moderators: suggestions */
+
+.acct-dialog {
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.acct-dialog::backdrop { background: var(--backdrop, rgba(8, 8, 7, 0.7)); }
+.acct-dialog-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px 12px;
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--line);
+}
+.acct-dialog-head h2 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 1.3rem; }
+.acct-close { width: 30px; height: 30px; border-radius: 6px; font-size: 1.3rem !important; line-height: 1; color: var(--muted) !important; }
+.acct-close:hover { background: var(--bg-sunken) !important; color: var(--ink) !important; }
+
+.acct-sugg-list { padding: 6px 22px 18px; }
+.acct-quiet { margin: 14px 0; font-size: 0.88rem; color: var(--muted); }
+.acct-sugg { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.acct-sugg:last-child { border-bottom: 0; }
+.acct-sugg p { margin: 0; }
+.acct-sugg-kind { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
+.acct-sugg-from { margin-top: 3px !important; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.acct-sugg-message { margin-top: 8px !important; font-size: 0.9rem; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.acct-sugg-folder { margin-top: 8px; font-size: 0.85rem; color: var(--ink-2); }
+.acct-sugg-folder summary { cursor: pointer; }
+.acct-sugg-folder ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+.acct-sugg-actions { display: flex; gap: 8px; margin-top: 12px; }
+.acct-sugg .acct-error { margin-top: 8px; }
+.acct-dialog .acct-plain { padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; color: var(--ink-2); border: 1px solid var(--line-strong); }
+.acct-dialog .acct-plain:hover { color: var(--ink); }
+.acct-dialog .acct-plain:disabled { opacity: 0.5; cursor: default; }

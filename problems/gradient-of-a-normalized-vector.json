@@ -1,0 +1,25 @@
+{
+  "id": "gradient-of-a-normalized-vector",
+  "number": 1037,
+  "title": "Gradient of a Normalized Vector",
+  "statement": "Let\n\\[\ny=\\frac{x}{\\|x\\|_2},\n\\]\nwhere \\(x\\in\\mathbb R^d\\) is nonzero. Derive the Jacobian matrix \\(\\partial y/\\partial x\\). Express your answer using \\(x\\), \\(\\|x\\|_2\\), and the identity matrix.",
+  "topics": [
+    "linear algebra",
+    "backpropagation"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "formula",
+  "answer": {
+    "parts": [],
+    "text": "\\[\\frac{\\partial y}{\\partial x}=\\frac{1}{\\|x\\|_2}\\Big(I-\\frac{xx^T}{\\|x\\|_2^2}\\Big).\\]"
+  },
+  "hints": [
+    "Use the quotient rule with \\(\\partial\\|x\\|/\\partial x=x^T/\\|x\\|\\)."
+  ],
+  "explanation": "\\(y_i=x_i/\\|x\\|\\). Then \\(\\partial y_i/\\partial x_j=\\delta_{ij}/\\|x\\|-x_ix_j/\\|x\\|^3\\), i.e.\n\\[J=\\frac1{\\|x\\|}\\Big(I-\\frac{xx^T}{\\|x\\|^2}\\Big)=\\frac{I-yy^T}{\\|x\\|}.\\]\nIt projects out the direction of \\(x\\): scaling \\(x\\) does not change \\(y\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

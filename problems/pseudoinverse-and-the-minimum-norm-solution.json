@@ -1,0 +1,25 @@
+{
+  "id": "pseudoinverse-and-the-minimum-norm-solution",
+  "number": 1055,
+  "title": "Pseudoinverse and the Minimum-Norm Solution",
+  "statement": "Let \\(X\\in\\mathbb R^{n\\times d}\\) have rank less than \\(d\\), and suppose \\(Xw=y\\) is consistent. Explain why the solution is not unique. Show that the Moore-Penrose pseudoinverse solution \\(w=X^+y\\) is the unique solution with minimum Euclidean norm.",
+  "topics": [
+    "least squares",
+    "linear algebra"
+  ],
+  "difficulty": 5,
+  "round": 1,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "Rank \\(<d\\) means \\(\\ker X\\ne\\{0\\}\\), so \\(w+n\\) also solves for any \\(n\\in\\ker X\\). \\(X^+y\\) lies in the row space \\((\\ker X)^\\perp\\), so every solution is \\(X^+y+n\\) with \\(\\|X^+y+n\\|^2=\\|X^+y\\|^2+\\|n\\|^2\\)."
+  },
+  "hints": [
+    "Split any solution into a row-space part and a null-space part."
+  ],
+  "explanation": "Since \\(\\operatorname{rank}X<d\\), there is \\(n\\ne0\\) with \\(Xn=0\\); if \\(Xw=y\\), then \\(X(w+n)=y\\) too, so solutions are not unique.\nLet \\(w_0=X^+y\\). With the SVD \\(X=U\\Sigma V^T\\), \\(X^+=V\\Sigma^+U^T\\), so \\(w_0\\) lies in the span of the right singular vectors with nonzero \\(\\sigma\\): the row space, which is orthogonal to \\(\\ker X\\). Consistency gives \\(Xw_0=XX^+y=y\\).\nEvery solution is \\(w_0+n\\) with \\(n\\in\\ker X\\), and \\(\\|w_0+n\\|^2=\\|w_0\\|^2+\\|n\\|^2\\), which is smallest exactly when \\(n=0\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

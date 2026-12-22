@@ -1,0 +1,30 @@
+{
+  "id": "variance-of-a-linear-combination",
+  "number": 1013,
+  "title": "Variance of a Linear Combination",
+  "statement": "Let \\(X\\) and \\(Y\\) have variances 4 and 9, respectively, and covariance \\(\\operatorname{Cov}(X,Y)=2\\). Define\n\\[\nZ=2X-3Y.\n\\]\nCalculate \\(\\operatorname{Var}(Z)\\).",
+  "topics": [
+    "probability"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Var(Z)",
+        "kind": "number",
+        "value": 73.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "\\(\\operatorname{Var}(aX+bY)=a^2\\operatorname{Var}X+b^2\\operatorname{Var}Y+2ab\\operatorname{Cov}(X,Y)\\)."
+  ],
+  "explanation": "\\(4\\cdot4+9\\cdot9+2\\cdot2\\cdot(-3)\\cdot2=16+81-24=73\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

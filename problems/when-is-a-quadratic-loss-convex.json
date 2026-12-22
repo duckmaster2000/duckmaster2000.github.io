@@ -1,0 +1,25 @@
+{
+  "id": "when-is-a-quadratic-loss-convex",
+  "number": 1039,
+  "title": "When Is a Quadratic Loss Convex?",
+  "statement": "Consider\n\\[\nL(w)=\\frac12 w^T A w-b^T w,\n\\]\nwhere \\(A\\) is a real symmetric matrix.\n\nDerive the gradient and Hessian. State the necessary and sufficient condition on the eigenvalues of \\(A\\) for \\(L\\) to be convex, and the stronger condition for it to have a unique global minimizer for every \\(b\\).",
+  "topics": [
+    "convexity",
+    "linear algebra"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "formula",
+  "answer": {
+    "parts": [],
+    "text": "Gradient \\(Aw-b\\), Hessian \\(A\\). Convex iff every eigenvalue of \\(A\\) is \\(\\ge0\\); a unique global minimizer for every \\(b\\) iff every eigenvalue is \\(>0\\) (then \\(w^*=A^{-1}b\\))."
+  },
+  "hints": [
+    "A twice-differentiable function is convex exactly when its Hessian is positive semidefinite everywhere."
+  ],
+  "explanation": "\\(\\nabla L=Aw-b\\) (using \\(A=A^T\\)) and \\(\\nabla^2L=A\\).\nConvex \\(\\iff A\\succeq0\\iff\\) all eigenvalues \\(\\ge0\\).\nIf all eigenvalues are \\(>0\\), \\(A\\) is invertible and \\(w^*=A^{-1}b\\) is the unique minimizer. If some eigenvalue is 0, then for \\(b\\) outside the column space of \\(A\\) the loss is unbounded below, and otherwise the minimizers form an affine set, so uniqueness fails.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

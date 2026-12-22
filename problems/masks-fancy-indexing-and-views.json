@@ -1,0 +1,73 @@
+{
+  "id": "masks-fancy-indexing-and-views",
+  "number": 1076,
+  "title": "Masks, Fancy Indexing and Views",
+  "statement": "What does this print?\n\n```python\nimport numpy as np\nx = np.array([5, -2, 7, 0, -9, 3])\nprint(x[x > 0].sum())\nprint(x[[0, 2, 2]])\nprint(np.where(x < 0, 0, x))\ny = x[1:4]\ny[0] = 100\nprint(x)\nz = x[[1, 2]]\nz[0] = -1\nprint(x[1])\n```\n\n**(a)** The first line.\n\n**(b)** The second line.\n\n**(c)** The third line.\n\n**(d)** The fourth line.\n\n**(e)** The fifth line.",
+  "topics": [
+    "NumPy"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) x[x > 0].sum()",
+        "kind": "number",
+        "value": 15,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) x[[0, 2, 2]]",
+        "kind": "vector",
+        "values": [
+          5,
+          7,
+          7
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(c) np.where(...)",
+        "kind": "vector",
+        "values": [
+          5,
+          0,
+          7,
+          0,
+          0,
+          3
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(d) x after y[0] = 100",
+        "kind": "vector",
+        "values": [
+          5,
+          100,
+          7,
+          0,
+          -9,
+          3
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(e) x[1]",
+        "kind": "number",
+        "value": 100,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "A slice like `x[1:4]` is a view of the same memory.",
+    "Indexing with a list (`x[[1, 2]]`) makes a copy."
+  ],
+  "explanation": "**(a)** \\(5 + 7 + 3 = 15\\).\n\n**(b)** Integer-array indexing may repeat indices: \\((5, 7, 7)\\).\n\n**(c)** Negative entries become 0.\n\n**(d)** `y` is a view, so writing `y[0]` writes `x[1]`.\n\n**(e)** `z` is a copy, so `z[0] = -1` leaves `x[1]` at 100. Use `.copy()` whenever a slice must not change the original.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

@@ -1,0 +1,47 @@
+{
+  "id": "projection-onto-a-column-space",
+  "number": 1050,
+  "title": "Projection onto a Column Space",
+  "statement": "Let\n\\[\nA=\\begin{pmatrix}1&0\\\\1&1\\\\0&1\\end{pmatrix}.\n\\]\nCompute the orthogonal projection matrix\n\\[\nP=A(A^TA)^{-1}A^T.\n\\]\nVerify directly that \\(P^T=P\\) and \\(P^2=P\\), and determine the dimension of the subspace onto which it projects.",
+  "topics": [
+    "least squares",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "P, row by row (9 entries)",
+        "kind": "vector",
+        "values": [
+          0.6666666667,
+          0.3333333333,
+          -0.3333333333,
+          0.3333333333,
+          0.6666666667,
+          0.3333333333,
+          -0.3333333333,
+          0.3333333333,
+          0.6666666667
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "Dimension of the subspace",
+        "kind": "number",
+        "value": 2.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "\\(A^TA=\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}\\)."
+  ],
+  "explanation": "\\((A^TA)^{-1}=\\tfrac13\\begin{pmatrix}2&-1\\\\-1&2\\end{pmatrix}\\), so\n\\[P=\\frac13\\begin{pmatrix}2&1&-1\\\\1&2&1\\\\-1&1&2\\end{pmatrix}.\\]\nIt is symmetric, and \\(P^2=A(A^TA)^{-1}A^TA(A^TA)^{-1}A^T=P\\). Its rank (= trace) is 2: it projects onto the plane spanned by the columns of \\(A\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

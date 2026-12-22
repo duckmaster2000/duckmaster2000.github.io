@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="js/theme.js"></script>
+    <script src="js/accounts-config.js"></script>
+    <script src="js/account.js"></script>
+    <link rel="stylesheet" href="css/account.css">
+    <script src="js/space.js"></script>
+    <title>USAAIO Prep</title>
+    <meta name="description" content="Lessons, videos and study materials for the USA Artificial Intelligence Olympiad.">
+    <!-- Heading font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        serif: ['"Source Serif 4"', 'Georgia', 'serif'],
+                    },
+                    colors: {
+                        canvas: '#121211',
+                        surface: '#1a1a18',
+                        surfaceHover: '#22221f',
+                        borderSubtle: '#2b2a27',
+                        borderCrisp: '#3a3935',
+                        accent: '#e2a65a',
+                        accentDim: 'rgba(226, 166, 90, 0.14)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: var(--bg, #121211);
+            color: var(--ink, #ece9e3);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Smooth fade-in transition for switching tabs */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+            animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg, #121211);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--line-strong, #3a3935);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--scroll-thumb-hover, #55534d);
+        }
+    </style>
+    <!-- Lessons, materials, modes -->
+    <link rel="stylesheet" href="css/app.css">
+    <script defer src="js/nav.js"></script>
+</head>
+<body class="min-h-screen flex flex-col" data-mode="presenter">
+
+    <!-- Sticky Header / Navbar: the same four tabs on every page -->
+    <header class="site-header sticky top-0 z-50">
+        <div class="max-w-[1000px] mx-auto px-4 sm:px-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pt-3 sm:pt-0 sm:h-16 sm:gap-6">
+
+                <!-- Brand Title & Subtitle -->
+                <div class="brand-box flex items-baseline">
+                    <h1 id="brand-name" class="brand" title="USA Artificial Intelligence Olympiad">USAAIO Prep</h1>
+                </div>
+
+                <!-- Navigation: two tabs of this page, and three pages of their own -->
+                <nav class="site-tabs flex items-center gap-1 h-11 sm:h-full" aria-label="Site">
+                    <button
+                        id="tab-btn-1"
+                        type="button"
+                        aria-current="page"
+                        aria-controls="tab-1"
+                        data-tab="tab-1"
+                        class="tab-btn relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full text-indigo-300"
+                    >
+                        <span>Lessons</span>
+                        <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-indigo-400 transition-all duration-200"></span>
+                    </button>
+
+                    <a href="./?space=individual" data-space="individual" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full text-gray-400 hover:text-gray-200">
+                        <span>Individual</span>
+                        <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-transparent transition-all duration-200"></span>
+                    </a>
+
+                    <a href="./?space=teaching" data-space="teaching" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full text-gray-400 hover:text-gray-200">
+                        <span>Teaching</span>
+                        <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-transparent transition-all duration-200"></span>
+                    </a>
+
+                    <a href="builder.html" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full">
+                        <span>Model builder</span>
+                    </a>
+
+                    <button
+                        id="tab-btn-2"
+                        type="button"
+                        aria-controls="tab-2"
+                        data-tab="tab-2"
+                        class="tab-btn relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full text-gray-400 hover:text-gray-200"
+                    >
+                        <span>Study materials</span>
+                        <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-transparent transition-all duration-200"></span>
+                    </button>
+
+                    <a href="lectures/" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full">
+                        <span>Lectures</span>
+                    </a>
+
+                    <a href="problemset/" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full">
+                        <span>Problemset</span>
+                    </a>
+                </nav>
+
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 w-full max-w-[1000px] mx-auto px-4 sm:px-6 pt-4 pb-8 sm:pb-10">
+
+        <noscript>
+            <p class="quiet-note">This page needs JavaScript to show your lessons.</p>
+        </noscript>
+
+        <!-- Mode: watching (Presenter) or building (Developer) -->
+        <div class="page-tools">
+            <button type="button" id="workspace-btn" class="btn-quiet dev-only">Workspace</button>
+            <div class="mode-switch" role="group" aria-label="Mode">
+                <button type="button" data-mode="presenter" aria-pressed="true">Presenter</button>
+                <button type="button" data-mode="developer" aria-pressed="false">Developer</button>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- TAB 1 CONTENT START                                     -->
+        <!-- Lessons: folders of slides, videos and web pages.       -->
+        <!-- Filled in by js/app.js from the visitor's own copy.     -->
+        <!-- ======================================================= -->
+        <section id="tab-1" aria-labelledby="tab-btn-1" class="tab-panel active">
+            <div class="dev-bar dev-only">
+                <p>Developer mode. Changes save automatically, in this browser. Drag folders and items to reorder them.</p>
+                <div class="dev-bar-actions">
+                    <button type="button" id="add-folder-btn" class="btn-quiet">New folder</button>
+                    <button type="button" id="add-item-btn" class="btn">Add slide or video</button>
+                </div>
+            </div>
+            <!-- Every folder as a card; clicking one opens it -->
+            <!-- The folder cards in two parts, Curated then Public -->
+            <div id="folder-grid" class="folder-groups"></div>
+            <!-- One folder open: its six types as a list, or its items and the one being shown -->
+            <div id="folder-view" hidden>
+                <div id="folder-bar" class="folder-bar"></div>
+                <div id="folder-lessons" class="lessons">
+                    <nav id="lesson-outline" class="lesson-outline" aria-label="Items in this folder"></nav>
+                    <article id="viewer" class="viewer"></article>
+                </div>
+            </div>
+        </section>
+        <!-- TAB 1 CONTENT END -->
+
+        <!-- ======================================================= -->
+        <!-- TAB 2 CONTENT START                                     -->
+        <!-- Study materials: links grouped by category.             -->
+        <!-- ======================================================= -->
+        <section id="tab-2" aria-labelledby="tab-btn-2" class="tab-panel">
+            <div class="dev-bar dev-only">
+                <p>Developer mode. Changes save automatically, in this browser.</p>
+                <div class="dev-bar-actions">
+                    <button type="button" id="add-material-btn" class="btn">Add link</button>
+                </div>
+            </div>
+            <div id="materials-list" class="materials-list"></div>
+        </section>
+        <!-- TAB 2 CONTENT END -->
+
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="site-footer mt-auto">
+        <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+            <p id="storage-note">Your changes are saved in this browser only.</p>
+            <p>Hosted on GitHub Pages</p>
+        </div>
+    </footer>
+
+    <!-- ===================== Dialogs (Developer mode) ===================== -->
+
+    <dialog id="item-dialog" class="sheet" aria-labelledby="item-dialog-title">
+        <form id="item-form" novalidate>
+            <h2 id="item-dialog-title" class="sheet-title">Add a slide or video</h2>
+
+            <fieldset class="type-picker">
+                <legend class="field-label">Type</legend>
+                <label><input type="radio" name="type" value="slide" checked><span>Slide</span></label>
+                <label><input type="radio" name="type" value="youtube"><span>YouTube</span></label>
+                <label><input type="radio" name="type" value="video"><span>Recording</span></label>
+                <label><input type="radio" name="type" value="link"><span>Web page</span></label>
+                <label><input type="radio" name="type" value="manim"><span>Manim</span></label>
+                <label><input type="radio" name="type" value="problem"><span>Problem</span></label>
+            </fieldset>
+
+            <label class="field">
+                <span class="field-label">Title</span>
+                <input name="title" type="text" maxlength="140" autocomplete="off" autofocus>
+            </label>
+
+            <label class="field">
+                <span class="field-label">Folder</span>
+                <select name="folder"></select>
+            </label>
+            <label class="field" id="new-folder-row" hidden>
+                <span class="field-label">New folder name</span>
+                <input name="newFolder" type="text" maxlength="80" autocomplete="off">
+            </label>
+
+            <div data-for="slide">
+                <label class="field">
+                    <span class="field-label">Slide text</span>
+                    <textarea name="body" rows="7"></textarea>
+                    <small class="field-hint">Leave a blank line between paragraphs. Start a line with “- ” for a bullet or “1. ” for a numbered list. **bold** and `code` work too.</small>
+                </label>
+                <label class="field">
+                    <span class="field-label">Image link <em>optional</em></span>
+                    <input name="image" type="url" inputmode="url" placeholder="https://…" autocomplete="off">
+                </label>
+            </div>
+
+            <div data-for="youtube" hidden>
+                <label class="field">
+                    <span class="field-label">YouTube link</span>
+                    <input name="youtube" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+                    <small class="field-hint">A link with a start time (…&amp;t=90) starts the video there.</small>
+                </label>
+            </div>
+
+            <div data-for="video" hidden>
+                <label class="field">
+                    <span class="field-label">Video file</span>
+                    <input name="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*">
+                    <small class="field-hint" id="current-file" hidden></small>
+                    <small class="field-hint">The file stays in this browser. It isn’t uploaded anywhere.</small>
+                </label>
+                <label class="field">
+                    <span class="field-label">Or a link to a video file <em>optional</em></span>
+                    <input name="videoUrl" type="url" inputmode="url" placeholder="https://…/lecture.mp4" autocomplete="off">
+                </label>
+            </div>
+
+            <div data-for="link" hidden>
+                <label class="field">
+                    <span class="field-label">Address</span>
+                    <input name="link" type="url" inputmode="url" placeholder="https://…" autocomplete="off">
+                </label>
+                <label class="check">
+                    <input name="embed" type="checkbox">
+                    <span>Show it inside the page <small class="field-hint">Google Slides, Docs and Drive links work. Many other sites don’t allow it.</small></span>
+                </label>
+            </div>
+
+            <div data-for="manim" hidden>
+                <label class="field">
+                    <span class="field-label">Lecture</span>
+                    <select name="lecture"></select>
+                    <small class="field-hint" id="lecture-hint"></small>
+                </label>
+            </div>
+
+            <div data-for="problem" hidden>
+                <label class="field">
+                    <span class="field-label">Problem</span>
+                    <select name="problem"></select>
+                    <small class="field-hint" id="problem-hint"></small>
+                </label>
+            </div>
+
+            <label class="field">
+                <span class="field-label">Notes <em>optional</em></span>
+                <textarea name="notes" rows="3"></textarea>
+            </label>
+
+            <p class="form-error" role="alert" hidden></p>
+            <p class="field-hint" id="item-saving" hidden>Storing the recording…</p>
+
+            <div class="sheet-actions">
+                <button type="button" id="item-delete" class="btn-quiet danger" hidden>Delete</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn-quiet" data-close>Cancel</button>
+                <button type="submit" class="btn">Save</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="folder-dialog" class="sheet sheet-small" aria-labelledby="folder-dialog-title">
+        <form id="folder-form" novalidate>
+            <h2 id="folder-dialog-title" class="sheet-title">New folder</h2>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" type="text" maxlength="80" autocomplete="off" autofocus>
+            </label>
+            <fieldset class="type-picker">
+                <legend class="field-label">Section</legend>
+                <label><input type="radio" name="group" value="curated" checked><span>Curated</span></label>
+                <label><input type="radio" name="group" value="public"><span>Public</span></label>
+            </fieldset>
+            <label class="field">
+                <span class="field-label">Emoji <em>optional</em></span>
+                <input name="emoji" type="text" maxlength="16" autocomplete="off" placeholder="Type or paste an emoji">
+            </label>
+            <div class="field">
+                <label for="folder-image" class="field-label">Image <em>optional</em></label>
+                <input id="folder-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/*">
+                <div id="folder-image-current" class="folder-image-current" hidden>
+                    <img alt="">
+                    <button type="button" id="folder-image-remove" class="btn-quiet">Remove image</button>
+                </div>
+                <small class="field-hint">Shown on the folder’s card instead of the emoji. It’s made smaller and kept in this browser with your lessons.</small>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="sheet-actions">
+                <button type="button" id="folder-delete" class="btn-quiet danger" hidden>Delete</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn-quiet" data-close>Cancel</button>
+                <button type="submit" class="btn">Save</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="material-dialog" class="sheet" aria-labelledby="material-dialog-title">
+        <form id="material-form" novalidate>
+            <h2 id="material-dialog-title" class="sheet-title">Add a link</h2>
+            <label class="field">
+                <span class="field-label">Address</span>
+                <input name="url" type="url" inputmode="url" placeholder="https://…" autocomplete="off" autofocus>
+            </label>
+            <label class="field">
+                <span class="field-label">Title</span>
+                <input name="title" type="text" maxlength="140" autocomplete="off">
+            </label>
+            <label class="field">
+                <span class="field-label">Category</span>
+                <input name="category" type="text" maxlength="60" list="material-categories" placeholder="Courses, Books, …" autocomplete="off">
+                <datalist id="material-categories"></datalist>
+            </label>
+            <label class="field">
+                <span class="field-label">Note <em>optional</em></span>
+                <textarea name="note" rows="2" maxlength="400"></textarea>
+            </label>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="sheet-actions">
+                <button type="button" id="material-delete" class="btn-quiet danger" hidden>Delete</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn-quiet" data-close>Cancel</button>
+                <button type="submit" class="btn">Save</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="workspace-dialog" class="sheet" aria-labelledby="workspace-dialog-title">
+        <form id="workspace-form" novalidate>
+            <h2 id="workspace-dialog-title" class="sheet-title">Workspace</h2>
+            <label class="field">
+                <span class="field-label">Name</span>
+                <input name="name" type="text" maxlength="60" autocomplete="off">
+            </label>
+
+            <div class="sheet-section">
+                <h3 class="field-label">Your copy</h3>
+                <p class="field-hint">Everything here lives in this browser. Export a copy to back it up or to move it to another computer, then import it there.</p>
+                <p class="field-hint" id="storage-usage"></p>
+                <p class="field-hint">Uploaded recordings aren’t included in exports.</p>
+                <div class="button-row">
+                    <button type="button" id="export-btn" class="btn-quiet bordered">Export</button>
+                    <button type="button" id="import-btn" class="btn-quiet bordered">Import…</button>
+                    <input type="file" id="import-file" accept="application/json,.json" hidden>
+                </div>
+            </div>
+
+            <div class="sheet-section">
+                <h3 class="field-label">Start over</h3>
+                <p class="field-hint">Go back to the original template. This deletes your changes in this browser.</p>
+                <div class="button-row">
+                    <button type="button" id="reset-btn" class="btn-quiet bordered danger">Reset to template</button>
+                </div>
+            </div>
+
+            <p class="form-error" role="alert" hidden></p>
+            <div class="sheet-actions">
+                <span class="spacer"></span>
+                <button type="button" class="btn-quiet" data-close>Close</button>
+                <button type="submit" class="btn">Save name</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Interactive Tab Switching & URL Hash Sync -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Individual and Teaching (?space=…) are this page with their own folders. There, the Lessons
+            // and Study materials buttons go back to the Lessons page, and the space's own link is the current tab.
+            const space = (window.PREP_SPACE || {}).id || 'lessons';
+            if (space !== 'lessons') {
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.addEventListener('click', e => {
+                        e.stopImmediatePropagation();
+                        window.location.href = './#' + btn.getAttribute('data-tab');
+                    });
+                });
+                const tab2 = document.getElementById('tab-2');
+                if (tab2) tab2.remove();
+                const link = document.querySelector('.site-tabs [data-space="' + space + '"]');
+                if (link) {
+                    link.setAttribute('aria-current', 'page');
+                    link.classList.remove('text-gray-400', 'hover:text-gray-200');
+                    link.classList.add('text-indigo-300');
+                    const bar = link.querySelector('.active-bar');
+                    if (bar) { bar.classList.remove('bg-transparent'); bar.classList.add('bg-indigo-400'); }
+                }
+            }
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            const tabPanels = document.querySelectorAll('.tab-panel');
+            const validTabs = space === 'lessons' ? Array.from(tabButtons).map(btn => btn.getAttribute('data-tab')) : ['tab-1'];
+
+            /**
+             * Activates the target tab button and panel, and updates the URL hash.
+             * @param {string} tabId - The ID of the tab panel to display (e.g., 'tab-1').
+             * @param {boolean} updateHash - Whether to update the browser URL hash.
+             */
+            function switchTab(tabId, updateHash = true) {
+                if (!validTabs.includes(tabId)) {
+                    tabId = validTabs[0];
+                }
+
+                // Update buttons (on Individual and Teaching none of them is the current tab)
+                tabButtons.forEach(btn => {
+                    const isActive = space === 'lessons' && btn.getAttribute('data-tab') === tabId;
+                    const bar = btn.querySelector('.active-bar');
+                    const dot = btn.querySelector('.dot-indicator');
+
+                    if (isActive) btn.setAttribute('aria-current', 'page');
+                    else btn.removeAttribute('aria-current');
+
+                    if (isActive) {
+                        btn.classList.remove('text-gray-400', 'hover:text-gray-200');
+                        btn.classList.add('text-indigo-300');
+                        if (bar) {
+                            bar.classList.remove('bg-transparent');
+                            bar.classList.add('bg-indigo-400');
+                        }
+                        if (dot) {
+                            dot.classList.remove('opacity-0');
+                            dot.classList.add('opacity-100');
+                        }
+                    } else {
+                        btn.classList.remove('text-indigo-300');
+                        btn.classList.add('text-gray-400', 'hover:text-gray-200');
+                        if (bar) {
+                            bar.classList.remove('bg-indigo-400');
+                            bar.classList.add('bg-transparent');
+                        }
+                        if (dot) {
+                            dot.classList.remove('opacity-100');
+                            dot.classList.add('opacity-0');
+                        }
+                    }
+                });
+
+                // Update panels
+                tabPanels.forEach(panel => {
+                    if (panel.id === tabId) {
+                        panel.classList.add('active');
+                    } else {
+                        panel.classList.remove('active');
+                    }
+                });
+
+                // Sync URL hash without triggering page jump
+                if (updateHash && window.location.hash !== `#${tabId}`) {
+                    history.replaceState(history.state, '', `#${tabId}`);
+                }
+            }
+
+            // Attach click listeners to tab buttons
+            tabButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetTab = btn.getAttribute('data-tab');
+                    switchTab(targetTab, true);
+                });
+            });
+
+            // Initialize active tab from URL hash on page load
+            const initialHash = window.location.hash.replace('#', '');
+            if (initialHash && validTabs.includes(initialHash)) {
+                switchTab(initialHash, false);
+            } else {
+                switchTab('tab-1', false);
+            }
+
+            // Handle manual hash changes (e.g., browser back/forward)
+            window.addEventListener('hashchange', () => {
+                const newHash = window.location.hash.replace('#', '');
+                if (newHash && validTabs.includes(newHash)) {
+                    switchTab(newHash, false);
+                }
+            });
+        });
+    </script>
+
+    <!-- The template every visitor starts from, then the app -->
+    <script src="js/template.js"></script>
+    <script src="js/app.js"></script>
+    <script type="module" src="js/lesson-problems.js"></script>
+</body>
+</html>

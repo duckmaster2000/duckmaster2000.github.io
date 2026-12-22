@@ -1,0 +1,58 @@
+{
+  "id": "logistic-regression-by-hand",
+  "number": 1084,
+  "title": "Logistic Regression by Hand",
+  "statement": "A logistic regression model predicts \\(P(y = 1\\mid x) = \\sigma(w\\cdot x + b)\\) with \\(w = (2, -1)\\), \\(b = 0.5\\). One training example is \\(x = (1, 3)\\), \\(y = 1\\).\n\n**(a)** What is the predicted probability?\n\n**(b)** What is the log loss \\(-\\log P(y\\mid x)\\) for this example?\n\n**(c)** The gradient of the log loss is \\((p - y)\\,x\\) for \\(w\\) and \\(p - y\\) for \\(b\\). Give the gradient for \\(w\\).\n\n**(d)** Where is the decision boundary \\(P = 0.5\\)?",
+  "topics": [
+    "logistic regression",
+    "classical machine learning"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Probability",
+        "kind": "number",
+        "value": 0.377541,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) Log loss",
+        "kind": "number",
+        "value": 0.974077,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Gradient for w",
+        "kind": "vector",
+        "values": [
+          -0.622459,
+          -1.867378
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Decision boundary",
+        "kind": "choice",
+        "options": [
+          "The line 2x₁ − x₂ = 0.5",
+          "The point x = (0.5, 0.5)",
+          "The line 2x₁ − x₂ + 0.5 = 0",
+          "The circle x₁² + x₂² = 0.5"
+        ],
+        "correct": 2
+      }
+    ]
+  },
+  "hints": [
+    "\\(w\\cdot x + b = 2 - 3 + 0.5\\).",
+    "\\(\\sigma(z) = 0.5\\) exactly when \\(z = 0\\)."
+  ],
+  "explanation": "**(a)** \\(z = 2 - 3 + 0.5 = -0.5\\), \\(p = \\sigma(-0.5) = 0.3775\\).\n\n**(b)** \\(-\\ln 0.3775 = 0.9741\\).\n\n**(c)** \\((0.3775 - 1)(1, 3) = (-0.6225, -1.8674)\\): gradient descent will raise \\(w\\) along \\(x\\), increasing \\(p\\).\n\n**(d)** \\(p = 0.5\\) when \\(z = 0\\): the line \\(2x_1 - x_2 + 0.5 = 0\\). Logistic regression is a linear classifier.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

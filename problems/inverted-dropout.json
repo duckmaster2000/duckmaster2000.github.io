@@ -1,0 +1,37 @@
+{
+  "id": "inverted-dropout",
+  "number": 1014,
+  "title": "Inverted Dropout",
+  "statement": "During training, a scalar activation \\(h=6\\) is kept with probability \\(p=0.8\\). Inverted dropout outputs \\(h/p\\) when the activation is kept and 0 otherwise.\n\nFind the expected output and variance of the output during training. Compare the expected output with the activation used at inference time.",
+  "topics": [
+    "regularization",
+    "probability"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Expected output",
+        "kind": "number",
+        "value": 6.0,
+        "tolerance": 0.001
+      },
+      {
+        "label": "Variance of the output",
+        "kind": "number",
+        "value": 9.0,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "The output is 6/0.8 = 7.5 with probability 0.8, and 0 otherwise."
+  ],
+  "explanation": "\\(E=0.8\\cdot7.5=6\\). \\(E[o^2]=0.8\\cdot56.25=45\\), so \\(\\operatorname{Var}=45-36=9\\).\nAt inference no dropout is applied and the activation is used as is, 6: the same as the training-time expectation. That is why inverted dropout scales by \\(1/p\\) during training.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

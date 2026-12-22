@@ -1,0 +1,54 @@
+{
+  "id": "the-jacobian-of-softmax",
+  "number": 1070,
+  "title": "The Jacobian of Softmax",
+  "statement": "The softmax maps \\(z\\in\\mathbb R^3\\) to \\(p_i = e^{z_i}/\\sum_j e^{z_j}\\). Take \\(z = (0, \\ln 2, \\ln 3)\\).\n\n**(a)** Give \\(p\\).\n\n**(b)** Show that \\(\\partial p_i/\\partial z_j = p_i(\\delta_{ij} - p_j)\\), and give \\(\\partial p_1/\\partial z_1\\).\n\n**(c)** Give \\(\\partial p_1/\\partial z_2\\).\n\n**(d)** What is the sum of each row of the Jacobian, and why?",
+  "topics": [
+    "calculus",
+    "softmax and cross-entropy"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) p",
+        "kind": "vector",
+        "values": [
+          0.16666666666666666,
+          0.3333333333333333,
+          0.5
+        ],
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) ∂p₁/∂z₁",
+        "kind": "number",
+        "value": 0.1388888888888889,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) ∂p₁/∂z₂",
+        "kind": "number",
+        "value": -0.05555555555555555,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(d) Row sum",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 1e-09
+      }
+    ]
+  },
+  "hints": [
+    "\\(e^{z} = (1, 2, 3)\\).",
+    "Differentiate \\(p_i = e^{z_i}/S\\) with \\(S = \\sum_j e^{z_j}\\) and \\(\\partial S/\\partial z_j = e^{z_j}\\)."
+  ],
+  "explanation": "**(a)** \\(e^z = (1, 2, 3)\\), so \\(p = (1, 2, 3)/6\\).\n\n**(b)** \\(\\partial p_i/\\partial z_j = \\frac{\\delta_{ij}e^{z_i}S - e^{z_i}e^{z_j}}{S^2} = p_i(\\delta_{ij} - p_j)\\). So \\(\\partial p_1/\\partial z_1 = \\tfrac16\\cdot\\tfrac56 = 5/36 \\approx 0.1389\\).\n\n**(c)** \\(-p_1p_2 = -2/36 \\approx -0.0556\\).\n\n**(d)** 0: \\(\\sum_j \\partial p_i/\\partial z_j = p_i(1 - \\sum_j p_j) = 0\\). Adding the same constant to every \\(z_j\\) leaves \\(p\\) unchanged, so the derivative along \\((1, 1, 1)\\) is zero. (The columns also sum to zero, since \\(\\sum_i p_i = 1\\).)",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

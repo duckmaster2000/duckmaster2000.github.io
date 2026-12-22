@@ -1,0 +1,53 @@
+# Accounts, shared folders and suggestions (Supabase)
+
+The site is static, so accounts and everything shared between people live in a Supabase project. The site
+talks to it from the browser with the project's public key (`js/accounts-config.js`); what each person may
+read or change is decided by the rules in `schema.sql`, not by the site's code.
+
+This folder is not published with the site.
+
+## Set up (once)
+
+1. **Database.** Supabase → SQL Editor → New query → paste all of `schema.sql` → Run. It can be run again
+   after a change; data is kept.
+2. **Moderators.** In a new query, with the moderators' email addresses (lowercase), run:
+
+   ```sql
+   insert into public.moderators (email) values ('first@example.com'), ('second@example.com')
+   on conflict do nothing;
+   ```
+
+   The addresses stay in the database; they are not in this public repository. A moderator must sign up on
+   the site with that address and confirm it. To remove one: `delete from public.moderators where email = '…';`
+3. **Sign-in links.** Authentication → URL Configuration: set *Site URL* to the site's address
+   (`https://hlenlaw.github.io/`), and add `https://hlenlaw.github.io/**` under *Redirect URLs*, so the links in
+   confirmation and password emails come back to the page they were asked from.
+4. **Site.** Put the project URL (without `/rest/v1/`) and the publishable key in `js/accounts-config.js`.
+
+Supabase's built-in email sender is limited to a few emails an hour, which is enough to try things out. For a
+class, set up your own sender under Authentication → Emails → SMTP Settings.
+
+## What people can do
+
+- Everyone signs up with their real name, a username, their email and a password, and confirms the email.
+  Only moderators see names and emails; shared folders show the username.
+- **Individual** → *My lessons* / *My teaching materials*: **+ Public** puts a copy of one of your folders in
+  Public of the Lessons / Teaching tab at once; **Suggest to Curated** sends it to the moderators.
+- **Lessons** and **Teaching**: *Suggest a change* (to Curated) and *Suggest a lesson* / *Suggest teaching
+  material* (for Curated or Public) send a message, with one of your folders if you like, to the moderators.
+- **Moderators** see a count on their account button; *Suggestions* in its menu lists what is waiting.
+  Accepting a suggested folder copies it into Curated (or Public) under its author's username; a suggested
+  change is marked done (make the change yourself). Owners and moderators can take a shared folder down
+  (Developer mode → *Remove* on its card).
+- Recordings uploaded into a browser stay in that browser: they are left out of anything shared.
+
+## Optional: email the moderators about each suggestion
+
+Without this, moderators see new suggestions when they sign in. To also get an email:
+
+1. Make a [Resend](https://resend.com) account and verify a domain you send from.
+2. Deploy the function: `supabase functions deploy notify-moderators --no-verify-jwt` (Supabase CLI), and set
+   its secrets: `supabase secrets set RESEND_API_KEY=… MAIL_FROM="USAAIO Prep <prep@your-domain>"
+   SITE_URL=https://hlenlaw.github.io/ WEBHOOK_SECRET=<any long random text>`.
+3. Database → Webhooks → Create: table `suggestions`, event *Insert*, type *Supabase Edge Functions*,
+   function `notify-moderators`, and an HTTP header `x-webhook-secret` with the same random text.

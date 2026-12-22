@@ -1,0 +1,31 @@
+{
+  "id": "bayesian-classification-with-a-rare-event",
+  "number": 1011,
+  "title": "Bayesian Classification with a Rare Event",
+  "statement": "A condition occurs in 2% of a population. A test returns positive for 95% of people who have the condition and returns negative for 90% of people who do not have it.\n\nA randomly selected person tests positive. Using Bayes' rule, calculate the probability that this person actually has the condition.",
+  "topics": [
+    "probability"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "P(condition | positive)",
+        "kind": "number",
+        "value": 0.1623931624,
+        "tolerance": 0.0005,
+        "percent": true
+      }
+    ]
+  },
+  "hints": [
+    "A negative result for 90% of healthy people means a 10% false-positive rate."
+  ],
+  "explanation": "\\[P(C\\mid +)=\\frac{0.02\\cdot0.95}{0.02\\cdot0.95+0.98\\cdot0.10}=\\frac{0.019}{0.117}\\approx0.162.\\]\nOnly about **16.2%** of positives have the condition, because healthy people vastly outnumber sick ones.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

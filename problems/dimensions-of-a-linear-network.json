@@ -1,0 +1,30 @@
+{
+  "id": "dimensions-of-a-linear-network",
+  "number": 1009,
+  "title": "Dimensions of a Linear Network",
+  "statement": "A fully connected network has layer widths\n\\[\n5\\longrightarrow 8\\longrightarrow 4\\longrightarrow 2.\n\\]\nEvery layer has a bias vector. Calculate the total number of trainable weights and biases. Do not count the input features as parameters.",
+  "topics": [
+    "network architecture"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Trainable parameters",
+        "kind": "number",
+        "value": 94.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "A layer from n to m inputs has an m×n weight matrix and m biases."
+  ],
+  "explanation": "\\((5\\cdot8+8)+(8\\cdot4+4)+(4\\cdot2+2)=48+36+10=94\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

@@ -1,0 +1,2415 @@
+/*
+  Lessons and study materials.
+
+  Each visitor gets their own copy of the template in js/template.js:
+    - lessons, folders and links  -> localStorage (small, JSON)
+    - uploaded recordings (.mp4)  -> IndexedDB (large files)
+  Nothing is sent anywhere; every browser keeps its own workspace.
+*/
+(function () {
+  'use strict';
+
+  // The space this page shows (js/space.js): Lessons, Individual or Teaching, each saved under its own keys.
+  var SPACE = window.PREP_SPACE || { id: 'lessons', name: 'Lessons', storage: '', groups: { curated: 'Curated', public: 'Public' } };
+  var STORE_KEY = 'prep.workspace.v1' + SPACE.storage;
+  var UI_KEY = 'prep.ui.v1' + SPACE.storage;
+  var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim', problem: 'Problem' };
+  // An open folder lists all its items beside the viewer: grouped under their types, in this order, with the
+  // type names as subtitles (ui.layout 'types'), or in one list, in the order the teacher gave them ('list').
+  var SECTIONS = [
+    { type: 'manim', name: 'Manim', one: 'lecture', many: 'lectures', add: 'Add a Manim lecture' },
+    { type: 'youtube', name: 'YouTube', one: 'video', many: 'videos', add: 'Add a YouTube video' },
+    { type: 'video', name: 'Recordings', one: 'recording', many: 'recordings', add: 'Add a recording' },
+    { type: 'link', name: 'Web pages', one: 'page', many: 'pages', add: 'Add a web page' },
+    { type: 'problem', name: 'Problems', one: 'problem', many: 'problems', add: 'Add a problem' },
+    { type: 'slide', name: 'Slides', one: 'slide', many: 'slides', add: 'Add a slide' }
+  ];
+  // The tab's two parts, in order: folders chosen by the teacher, then folders anyone added. Their titles
+  // depend on the space (Individual calls them My lessons and My teaching materials).
+  var GROUPS = [
+    { key: 'curated', name: SPACE.groups.curated },
+    { key: 'public', name: SPACE.groups.public }
+  ];
+  function groupOf(folder) { return folder && folder.group === 'public' ? 'public' : 'curated'; }
+  function groupFolders(key) { return ws.folders.filter(function (f) { return groupOf(f) === key; }); }
+
+  // Accounts (js/account.js). In the Lessons and Teaching tabs, Curated and Public also show the folders shared
+  // with everyone signed in (Supabase): read from there, after this browser's own, and never saved with them.
+  var ACCOUNT = window.PREP_ACCOUNT || { configured: false };
+  var SHARED_SPACE = SPACE.id === 'teaching' ? 'teaching' : SPACE.id === 'lessons' ? 'lessons' : null;
+  var shared = [];
+  function sharedIn(key) { return shared.filter(function (f) { return groupOf(f) === key; }); }
+  // Every folder in the order shown: each part's own folders, then its shared ones.
+  function allFolders() {
+    return GROUPS.reduce(function (all, g) { return all.concat(groupFolders(g.key), sharedIn(g.key)); }, []);
+  }
+  // Keep ws.folders in the order shown: every Curated folder, then every Public one.
+  function orderFolders() {
+    ws.folders = GROUPS.reduce(function (all, g) { return all.concat(groupFolders(g.key)); }, []);
+  }
+  function sectionOf(type) {
+    for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].type === type) return SECTIONS[i];
+    return null;
+  }
+  // A Manim item names a lecture that GitHub rendered onto the Lectures page (lectures/rendered/<slug>/).
+  var LECTURE_SLUG = /^[a-z][a-z0-9_]{0,79}$/;
+  var PROBLEM_ID = /^[a-z0-9][a-z0-9-]{0,79}$/;    // a problem in the bank (problems/<id>.json)
+  var MAX_LESSON_PROBLEMS = 100;                    // the problems a Manim lesson adds to its lecture's own
+  // A folder's picture: an emoji (any short text), or an image made small and kept as a data: address, so it is
+  // saved and exported with the lessons.
+  var FOLDER_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/;
+  var MAX_FOLDER_IMAGE = 600000;                 // characters of the data: address, about 450 KB
+  var MAX_IMPORT_BYTES = 25 * 1024 * 1024;       // an exported workspace is far smaller (see the import button)
+  function lecturePage(slug, embed) {
+    return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
+  }
+  // A Problem item shows a problem of the bank as on its Problemset page: answered, hinted and counted there too.
+  function problemPage(id, embed) {
+    return 'problemset/?p=' + encodeURIComponent(id) + (embed ? '&embed=1' : '');
+  }
+
+  /* ------------------------------------------------------------------ helpers */
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+
+  // el('a', { class: 'x', href: '…', onclick: fn }, child, 'text', …)
+  function el(tag, props) {
+    var node = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (key) {
+        var value = props[key];
+        if (value === null || value === undefined || value === false) return;
+        if (key === 'class') node.className = value;
+        else if (key === 'text') node.textContent = value;
+        else if (key.slice(0, 2) === 'on') node.addEventListener(key.slice(2), value);
+        else if (value === true) node.setAttribute(key, '');
+        else node.setAttribute(key, value);
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) append(node, arguments[i]);
+    return node;
+  }
+  function append(node, child) {
+    if (child === null || child === undefined || child === false) return;
+    if (Array.isArray(child)) { child.forEach(function (c) { append(node, c); }); return; }
+    node.append(child instanceof Node ? child : String(child));
+  }
+
+  function uid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+
+  // At most max UTF-16 units, cut between characters (an emoji is never cut in half).
+  function shortText(value, max) {
+    var out = '';
+    Array.from(typeof value === 'string' ? value.trim() : '').some(function (ch) {
+      if (out.length + ch.length > max) return true;
+      out += ch;
+      return false;
+    });
+    return out;
+  }
+
+  function str(value, max) {
+    return typeof value === 'string' ? value.trim().slice(0, max) : '';
+  }
+
+  // Accepts "example.com/page" as well as full addresses. Only http(s) is allowed.
+  function safeUrl(raw) {
+    var s = str(raw, 2000);
+    if (!s) return null;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+    try {
+      var u = new URL(s);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      if (!u.hostname || u.hostname.indexOf('.') === -1 && u.hostname !== 'localhost') return null;
+      return u.href;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function hostOf(href) {
+    try { return new URL(href).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
+  }
+
+  function parseTime(t) {
+    if (!t) return 0;
+    if (/^\d+$/.test(t)) return Number(t);
+    var m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(t);
+    if (!m) return 0;
+    return (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0);
+  }
+
+  // youtube.com/watch?v=…, youtu.be/…, /embed/…, /shorts/…, /live/…  ->  { id, start }
+  function youtubeInfo(raw) {
+    var href = safeUrl(raw);
+    if (!href) return null;
+    var u = new URL(href);
+    var host = u.hostname.replace(/^(www|m|music)\./, '');
+    var id = null;
+    if (host === 'youtu.be') {
+      id = u.pathname.slice(1).split('/')[0];
+    } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (u.pathname === '/watch') id = u.searchParams.get('v');
+      else {
+        var m = /^\/(?:embed|shorts|live|v)\/([^/?#]+)/.exec(u.pathname);
+        if (m) id = m[1];
+      }
+    }
+    if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
+    return { id: id, start: parseTime(u.searchParams.get('t') || u.searchParams.get('start')) };
+  }
+
+  // Google Slides / Docs / Drive links are turned into their embeddable form.
+  function pageEmbed(href) {
+    var u = new URL(href);
+    var m;
+    if (u.hostname === 'docs.google.com') {
+      m = /^\/presentation\/d\/e\/([^/]+)/.exec(u.pathname);
+      if (m) return { src: 'https://docs.google.com/presentation/d/e/' + m[1] + '/embed', known: true };
+      m = /^\/(presentation|document|spreadsheets)\/d\/([^/]+)/.exec(u.pathname);
+      if (m && m[2] !== 'e') {
+        return {
+          src: 'https://docs.google.com/' + m[1] + '/d/' + m[2] + (m[1] === 'presentation' ? '/embed' : '/preview'),
+          known: true
+        };
+      }
+    }
+    if (u.hostname === 'drive.google.com') {
+      m = /^\/file\/d\/([^/]+)/.exec(u.pathname);
+      if (m) return { src: 'https://drive.google.com/file/d/' + m[1] + '/preview', known: true };
+    }
+    return { src: href, known: false };
+  }
+
+  function formatBytes(n) {
+    if (!n) return '0 MB';
+    if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + ' KB';
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' MB';
+    return (n / 1024 / 1024 / 1024).toFixed(1) + ' GB';
+  }
+
+  /* ------------------------------------------------------------ toast message */
+
+  var toastTimer = null;
+  function toast(message) {
+    var t = $('#toast');
+    t.textContent = message;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+
+  /* ------------------------------------------------- recordings (IndexedDB) */
+
+  var files = (function () {
+    var dbPromise = null;
+    function db() {
+      if (!dbPromise) {
+        dbPromise = new Promise(function (resolve, reject) {
+          if (!window.indexedDB) { reject(new Error('IndexedDB is not available')); return; }
+          var req = indexedDB.open('prep-recordings' + SPACE.storage, 1);
+          req.onupgradeneeded = function () { req.result.createObjectStore('files'); };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { reject(req.error); };
+        });
+        dbPromise.catch(function () { dbPromise = null; });
+      }
+      return dbPromise;
+    }
+    function run(mode, work) {
+      return db().then(function (d) {
+        return new Promise(function (resolve, reject) {
+          var tx = d.transaction('files', mode);
+          var req = work(tx.objectStore('files'));
+          var result;
+          if (req) req.onsuccess = function () { result = req.result; };
+          tx.oncomplete = function () { resolve(result); };
+          tx.onerror = function () { reject(tx.error); };
+          tx.onabort = function () { reject(tx.error || new Error('aborted')); };
+        });
+      });
+    }
+    return {
+      put: function (id, blob) { return run('readwrite', function (s) { return s.put(blob, id); }); },
+      get: function (id) { return run('readonly', function (s) { return s.get(id); }); },
+      remove: function (id) { return run('readwrite', function (s) { return s.delete(id); }); },
+      keys: function () { return run('readonly', function (s) { return s.getAllKeys(); }); }
+    };
+  })();
+
+  function removeFile(id) {
+    if (id) files.remove(id).catch(function () { /* already gone */ });
+  }
+
+  // Delete stored recordings that no item uses any more.
+  function collectGarbage() {
+    var used = {};
+    ws.folders.forEach(function (f) {
+      f.items.forEach(function (it) { if (it.fileId) used[it.fileId] = true; });
+    });
+    return files.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return !used[k]; }).map(function (k) { return files.remove(k); }));
+    }).catch(function () { /* nothing stored */ });
+  }
+
+  /* --------------------------------------------------------------- workspace */
+
+  var storageWorks = true;
+
+  // Turns anything (template, saved copy, imported file) into a clean workspace.
+  function normalize(data) {
+    var seen = {};
+    function id(value) {
+      var s = typeof value === 'string' && /^[\w-]{1,64}$/.test(value) ? value : uid();
+      while (seen[s]) s = uid();
+      seen[s] = true;
+      return s;
+    }
+    function list(value) { return Array.isArray(value) ? value : []; }
+
+    var out = {
+      version: 1,
+      name: str(data && data.name, 60) || 'USAAIO Prep',
+      folders: [],
+      materials: []
+    };
+
+    list(data && data.folders).forEach(function (f) {
+      if (!f || typeof f !== 'object') return;
+      var folder = {
+        id: id(f.id),
+        name: str(f.name, 80) || 'Untitled folder',
+        group: f.group === 'public' ? 'public' : 'curated',
+        emoji: shortText(f.emoji, 16),
+        image: typeof f.image === 'string' && f.image.length <= MAX_FOLDER_IMAGE && FOLDER_IMAGE.test(f.image) ? f.image : '',
+        items: []
+      };
+      list(f.items).forEach(function (raw) {
+        if (!raw || typeof raw !== 'object' || !TYPES.hasOwnProperty(raw.type)) return;
+        var item = {
+          id: id(raw.id),
+          type: raw.type,
+          title: str(raw.title, 140) || 'Untitled',
+          notes: str(raw.notes, 4000)
+        };
+        if (raw.type === 'slide') {
+          item.body = typeof raw.body === 'string' ? raw.body.slice(0, 8000) : '';
+          item.image = safeUrl(raw.image) || '';
+        } else if (raw.type === 'youtube') {
+          if (!youtubeInfo(raw.url)) return;
+          item.url = safeUrl(raw.url);
+        } else if (raw.type === 'video') {
+          item.url = safeUrl(raw.url) || '';
+          item.fileId = typeof raw.fileId === 'string' && /^[\w-]{1,64}$/.test(raw.fileId) ? raw.fileId : '';
+          item.fileName = str(raw.fileName, 200);
+          item.fileSize = typeof raw.fileSize === 'number' && raw.fileSize > 0 ? raw.fileSize : 0;
+        } else if (raw.type === 'link') {
+          item.url = safeUrl(raw.url);
+          if (!item.url) return;
+          item.embed = raw.embed === true;
+        } else if (raw.type === 'manim') {
+          if (typeof raw.lecture !== 'string' || !LECTURE_SLUG.test(raw.lecture)) return;
+          item.lecture = raw.lecture;
+          // practice problems added to this lesson (bank ids), besides the ones the lecture itself has
+          item.problems = [];
+          list(raw.problems).forEach(function (pid) {
+            if (typeof pid === 'string' && PROBLEM_ID.test(pid) && item.problems.indexOf(pid) === -1 && item.problems.length < MAX_LESSON_PROBLEMS) item.problems.push(pid);
+          });
+        } else if (raw.type === 'problem') {
+          if (typeof raw.problem !== 'string' || !PROBLEM_ID.test(raw.problem)) return;
+          item.problem = raw.problem;
+        }
+        folder.items.push(item);
+      });
+      out.folders.push(folder);
+    });
+
+    list(data && data.materials).forEach(function (m) {
+      if (!m || typeof m !== 'object') return;
+      var url = safeUrl(m.url);
+      if (!url) return;
+      out.materials.push({
+        id: id(m.id),
+        title: str(m.title, 140) || hostOf(url),
+        url: url,
+        category: str(m.category, 60) || 'General',
+        note: str(m.note, 400)
+      });
+    });
+
+    out.folders = GROUPS.reduce(function (all, g) {
+      return all.concat(out.folders.filter(function (f) { return f.group === g.key; }));
+    }, []);
+    return out;
+  }
+
+  function fromTemplate() {
+    return normalize(JSON.parse(JSON.stringify(window.PREP_TEMPLATE || {})));
+  }
+
+  // How many folders, items and links a saved copy holds, to see whether normalize() left any out.
+  function counts(data) {
+    var objects = function (v) { return Array.isArray(v) ? v.filter(function (x) { return x && typeof x === 'object'; }) : []; };
+    var folders = objects(data && data.folders);
+    return [folders.length, folders.reduce(function (n, f) { return n + objects(f.items).length; }, 0), objects(data && data.materials).length];
+  }
+
+  function loadWorkspace() {
+    var raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (e) { storageWorks = false; }
+    // A copy that can't be read, or that has parts this version of the page can't use, is kept aside instead
+    // of being overwritten by the next save.
+    var keepAside = function () { try { localStorage.setItem(STORE_KEY + '.unreadable', raw); } catch (e2) { /* ignore */ } };
+    if (raw) {
+      try {
+        var data = JSON.parse(raw);
+        var out = normalize(data);
+        var had = counts(data), kept = counts(out);
+        if (had.some(function (n, i) { return kept[i] < n; })) keepAside();
+        return out;
+      } catch (e) {
+        keepAside();
+      }
+    }
+    return fromTemplate();
+  }
+
+  function save() {
+    orderFolders();
+    if (!storageWorks) return false;
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(ws));
+      return true;
+    } catch (e) {
+      toast('Could not save: this browser’s storage is full or blocked.');
+      return false;
+    }
+  }
+
+  // For a change that drops recordings (delete, import, reset): saved, or undone if the save fails, so the
+  // saved copy, which is what comes back after a reload, never loses a recording it still uses. With storage
+  // blocked from the start nothing is kept anyway: the change holds for this visit, the recordings stay.
+  // Returns 'saved', 'visit', or null when the change was undone (save() has said why).
+  function saveOrUndo(before) {
+    if (save()) return 'saved';
+    if (!storageWorks) return 'visit';
+    ws = JSON.parse(before.ws);
+    ui = JSON.parse(before.ui);
+    openId = before.openId;
+    return null;
+  }
+  function snapshot() { return { ws: JSON.stringify(ws), ui: JSON.stringify(ui), openId: openId }; }
+
+  function loadUI() {
+    var fallback = { mode: 'presenter', layout: 'types', selected: null, last: {} };
+    try {
+      var saved = JSON.parse(localStorage.getItem(UI_KEY) || 'null');
+      if (!saved || typeof saved !== 'object') return fallback;
+      return {
+        mode: saved.mode === 'developer' ? 'developer' : 'presenter',
+        layout: saved.layout === 'list' ? 'list' : 'types',
+        selected: typeof saved.selected === 'string' ? saved.selected : null,
+        last: saved.last && typeof saved.last === 'object' ? saved.last : {}
+      };
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function saveUI() {
+    try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) { /* not important */ }
+  }
+
+  var ws = loadWorkspace();
+  var ui = loadUI();
+
+  function isDev() { return ui.mode === 'developer'; }
+
+  // fi is the folder's place in ws.folders, or -1 for a shared folder.
+  function findItem(itemId) {
+    var folders = ws.folders.concat(shared);
+    for (var fi = 0; fi < folders.length; fi++) {
+      var items = folders[fi].items;
+      for (var ii = 0; ii < items.length; ii++) {
+        if (items[ii].id === itemId) return { folder: folders[fi], fi: fi < ws.folders.length ? fi : -1, ii: ii, item: items[ii] };
+      }
+    }
+    return null;
+  }
+
+  function findFolder(folderId) {
+    for (var i = 0; i < ws.folders.length; i++) if (ws.folders[i].id === folderId) return ws.folders[i];
+    for (var j = 0; j < shared.length; j++) if (shared[j].id === folderId) return shared[j];
+    return null;
+  }
+
+  // The Lessons tab shows either every folder as a card, or one folder open. Which folder is open lives in
+  // the browser history (so Back returns to the cards, and a reload keeps the folder), not in storage.
+  var openId = null;
+
+  function openFolder() {
+    return openId ? findFolder(openId) : null;
+  }
+
+  function byType() { return ui.layout !== 'list'; }
+
+  function sectionItems(folder, type) {
+    return folder.items.filter(function (it) { return it.type === type; });
+  }
+
+  // A folder's items in the order Previous and Next go through them: type by type, or the list's order.
+  function sequence(folder) {
+    if (!byType()) return folder.items;
+    return SECTIONS.reduce(function (all, sec) { return all.concat(sectionItems(folder, sec.type)); }, []);
+  }
+
+  // The items listed beside the viewer, in order (type by type, or the list's order); null while the cards show.
+  function shownItems() {
+    var f = openFolder();
+    return f ? sequence(f) : null;
+  }
+
+  // Among the items shown, make sure one is selected: the one seen last in this folder, else the first.
+  function ensureSelection() {
+    var f = openFolder();
+    if (!f) { openId = null; return; }
+    var shown = shownItems();
+    if (!shown) return;
+    var has = function (id) { return shown.some(function (it) { return it.id === id; }); };
+    if (ui.selected && has(ui.selected)) return;
+    var last = ui.last[f.id];
+    ui.selected = last && has(last) ? last : (shown.length ? shown[0].id : null);
+  }
+
+  function itemCount(folder) {
+    var n = folder.items.length;
+    if (!n) return 'Empty';
+    var kinds = { slide: 0, video: 0, link: 0, manim: 0, problem: 0 };
+    folder.items.forEach(function (it) { kinds[it.type === 'youtube' ? 'video' : it.type]++; });
+    var names = { slide: ['slide', 'slides'], video: ['video', 'videos'], link: ['web page', 'web pages'], manim: ['Manim lecture', 'Manim lectures'], problem: ['problem', 'problems'] };
+    return Object.keys(kinds).filter(function (k) { return kinds[k]; }).map(function (k) {
+      return kinds[k] + ' ' + names[k][kinds[k] === 1 ? 0 : 1];
+    }).join(' · ');
+  }
+
+  /* -------------------------------------------------------------- rendering */
+
+  function renderAll() {
+    renderChrome();
+    renderOutline();
+    renderViewer();
+    renderMaterials();
+  }
+
+  function renderChrome() {
+    document.body.setAttribute('data-mode', ui.mode);
+    document.querySelectorAll('.mode-switch button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === ui.mode));
+    });
+    $('#brand-name').textContent = ws.name;
+    document.title = SPACE.id === 'lessons' ? ws.name : SPACE.name + ' · ' + ws.name;
+    $('#storage-note').textContent = storageWorks
+      ? 'Your changes are saved in this browser only.'
+      : 'This browser is blocking storage, so changes will be lost when you leave.';
+  }
+
+  function toolButton(label, title, onClick, disabled) {
+    return el('button', {
+      type: 'button',
+      class: 'tool',
+      title: title,
+      'aria-label': title,
+      disabled: !!disabled,
+      onclick: function (e) { e.stopPropagation(); onClick(); }
+    }, label);
+  }
+
+  function renderOutline() {
+    ensureSelection();
+    var f = openFolder();
+    $('#folder-grid').hidden = !!f;
+    $('#folder-view').hidden = !f;
+    if (f) renderFolderView(f);
+    else renderFolderGrid();
+  }
+
+  // The folder cards in two parts, Curated then Public, each under its title. In Developer mode each part
+  // ends with a card to add a folder to it, and its cards can be dragged or moved within it.
+  function renderFolderGrid() {
+    var box = $('#folder-grid');
+    box.replaceChildren();
+    var dev = isDev();
+
+    function cardFace(folder, count) {
+      return el('button', {
+        type: 'button',
+        class: 'folder-open',
+        'aria-label': folder.name + ', ' + count,
+        onclick: function () { showFolder(folder.id, true); }
+      },
+        // every card has the same picture band: the image, else the emoji, else the name's first letter
+        el('span', { class: 'folder-card-pic', 'aria-hidden': 'true' },
+          folder.image
+            ? el('img', { class: 'folder-card-image', src: folder.image, alt: '', draggable: 'false' })
+            : folder.emoji
+              ? el('span', { class: 'folder-card-emoji', text: folder.emoji })
+              : el('span', { class: 'folder-card-initial', text: (Array.from(folder.name)[0] || '·').toUpperCase() })),
+        el('span', { class: 'folder-card-name', text: folder.name }),
+        el('span', { class: 'folder-card-count', text: count })
+      );
+    }
+
+    GROUPS.forEach(function (group) {
+      var folders = groupFolders(group.key);
+      var others = sharedIn(group.key);
+      var grid = el('div', { class: 'folder-grid', 'data-group': group.key });
+      folders.forEach(function (folder, fi) {
+        var count = itemCount(folder);
+        grid.append(el('div', { class: 'folder-card', 'data-id': folder.id, 'data-drag': dev },
+          cardFace(folder, count),
+          dev && el('span', { class: 'tools' },
+            toolButton('+', 'Add to “' + folder.name + '”', function () { openItemDialog(null, folder.id); }),
+            toolButton('Edit', 'Rename, move or delete “' + folder.name + '”', function () { openFolderDialog(folder.id); }),
+            toolButton('←', 'Move “' + folder.name + '” earlier', function () { moveFolder(folder.id, -1); }, fi === 0),
+            toolButton('→', 'Move “' + folder.name + '” later', function () { moveFolder(folder.id, 1); }, fi === folders.length - 1)
+          )
+        ));
+      });
+      // shared with everyone signed in: by whom; its owner and the moderators can take it down
+      others.forEach(function (folder) {
+        var count = itemCount(folder) + (folder.shared.author ? ' · @' + folder.shared.author : '');
+        grid.append(el('div', { class: 'folder-card is-shared', 'data-id': folder.id },
+          cardFace(folder, count),
+          dev && canRemove(folder) && el('span', { class: 'tools' },
+            toolButton('Remove', 'Take “' + folder.name + '” down from ' + group.name, function () { removeShared(folder); })
+          )
+        ));
+      });
+      if (dev) {
+        grid.append(el('button', {
+          type: 'button', class: 'folder-new',
+          onclick: function () { openFolderDialog(null, group.key); }
+        }, el('span', { 'aria-hidden': 'true', class: 'plus', text: '+' }), 'New folder in ' + group.name));
+      }
+      var titleId = 'folder-group-' + group.key;
+      box.append(el('section', { class: 'folder-group', 'aria-labelledby': titleId },
+        el('div', { class: 'folder-group-head' },
+          el('h2', { class: 'folder-group-title', id: titleId, text: group.name }),
+          groupActions(group)
+        ),
+        folders.length || others.length || dev ? grid : el('p', { class: 'quiet-note grid-note', text: 'Nothing here yet.' })
+      ));
+      if (dev) sortable(grid, true, function (ids) { reorderGroup(group.key, ids); });
+    });
+  }
+
+  /* --------------------------------------------------- sharing and suggesting (accounts) */
+
+  // Beside each part's title. Lessons and Teaching: suggest a change to Curated, or a lesson (or teaching
+  // material) for either part; suggestions go to the moderators. Individual: put one of your folders in Public
+  // of the Lessons tab (My lessons) or the Teaching tab (My teaching materials), or suggest it for Curated.
+  var SUGGEST_LABEL = SHARED_SPACE === 'teaching' ? 'Suggest teaching material' : 'Suggest a lesson';
+  function groupActions(group) {
+    var buttons = [];
+    if (SHARED_SPACE) {
+      if (group.key === 'curated') buttons.push(['Suggest a change', 'change']);
+      buttons.push([SUGGEST_LABEL, group.key]);
+    } else if (SPACE.id === 'individual') {
+      buttons.push(['+ Public', 'publish']);
+      buttons.push(['Suggest to Curated', 'curated']);
+    }
+    if (!buttons.length) return null;
+    return el('span', { class: 'folder-group-actions' }, buttons.map(function (b) {
+      return el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { openShareDialog(b[1], group); } }, b[0]);
+    }));
+  }
+
+  var SPACE_NAMES = { lessons: 'Lessons', teaching: 'Teaching' };
+  // Where an Individual part's folders go: My lessons to the Lessons tab, My teaching materials to Teaching.
+  function targetSpace(group) { return SHARED_SPACE || (group.key === 'public' ? 'teaching' : 'lessons'); }
+
+  // Your own folders for a space, from the Individual tab's copy in this browser (My lessons or My teaching).
+  function individualFolders(space) {
+    if (SPACE.id === 'individual') return groupFolders(space === 'teaching' ? 'public' : 'curated');
+    try {
+      var raw = localStorage.getItem('prep.workspace.v1.individual');
+      var data = raw ? normalize(JSON.parse(raw)) : null;
+      return data ? data.folders.filter(function (f) { return groupOf(f) === (space === 'teaching' ? 'public' : 'curated'); }) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // What of a folder can be shared: everything but recordings kept in this browser (they never leave it).
+  function shareable(folder) {
+    var dropped = 0;
+    var items = folder.items.filter(function (it) {
+      if (it.type === 'video' && !it.url) { dropped++; return false; }
+      return true;
+    }).map(function (it) {
+      var copy = JSON.parse(JSON.stringify(it));
+      delete copy.fileId; delete copy.fileName; delete copy.fileSize;
+      return copy;
+    });
+    return { folder: { name: folder.name, emoji: folder.emoji, image: folder.image, items: items }, dropped: dropped };
+  }
+
+  // How many bytes the database counts for a folder (its JSON as Postgres writes it back: a space after each : and
+  // , between items). It takes under 2,000,000 (supabase/schema.sql); over that, nothing is sent.
+  var MAX_SHARED_BYTES = 2000000;
+  function storedSize(v) {
+    var commas = 0;
+    (function walk(x) {
+      if (Array.isArray(x)) { if (x.length) commas += x.length - 1; x.forEach(walk); }
+      else if (x && typeof x === 'object') {
+        var keys = Object.keys(x).filter(function (k) { return x[k] !== undefined && typeof x[k] !== 'function'; });
+        if (keys.length) commas += 2 * keys.length - 1;     // a : for each key, a , between them
+        keys.forEach(function (k) { walk(x[k]); });
+      }
+    })(v);
+    return new Blob([JSON.stringify(v)]).size + commas;
+  }
+
+  function canRemove(folder) {
+    return !!(folder.shared && ACCOUNT.user && (folder.shared.owner === ACCOUNT.user.id || ACCOUNT.moderator));
+  }
+
+  function removeShared(folder) {
+    if (!window.confirm('Take “' + folder.name + '” down? Nobody will see it any more. Your own copy, if you have one, stays.')) return;
+    ACCOUNT.removeShared(folder.shared.id).then(function () {
+      toast('“' + folder.name + '” was taken down.');
+    }, function (err) { toast(err.message); });
+  }
+
+  // kind: 'publish' (into Public), 'curated' or 'public' (a suggestion for that part), 'change' (to Curated).
+  function openShareDialog(kind, group) {
+    if (!ACCOUNT.configured) { toast('Accounts aren’t set up on this site yet, so nothing can be shared or suggested.'); return; }
+    if (!ACCOUNT.user) { toast('Sign in first.'); return; }
+    var space = targetSpace(group);
+    var where = SPACE_NAMES[space];
+    var noun = space === 'teaching' ? 'teaching material' : 'lesson';
+    var inIndividual = SPACE.id === 'individual';
+    var choices, none = null, needMessage = false, title, lead, submitLabel, folderLabel = 'Folder';
+
+    if (kind === 'change') {
+      choices = groupFolders('curated').concat(sharedIn('curated'));
+      none = 'Curated as a whole';
+      needMessage = true;
+      title = 'Suggest a change to Curated';
+      lead = 'Tell the moderators what to fix, add or take out. They see your name and email, so they can reply.';
+      submitLabel = 'Send to moderators';
+      folderLabel = 'Which folder';
+    } else {
+      choices = individualFolders(space).filter(function (f) { return f.items.length; });
+      if (kind === 'publish') {
+        title = 'Add to Public in ' + where;
+        lead = 'Everyone signed in will see a copy of the folder in ' + where + ' → Public, with your username. Your own folder stays here; changes to it later aren’t copied.';
+        submitLabel = 'Add to Public';
+      } else {
+        title = 'Suggest ' + (noun === 'lesson' ? 'a lesson' : 'teaching material') + ' for ' + (kind === 'public' ? 'Public' : 'Curated');
+        lead = 'It goes to the moderators, who can add it to ' + where + ' → ' + (kind === 'public' ? 'Public' : 'Curated') + '. They see your name and email.';
+        submitLabel = 'Send to moderators';
+        if (!inIndividual) none = 'None: I’ll describe it below';
+      }
+      folderLabel = inIndividual ? 'Which folder' : 'One of your folders (from Individual)';
+    }
+
+    if (!choices.length && !none) {
+      toast(inIndividual
+        ? 'Make a folder with something in it under “' + group.name + '” first.'
+        : 'Nothing to choose: make a folder under Individual → ' + (space === 'teaching' ? 'My teaching materials' : 'My lessons') + ' first.');
+      return;
+    }
+
+    var select = el('select', { name: 'folder' },
+      none && el('option', { value: '' , text: none }),
+      choices.map(function (f) { return el('option', { value: f.id, text: f.name + ' (' + itemCount(f) + ')' }); }));
+    var message = el('textarea', { name: 'message', rows: '4', maxlength: '4000' });
+    var error = el('p', { class: 'form-error', role: 'alert', hidden: true });
+    var submit = el('button', { type: 'submit', class: 'btn', text: submitLabel });
+    var dialog = el('dialog', { class: 'sheet sheet-small share-dialog', 'aria-labelledby': 'share-title' },
+      el('form', { novalidate: true },
+        el('h2', { class: 'sheet-title', id: 'share-title', text: title }),
+        el('p', { class: 'share-lead', text: lead }),
+        el('label', { class: 'field' }, el('span', { class: 'field-label', text: folderLabel }), select),
+        kind !== 'publish' && el('label', { class: 'field' },
+          el('span', { class: 'field-label' }, needMessage ? 'What should change' : 'Message', needMessage ? null : el('em', { text: none ? 'needed if you pick none' : 'optional' })),
+          message),
+        error,
+        el('div', { class: 'sheet-actions' },
+          el('span', { class: 'spacer' }),
+          el('button', { type: 'button', class: 'btn-quiet', onclick: function () { dialog.close(); } }, 'Cancel'),
+          submit)));
+    dialog.addEventListener('close', function () { dialog.remove(); });
+    document.body.append(dialog);
+    dialog.showModal();
+    select.focus();
+
+    function fail(text, focus) {
+      error.textContent = text;
+      error.hidden = false;
+      setBusy(dialog.querySelector('form'), false);
+      submit.textContent = submitLabel;
+      if (focus) focus.focus();
+    }
+
+    dialog.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      error.hidden = true;
+      var chosen = null;
+      choices.forEach(function (f) { if (f.id === select.value) chosen = f; });
+      var text = message.value.trim();
+      if (needMessage && !text) return fail('Say what should change.', message);
+      if (!chosen && !text) return fail('Pick one of your folders, or describe the ' + noun + '.', message);
+      var copy = null;
+      if (chosen && kind !== 'change') {
+        copy = shareable(chosen);
+        if (!copy.folder.items.length) return fail('Nothing in “' + chosen.name + '” can be shared: recordings saved in this browser stay in it.', select);
+        if (storedSize(copy.folder) >= MAX_SHARED_BYTES) return fail('That folder is too big to send (the limit is about 2 MB). Split it into smaller folders and try again.', select);
+      }
+      setBusy(dialog.querySelector('form'), true);
+      submit.textContent = 'Sending…';
+      var done = kind === 'publish'
+        ? ACCOUNT.publish(space, copy.folder)
+        : ACCOUNT.suggest({ kind: kind, space: space, target: kind === 'change' && chosen ? chosen.name : '', folder: copy ? copy.folder : null, message: text });
+      done.then(function () {
+        dialog.close();
+        var note = copy && copy.dropped ? ' (' + copy.dropped + (copy.dropped === 1 ? ' recording' : ' recordings') + ' saved in this browser stayed out.)' : '';
+        toast(kind === 'publish' ? '“' + chosen.name + '” is in ' + where + ' → Public.' + note : 'Sent to the moderators. Thank you!' + note);
+      }, function (err) { fail(err.message); });
+    });
+  }
+
+  // The shared folders of this tab, as folders of this page (normalize() cleans them like any other). Their ids
+  // start with s, so they never meet this browser's own.
+  var loading = null, loadAgain = false, loadFailed = false;
+  function loadShared() {
+    if (loading) { loadAgain = true; return loading; }      // one at a time; asked again meanwhile: once more after
+    if (!SHARED_SPACE || !ACCOUNT.configured || !ACCOUNT.user) {
+      if (shared.length) { shared = []; afterShared(); }
+      return Promise.resolve();
+    }
+    loading = ACCOUNT.listShared(SHARED_SPACE).then(function (rows) {
+      loadFailed = false;
+      shared = [];
+      rows.forEach(function (row) {
+        if (!row || !row.folder || typeof row.id !== 'string') return;
+        var f = normalize({ folders: [Object.assign({}, row.folder, { group: row.shelf === 'public' ? 'public' : 'curated' })] }).folders[0];
+        if (!f) return;
+        var key = row.id.replace(/[^\w]/g, '').slice(0, 40);
+        f.id = 's' + key;
+        f.items.forEach(function (it, i) { it.id = 's' + key + '-' + i; });
+        f.shared = { id: row.id, owner: row.owner, author: typeof row.author === 'string' ? row.author : '' };
+        shared.push(f);
+      });
+      afterShared();
+    }, function (err) {
+      loadFailed = true;         // tried again when the connection comes back
+      toast('Couldn’t load the shared folders: ' + err.message);
+    }).then(function () {
+      loading = null;
+      if (loadAgain) { loadAgain = false; loadShared(); }
+    });
+    return loading;
+  }
+  var restored = false;
+  function afterShared() {
+    // a reload with a shared folder open: open it again once it is here
+    if (!restored && !openId && history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) openId = history.state.prepFolder;
+    restored = true;
+    if (openId && !findFolder(openId)) openId = null;
+    ensureSelection();
+    renderOutline();
+    renderViewer();
+  }
+
+  function renderFolderView(folder) {
+    var dev = isDev() && !folder.shared;     // a shared folder is only watched here
+    var types = byType();
+    var shown = shownItems();
+    var bar = $('#folder-bar');
+    bar.replaceChildren(
+      el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
+      el('div', { class: 'folder-title-row' },
+        !folder.image && folder.emoji && el('span', { class: 'folder-title-emoji', 'aria-hidden': 'true', text: folder.emoji }),
+        el('h2', { class: 'folder-title', text: folder.name, tabindex: '-1' }),
+        el('span', { class: 'folder-title-count', text: itemCount(folder) + (folder.shared && folder.shared.author ? ' · shared by @' + folder.shared.author : '') }),
+        el('span', { class: 'folder-actions' },
+          dev && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openFolderDialog(folder.id); } }, 'Rename or delete'),
+          dev && el('button', {
+            type: 'button', class: 'btn-quiet bordered',
+            onclick: function () { openItemDialog(null, folder.id); }
+          }, 'Add to this folder'),
+          el('span', { class: 'mode-switch', role: 'group', 'aria-label': 'Show the items' },
+            el('button', { type: 'button', 'aria-pressed': String(types), onclick: function () { setLayout('types'); } }, 'By type'),
+            el('button', { type: 'button', 'aria-pressed': String(!types), onclick: function () { setLayout('list'); } }, 'One list')
+          )
+        )
+      )
+    );
+
+    var box = $('#lesson-outline');
+    box.replaceChildren();
+    if (!shown.length) {
+      box.append(el('p', {
+        class: 'items-empty',
+        text: dev ? 'Empty. Use “Add to this folder”.' : 'This folder is empty.'
+      }));
+      return;
+    }
+    if (!types) {
+      box.append(itemList(folder, folder.items));
+      return;
+    }
+    // By type: every type that has items, its name as a subtitle and its items under it.
+    SECTIONS.forEach(function (sec) {
+      var items = sectionItems(folder, sec.type);
+      if (!items.length) return;
+      box.append(el('section', { class: 'item-group', 'aria-label': sec.name },
+        el('h3', { class: 'item-group-title' },
+          el('span', { text: sec.name }),
+          el('span', { class: 'item-group-count', text: String(items.length) }),
+          dev && toolButton('+', sec.add + ' to “' + folder.name + '”', function () { openItemDialog(null, folder.id, sec.type); })
+        ),
+        itemList(folder, items)
+      ));
+    });
+  }
+
+  // A list of items to pick from. In Developer mode each can be edited, moved up or down, or dragged; within a
+  // type, moves stay inside that type.
+  function itemList(folder, items) {
+    var dev = isDev() && !folder.shared;
+    var list = el('ol', { class: 'items' });
+    items.forEach(function (item, i) {
+      var selected = item.id === ui.selected;
+      list.append(el('li', { class: 'item' + (selected ? ' is-selected' : ''), 'data-id': item.id, 'data-drag': dev },
+        el('button', {
+          type: 'button',
+          class: 'item-link',
+          'aria-current': selected ? 'true' : null,
+          onclick: function () { select(item.id, true); }
+        },
+          el('span', { class: 'item-title', text: item.title })
+        ),
+        dev && el('span', { class: 'tools' },
+          toolButton('Edit', 'Edit “' + item.title + '”', function () { openItemDialog(item.id); }),
+          toolButton('↑', 'Move up', function () { moveItem(item.id, -1); }, i === 0),
+          toolButton('↓', 'Move down', function () { moveItem(item.id, 1); }, i === items.length - 1)
+        )
+      ));
+    });
+    if (dev) sortable(list, false, function (ids) { reorderItems(folder, ids); });
+    return list;
+  }
+
+  // Open a folder. push: add a history entry, so the browser's Back button returns to the cards.
+  function showFolder(folderId, push) {
+    if (!findFolder(folderId)) return;
+    var wasOpen = !!openId;
+    openId = folderId;
+    ensureSelection();
+    var state = Object.assign({}, history.state || {}, { prepFolder: folderId });
+    delete state.prepSection;          // from when a folder's types opened one at a time
+    delete state.prepSectionPushed;
+    try {
+      if (push && !wasOpen) history.pushState(state, '');
+      else history.replaceState(state, '');
+    } catch (e) { /* history unavailable: the folder still opens */ }
+    renderOutline();
+    renderViewer();
+    if (!wasOpen) {
+      window.scrollTo(0, 0);
+      var back = $('#folder-bar .back-link');
+      if (back) back.focus({ preventScroll: true });
+    }
+  }
+
+  // Back to the cards: through the history when the folder was opened from them.
+  function closeFolder() {
+    var state = history.state;
+    if (state && state.prepFolder) {
+      if (state.prepSectionPushed) history.go(-2);   // an entry left by the old one-type-at-a-time view
+      else history.back();
+      return;
+    }
+    showGrid();
+  }
+
+  function showGrid() {
+    var was = openId;
+    openId = null;
+    renderOutline();
+    renderViewer();
+    var card = was && document.querySelector('#folder-grid .folder-card[data-id="' + was + '"] .folder-open');
+    if (card) card.focus({ preventScroll: true });
+  }
+
+  window.addEventListener('popstate', function (e) {
+    var id = e.state && e.state.prepFolder;
+    if (id && findFolder(id)) {
+      openId = id;
+      ensureSelection();
+      renderOutline();
+      renderViewer();
+    } else if (openId) {
+      showGrid();
+    }
+  });
+
+  var viewerToken = 0;
+  var objectUrl = null;
+
+  function releaseObjectUrl() {
+    if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  }
+
+  function renderViewer() {
+    var box = $('#viewer');
+    viewerToken++;
+    releaseObjectUrl();
+    box.replaceChildren();
+
+    ensureSelection();
+    var folder = openFolder();
+    var items = shownItems();
+    if (!folder || !items) return;     // the folder cards are showing
+    var index = -1;
+    for (var i = 0; i < items.length; i++) if (items[i].id === ui.selected) index = i;
+
+    if (index === -1) {
+      box.append(el('div', { class: 'viewer-empty' },
+        el('p', { text: 'Nothing in this folder yet.' }),
+        el('p', { class: 'quiet-note' }, isDev()
+          ? 'Add a slide, a YouTube video, a recording, a web page, a Manim lecture or a problem with “Add to this folder”.'
+          : 'Switch to Developer mode to add slides and videos.')
+      ));
+      return;
+    }
+
+    var item = items[index];
+    var prev = neighbour(-1);
+    var next = neighbour(1);
+    var openLink = (item.type === 'link' || item.type === 'youtube' || (item.type === 'video' && item.url && !item.fileId))
+      ? el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'meta-link' }, 'Open in new tab ↗')
+      : item.type === 'manim'
+        ? el('a', { href: lecturePage(item.lecture), class: 'meta-link' }, 'Open on the Lectures page')
+        : item.type === 'problem'
+          ? el('a', { href: problemPage(item.problem), class: 'meta-link' }, 'Open on the Problemset page')
+          : null;
+
+    // append() leaves out the parts that don't apply (false); the DOM's own box.append would show them as "false"
+    append(box, [
+      el('header', { class: 'viewer-head' },
+        el('p', { class: 'viewer-meta' },
+          el('span', { text: TYPES[item.type] }),
+          el('span', { class: 'sep', 'aria-hidden': 'true', text: '/' }),
+          el('span', { text: (index + 1) + ' of ' + items.length }),
+          openLink
+        ),
+        item.type !== 'slide' && el('h2', { class: 'viewer-title', text: item.title })
+      ),
+      el('div', { class: 'stage stage-' + item.type }, media(item, viewerToken)),
+      item.notes && el('div', { class: 'viewer-notes' }, paragraphs(item.notes)),
+      el('footer', { class: 'viewer-nav' },
+        el('button', {
+          type: 'button', class: 'btn-quiet', disabled: !prev, onclick: function () { step(-1); },
+          title: prev && prev.folder !== folder ? 'Last item of “' + prev.folder.name + '”' : null
+        }, stepLabel(prev, -1)),
+        el('button', {
+          type: 'button', class: 'btn-quiet', disabled: !next, onclick: function () { step(1); },
+          title: next && next.folder !== folder ? 'First item of “' + next.folder.name + '”' : null
+        }, stepLabel(next, 1)),
+        el('span', { class: 'spacer' }),
+        isDev() && !folder.shared && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openItemDialog(item.id); } }, 'Edit'),
+        el('button', { type: 'button', class: 'btn-quiet', onclick: toggleFullscreen, title: 'Full screen (F)' },
+          isFullscreen() ? 'Exit full screen' : 'Full screen')
+      ),
+      item.type === 'manim' && practiceBox(item, folder)
+    ]);
+    fitSlides();
+  }
+
+  // What Previous (-1) and Next (1) say: where they go when it is another folder, or another type.
+  function stepLabel(n, dir) {
+    var cur = findItem(ui.selected);
+    var other = n && n.folder !== openFolder() ? 'folder'
+      : n && cur && byType() && n.item.type !== cur.item.type ? sectionOf(n.item.type).name : '';
+    if (dir < 0) return other === 'folder' ? '← Previous folder' : other ? '← ' + other : '← Previous';
+    return other === 'folder' ? 'Next folder →' : other ? other + ' →' : 'Next →';
+  }
+
+  // A Manim lecture's practice problems, under the player: js/lesson-problems.js fills the box.  A lesson can have
+  // problems of its own besides the lecture's, saved with the lessons in this browser.
+  function practiceBox(item, folder) {
+    var box = el('section', { class: 'lesson-problems', 'aria-label': 'Practice problems' });
+    var api = {
+      item: item,
+      dev: isDev() && !(folder && folder.shared),
+      maxProblems: MAX_LESSON_PROBLEMS,
+      // False, and undone, when the save fails. With storage blocked from the start the change holds for
+      // this visit, as every other change on the tab does (the page has said nothing is kept).
+      setProblems: function (ids) {
+        var backup = item.problems;
+        item.problems = ids.slice(0, MAX_LESSON_PROBLEMS);
+        if (save() || !storageWorks) return true;
+        item.problems = backup;
+        return false;
+      }
+    };
+    if (window.LessonProblems) window.LessonProblems.mount(box, api);
+    else (window.LessonProblemsQueue = window.LessonProblemsQueue || []).push([box, api]);
+    return box;
+  }
+
+  // Shrink a slide's text step by step until it fits its 16:9 frame.
+  function fitSlides() {
+    document.querySelectorAll('#viewer .slide').forEach(function (page) {
+      var text = page.querySelector('.slide-text');
+      var scale = 1;
+      page.style.setProperty('--fit', '1');
+      while (text.scrollHeight > text.clientHeight + 1 && scale > 0.5) {
+        scale -= 0.05;
+        page.style.setProperty('--fit', scale.toFixed(2));
+      }
+    });
+  }
+
+  var fitQueued = false;
+  function queueFit() {
+    if (fitQueued) return;
+    fitQueued = true;
+    requestAnimationFrame(function () { fitQueued = false; fitSlides(); });
+  }
+
+  function paragraphs(text) {
+    return text.split(/\n{2,}/).map(function (block) {
+      var p = el('p');
+      block.split('\n').forEach(function (line, i) {
+        if (i) p.append(el('br'));
+        p.append(line);
+      });
+      return p;
+    });
+  }
+
+  function media(item, token) {
+    if (item.type === 'slide') return slide(item);
+
+    if (item.type === 'youtube') {
+      var yt = youtubeInfo(item.url);
+      var src = 'https://www.youtube-nocookie.com/embed/' + yt.id + '?rel=0' + (yt.start ? '&start=' + yt.start : '');
+      return el('iframe', {
+        src: src,
+        title: item.title,
+        allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',
+        allowfullscreen: true,
+        referrerpolicy: 'strict-origin-when-cross-origin',
+        loading: 'lazy'
+      });
+    }
+
+    if (item.type === 'video') {
+      var video = el('video', { controls: true, playsinline: true, preload: 'metadata' });
+      if (item.fileId) {
+        var holder = el('div', { class: 'stage-message' }, 'Loading recording…');
+        files.get(item.fileId).then(function (blob) {
+          if (token !== viewerToken) return;
+          if (!blob) {
+            holder.replaceChildren(missingRecording(item));
+            return;
+          }
+          objectUrl = URL.createObjectURL(blob);
+          video.src = objectUrl;
+          holder.replaceWith(video);
+        }).catch(function () {
+          if (token === viewerToken) holder.replaceChildren(missingRecording(item));
+        });
+        return holder;
+      }
+      if (item.url) {
+        video.src = item.url;
+        return video;
+      }
+      return el('div', { class: 'stage-message' }, 'This recording has no video yet.');
+    }
+
+    if (item.type === 'manim') {
+      // The Lectures page's own player, without the page around it. It keeps the arrow keys while it has focus.
+      return el('iframe', {
+        src: lecturePage(item.lecture, true),
+        title: item.title,
+        allow: 'fullscreen',
+        allowfullscreen: true
+      });
+    }
+
+    if (item.type === 'problem') {
+      // The problem's own page without the page around it; it makes the frame as tall as the problem.
+      return el('iframe', { src: problemPage(item.problem, true), title: item.title });
+    }
+
+    // web page
+    if (item.embed) {
+      return el('iframe', {
+        src: pageEmbed(item.url).src,
+        title: item.title,
+        referrerpolicy: 'strict-origin-when-cross-origin',
+        allowfullscreen: true,
+        loading: 'lazy'
+      });
+    }
+    return el('div', { class: 'stage-message link-card' },
+      el('p', { class: 'link-host', text: hostOf(item.url) }),
+      el('a', { class: 'btn', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open the page ↗')
+    );
+  }
+
+  function missingRecording(item) {
+    return el('div', {},
+      el('p', { text: 'This recording isn’t stored in this browser.' }),
+      el('p', { class: 'quiet-note' }, item.fileName
+        ? '“' + item.fileName + '” was added on another device or browser. ' + (isDev() ? 'Edit the item to upload it again.' : '')
+        : (isDev() ? 'Edit the item to upload it again.' : ''))
+    );
+  }
+
+  /* Slide text: blank line = new paragraph, "- " bullets, "1. " numbered, **bold**, `code`. */
+  function slide(item) {
+    var page = el('div', { class: 'slide' + (item.image ? ' has-image' : '') });
+    var text = el('div', { class: 'slide-text' }, el('h2', { class: 'slide-title', text: item.title }));
+    var lines = (item.body || '').replace(/\r/g, '').split('\n');
+    var block = null;
+    var kind = null;
+
+    function close() { block = null; kind = null; }
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) { close(); return; }
+      var bullet = /^[-*•]\s+(.*)$/.exec(line);
+      var numbered = /^\d+[.)]\s+(.*)$/.exec(line);
+      if (bullet || numbered) {
+        var want = bullet ? 'ul' : 'ol';
+        if (kind !== want) { block = el(want); kind = want; text.append(block); }
+        block.append(el('li', {}, inline((bullet || numbered)[1])));
+        return;
+      }
+      if (kind !== 'p') { block = el('p'); kind = 'p'; text.append(block); }
+      else block.append(el('br'));
+      append(block, inline(line));
+    });
+
+    page.append(text);
+    if (item.image) {
+      page.append(el('figure', { class: 'slide-figure' },
+        el('img', { src: item.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })));
+    }
+    return page;
+  }
+
+  function inline(text) {
+    return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).filter(Boolean).map(function (part) {
+      if (part.length > 2 && part[0] === '`' && part[part.length - 1] === '`') return el('code', { text: part.slice(1, -1) });
+      if (part.length > 4 && part.slice(0, 2) === '**' && part.slice(-2) === '**') return el('strong', { text: part.slice(2, -2) });
+      return document.createTextNode(part);
+    });
+  }
+
+  function renderMaterials() {
+    var box = $('#materials-list');
+    if (!box) return;                  // Individual and Teaching have no Study materials tab
+    box.replaceChildren();
+    var dev = isDev();
+
+    if (!ws.materials.length) {
+      box.append(el('p', { class: 'quiet-note' },
+        dev ? 'No links yet. Use “Add link” to start your reading list.' : 'No study materials yet.'));
+      return;
+    }
+
+    var order = [];
+    var groups = {};
+    ws.materials.forEach(function (m) {
+      if (!groups.hasOwnProperty(m.category)) { groups[m.category] = []; order.push(m.category); }
+      groups[m.category].push(m);
+    });
+
+    order.forEach(function (category) {
+      var list = el('ul', { class: 'materials' });
+      groups[category].forEach(function (m, i, arr) {
+        list.append(el('li', { class: 'material' },
+          el('div', { class: 'material-main' },
+            el('a', { href: m.url, target: '_blank', rel: 'noopener noreferrer', class: 'material-title' }, m.title),
+            el('span', { class: 'material-host', text: hostOf(m.url) }),
+            m.note && el('p', { class: 'material-note', text: m.note })
+          ),
+          dev && el('span', { class: 'tools' },
+            toolButton('Edit', 'Edit “' + m.title + '”', function () { openMaterialDialog(m.id); }),
+            toolButton('↑', 'Move up', function () { moveMaterial(m.id, -1); }, i === 0),
+            toolButton('↓', 'Move down', function () { moveMaterial(m.id, 1); }, i === arr.length - 1)
+          )
+        ));
+      });
+      box.append(el('section', { class: 'material-group' }, el('h3', { class: 'group-title', text: category }), list));
+    });
+  }
+
+  /* ---------------------------------------------------------------- actions */
+
+  function select(itemId, fromOutline) {
+    var at = findItem(itemId);
+    if (!at) return;
+    ui.selected = itemId;
+    ui.last[at.folder.id] = itemId;
+    saveUI();
+    if (openId !== at.folder.id) {
+      showFolder(at.folder.id, true);
+      return;
+    }
+    renderOutline();
+    renderViewer();
+    // On narrow screens the viewer sits above the list: bring it into view.
+    if (fromOutline && window.matchMedia('(max-width: 819px)').matches) {
+      $('#viewer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  // Where Previous (-1) or Next (1) goes: the neighbouring item in the order shown, or past either end of the
+  // folder, the nearest item of the next folder that has any.
+  function neighbour(dir) {
+    var f = openFolder();
+    if (!f || !shownItems()) return null;
+    var seq = sequence(f);
+    var i = seq.findIndex(function (it) { return it.id === ui.selected; });
+    if (i !== -1 && i + dir >= 0 && i + dir < seq.length) return { folder: f, item: seq[i + dir] };
+    var folders = allFolders();
+    var fi = folders.indexOf(f) + dir;
+    while (fi >= 0 && fi < folders.length && !folders[fi].items.length) fi += dir;
+    if (fi < 0 || fi >= folders.length) return null;
+    var g = sequence(folders[fi]);
+    return { folder: folders[fi], item: dir > 0 ? g[0] : g[g.length - 1] };
+  }
+
+  function step(dir) {
+    var n = neighbour(dir);
+    if (!n) return;
+    if (n.folder.id !== openId) {
+      ui.selected = n.item.id;
+      ui.last[n.folder.id] = n.item.id;
+      saveUI();
+      showFolder(n.folder.id, false);
+    } else {
+      select(n.item.id, false);
+    }
+  }
+
+  // ← or → on a card: earlier or later within its part (Curated or Public).
+  function moveFolder(folderId, dir) {
+    var folder = findFolder(folderId);
+    if (!folder) return;
+    var ids = groupFolders(groupOf(folder)).map(function (f) { return f.id; });
+    var i = ids.indexOf(folderId);
+    var j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    ids.splice(j, 0, ids.splice(i, 1)[0]);
+    reorderGroup(groupOf(folder), ids);
+  }
+
+  // One part's folders in a new order: ids, every folder of that part, from a drag or the ← → buttons.
+  function reorderGroup(key, ids) {
+    var mine = groupFolders(key);
+    var next = ids.map(findFolder).filter(function (f) { return f && groupOf(f) === key; });
+    if (next.length !== mine.length) return;
+    var others = ws.folders.filter(function (f) { return groupOf(f) !== key; });
+    var before = ws.folders;
+    ws.folders = others.concat(next);   // save() puts the parts back in order
+    if (!save() && storageWorks) ws.folders = before;   // not kept (save() has said so): back as saved
+    renderOutline();
+    renderViewer();
+  }
+
+  // Up and down within the item's type (by type), or the whole list. (To move an item to another folder, edit it.)
+  function moveItem(itemId, dir) {
+    var at = findItem(itemId);
+    if (!at || at.folder.shared) return;
+    var ids = (byType() ? sectionItems(at.folder, at.item.type) : at.folder.items).map(function (it) { return it.id; });
+    var i = ids.indexOf(itemId);
+    var j = i + dir;
+    if (i === -1 || j < 0 || j >= ids.length) return;
+    ids.splice(j, 0, ids.splice(i, 1)[0]);
+    reorderItems(at.folder, ids);
+  }
+
+  // Some or all of a folder's items in a new order (ids). They take the places the same items held, so
+  // reordering one type's items leaves the other types where they were in the list.
+  function reorderItems(folder, ids) {
+    var byId = {};
+    var places = [];
+    folder.items.forEach(function (it, k) {
+      if (ids.indexOf(it.id) !== -1) { byId[it.id] = it; places.push(k); }
+    });
+    if (places.length !== ids.length) return;
+    var before = folder.items.slice();
+    ids.forEach(function (id, k) { folder.items[places[k]] = byId[id]; });
+    if (!save() && storageWorks) folder.items = before;   // not kept (save() has said so): back as saved
+    renderOutline();
+    renderViewer();
+  }
+
+  /* Dragging folders and items into a new order (Developer mode). A mouse drags at once; a finger first holds
+     still for a moment, so a swipe still scrolls the page. Esc puts it back. The arrow buttons do the same. */
+  // The click that comes with the release ending a drag opens nothing. A browser sends it right after the
+  // pointerup, in the same task, so a timeout set at the release clears this after it.
+  var swallowClick = false;
+  document.addEventListener('click', function (e) {
+    if (!swallowClick) return;
+    swallowClick = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+  window.addEventListener('pointerup', function () {
+    if (swallowClick) setTimeout(function () { swallowClick = false; }, 0);
+  }, true);
+
+  // list: the element whose [data-drag] children are dragged; grid: rows of cards (else one column);
+  // onDrop(ids): their data-id values in the new order.
+  function sortable(list, grid, onDrop) {
+    list.addEventListener('pointerdown', function (e) {
+      if (!isDev() || e.button !== 0 || !e.isPrimary) return;
+      var row = e.target.closest('[data-drag]');
+      if (!row || row.parentNode !== list || e.target.closest('.tools')) return;
+      var pointer = e.pointerId;
+      var touch = e.pointerType !== 'mouse';
+      var x0 = e.clientX, y0 = e.clientY, x = x0, y = y0, dx = 0, dy = 0;
+      var armed = !touch, dragging = false, ghost = null, frame = 0;
+      var rows = function () {
+        return Array.prototype.filter.call(list.children, function (c) { return c.hasAttribute('data-drag'); });
+      };
+      var idsNow = function () { return rows().map(function (r) { return r.getAttribute('data-id'); }); };
+      var before = idsNow();
+      var hold = touch ? setTimeout(function () { armed = true; row.classList.add('is-held'); }, 300) : 0;
+
+      function begin() {
+        dragging = true;
+        var r = row.getBoundingClientRect();
+        dx = x0 - r.left;
+        dy = y0 - r.top;
+        ghost = row.cloneNode(true);
+        ghost.removeAttribute('data-drag');
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.classList.remove('is-held');
+        ghost.classList.add('drag-ghost');
+        ghost.style.width = r.width + 'px';
+        ghost.style.height = r.height + 'px';
+        document.body.append(ghost);
+        row.classList.add('is-dragging');
+        document.documentElement.classList.add('is-sorting');
+        frame = requestAnimationFrame(autoScroll);
+      }
+      // Put the dragged one before or after the one under the pointer.
+      function follow() {
+        ghost.style.transform = 'translate(' + (x - dx) + 'px, ' + (y - dy) + 'px)';
+        var others = rows().filter(function (r) { return r !== row; });
+        for (var i = 0; i < others.length; i++) {
+          var r = others[i].getBoundingClientRect();
+          if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+          var after = grid ? x > r.left + r.width / 2 : y > r.top + r.height / 2;
+          var ref = after ? others[i].nextSibling : others[i];
+          if (ref !== row && row.nextSibling !== ref) list.insertBefore(row, ref);
+          return;
+        }
+      }
+      // Near the top or bottom edge, scroll: the list's own box when it scrolls, else the page.
+      function autoScroll() {
+        var box = list.closest('.lesson-outline');
+        var scrolls = box && box.scrollHeight > box.clientHeight + 1 && getComputedStyle(box).overflowY !== 'visible';
+        var top = scrolls ? box.getBoundingClientRect().top : 0;
+        var bottom = scrolls ? box.getBoundingClientRect().bottom : window.innerHeight;
+        var edge = 44, speed = 0;
+        if (y < top + edge) speed = -Math.ceil((top + edge - y) / 4);
+        else if (y > bottom - edge) speed = Math.ceil((y - bottom + edge) / 4);
+        if (speed) {
+          if (scrolls) box.scrollTop += speed; else window.scrollBy(0, speed);
+          follow();
+        }
+        frame = requestAnimationFrame(autoScroll);
+      }
+      function move(ev) {
+        if (ev.pointerId !== pointer) return;
+        x = ev.clientX;
+        y = ev.clientY;
+        if (!dragging) {
+          var far = Math.abs(x - x0) > 6 || Math.abs(y - y0) > 6;
+          if (!armed) { if (far) finish(false); return; }    // a swipe before the hold: the page scrolls
+          if (!far && !touch) return;
+          begin();
+        }
+        ev.preventDefault();
+        follow();
+      }
+      function stopScroll(ev) { if (armed) ev.preventDefault(); }
+      function stopMenu(ev) { if (touch) ev.preventDefault(); }
+      function key(ev) {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        finish(true);
+      }
+      function up(ev) {
+        if (ev.pointerId !== pointer) return;
+        finish(ev.type === 'pointercancel');
+        if (swallowClick) setTimeout(function () { swallowClick = false; }, 0);
+      }
+      function finish(cancel) {
+        clearTimeout(hold);
+        cancelAnimationFrame(frame);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        window.removeEventListener('touchmove', stopScroll);
+        window.removeEventListener('contextmenu', stopMenu);
+        window.removeEventListener('keydown', key, true);
+        row.classList.remove('is-held', 'is-dragging');
+        document.documentElement.classList.remove('is-sorting');
+        if (ghost) ghost.remove();
+        if (!dragging) return;
+        swallowClick = true;                 // cleared after the release (above), whether a click comes or not
+        var after = idsNow();
+        if (after.join() === before.join()) return;
+        onDrop(cancel ? before : after);      // cancelled: drawn again in the old order
+      }
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+      window.addEventListener('touchmove', stopScroll, { passive: false });
+      window.addEventListener('contextmenu', stopMenu);
+      window.addEventListener('keydown', key, true);
+    });
+  }
+
+  function moveMaterial(materialId, dir) {
+    var list = ws.materials;
+    var i = list.findIndex(function (m) { return m.id === materialId; });
+    if (i === -1) return;
+    var j = i + dir;
+    while (j >= 0 && j < list.length && list[j].category !== list[i].category) j += dir;
+    if (j < 0 || j >= list.length) return;
+    var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+    if (!save() && storageWorks) { list[j] = list[i]; list[i] = tmp; }   // not kept (save() has said so): back as saved
+    renderMaterials();
+  }
+
+  // By type or one list: the same items, grouped under their types or in the teacher's order.
+  function setLayout(layout) {
+    if (ui.layout === layout) return;
+    ui.layout = layout;
+    saveUI();
+    ensureSelection();
+    renderOutline();
+    renderViewer();
+  }
+
+  function setMode(mode) {
+    ui.mode = mode === 'developer' ? 'developer' : 'presenter';
+    saveUI();
+    renderAll();
+  }
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function toggleFullscreen() {
+    var v = $('#viewer');
+    if (isFullscreen()) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else if (v.requestFullscreen) {
+      v.requestFullscreen().catch(function () { toast('Full screen isn’t available here.'); });
+    } else if (v.webkitRequestFullscreen) {
+      v.webkitRequestFullscreen();
+    } else {
+      toast('Full screen isn’t available here.');
+    }
+  }
+
+  /* ---------------------------------------------------------------- dialogs */
+
+  function showError(form, message) {
+    var box = $('.form-error', form);
+    box.textContent = message;
+    box.hidden = !message;
+  }
+
+  function openDialog(dialog) {
+    showError(dialog, '');
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    var first = dialog.querySelector('[autofocus]') || dialog.querySelector('input:not([type=radio]):not([type=hidden]), textarea');
+    if (first) setTimeout(function () { first.focus(); }, 0);
+  }
+
+  function closeDialog(dialog) {
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  }
+
+  /* --- item (slide / video / page) */
+
+  var itemDialog = $('#item-dialog');
+  var itemForm = $('#item-form');
+  var editingItemId = null;
+  var embedTouched = false;
+
+  function field(form, name) { return form.elements.namedItem(name); }
+
+  function syncItemType() {
+    var type = field(itemForm, 'type').value;
+    itemForm.querySelectorAll('[data-for]').forEach(function (part) {
+      part.hidden = part.getAttribute('data-for') !== type;
+    });
+  }
+
+  function fillFolderSelect(select, chosenId) {
+    select.replaceChildren();
+    ws.folders.forEach(function (f) {
+      select.append(el('option', { value: f.id, selected: f.id === chosenId }, f.name));
+    });
+    select.append(el('option', { value: '__new' }, 'New folder…'));
+    syncNewFolder();
+  }
+
+  function syncNewFolder() {
+    var wantsNew = field(itemForm, 'folder').value === '__new';
+    $('#new-folder-row').hidden = !wantsNew;
+  }
+
+  // type: the type to start with for a new item (from a type's +), else the open type's, else Slide.
+  function openItemDialog(itemId, folderId, presetType) {
+    var at = itemId ? findItem(itemId) : null;
+    if (at && at.folder.shared) return;                 // shared folders are changed through a suggestion
+    if (folderId && findFolder(folderId) && findFolder(folderId).shared) folderId = null;
+    var item = at ? at.item : null;
+    editingItemId = item ? item.id : null;
+    itemForm.reset();
+    embedTouched = !!item;
+
+    $('#item-dialog-title').textContent = item ? 'Edit item' : 'Add a slide or video';
+    $('#item-delete').hidden = !item;
+
+    var type = item ? item.type
+      : TYPES.hasOwnProperty(presetType) ? presetType
+        : 'slide';
+    itemForm.querySelectorAll('input[name=type]').forEach(function (r) { r.checked = r.value === type; });
+
+    var current = findItem(ui.selected);
+    var chosenFolder = at ? at.folder.id
+      : folderId || (current && !current.folder.shared ? current.folder.id : (ws.folders[0] ? ws.folders[0].id : '__new'));
+    fillFolderSelect(field(itemForm, 'folder'), chosenFolder);
+    if (!ws.folders.length) { field(itemForm, 'folder').value = '__new'; syncNewFolder(); }
+
+    field(itemForm, 'title').value = item ? item.title : '';
+    field(itemForm, 'notes').value = item ? item.notes : '';
+    field(itemForm, 'body').value = item && item.type === 'slide' ? item.body : '';
+    field(itemForm, 'image').value = item && item.type === 'slide' ? item.image : '';
+    field(itemForm, 'youtube').value = item && item.type === 'youtube' ? item.url : '';
+    field(itemForm, 'videoUrl').value = item && item.type === 'video' ? item.url : '';
+    field(itemForm, 'link').value = item && item.type === 'link' ? item.url : '';
+    field(itemForm, 'embed').checked = item && item.type === 'link' ? item.embed : false;
+    fillLectureSelect(item && item.type === 'manim' ? item.lecture : '');
+    fillProblemSelect(item && item.type === 'problem' ? item.problem : '');
+
+    var current = $('#current-file');
+    if (item && item.type === 'video' && item.fileId) {
+      current.textContent = 'Current file: ' + (item.fileName || 'recording') + (item.fileSize ? ' (' + formatBytes(item.fileSize) + ')' : '') + '. Choose another to replace it.';
+      current.hidden = false;
+    } else {
+      current.hidden = true;
+    }
+
+    syncItemType();
+    openDialog(itemDialog);
+  }
+
+  /* The lectures on the Lectures page, for the Manim type. */
+  var lectureList = null;           // null: not loaded yet
+  var lectureRequest = null;
+  var lectureAutoTitle = '';
+
+  function loadLectures(fresh) {
+    if (fresh) lectureRequest = null;
+    if (!lectureRequest) {
+      lectureRequest = fetch('lectures/rendered/index.json', { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then(function (list) {
+          lectureList = (Array.isArray(list) ? list : []).filter(function (l) {
+            return l && typeof l.slug === 'string' && LECTURE_SLUG.test(l.slug);
+          });
+          return lectureList;
+        }, function (err) {
+          lectureRequest = null;    // try again next time the dialog opens
+          throw err;
+        });
+    }
+    return lectureRequest;
+  }
+
+  var lectureFill = 0;
+
+  function fillLectureSelect(chosen) {
+    var select = field(itemForm, 'lecture');
+    var hint = $('#lecture-hint');
+    var token = ++lectureFill;
+    lectureAutoTitle = '';
+
+    function fill(list, state) {
+      select.replaceChildren();
+      var known = list.some(function (l) { return l.slug === chosen; });
+      if (!chosen) {
+        var first = state === 'loading' ? 'Loading…' : list.length ? 'Choose a lecture…' : 'No lectures yet';
+        select.append(el('option', { value: '' }, first));
+      }
+      list.forEach(function (l) {
+        select.append(el('option', { value: l.slug, selected: l.slug === chosen }, str(l.title, 140) || l.slug));
+      });
+      if (chosen && !known) {
+        select.append(el('option', { value: chosen, selected: true },
+          state === 'ready' ? chosen + ' (not on the Lectures page)' : chosen));
+      }
+      select.disabled = !chosen && !list.length;
+      hint.textContent = {
+        loading: 'Loading the lectures…',
+        failed: 'The list of lectures couldn’t be loaded. It comes from this website’s Lectures page.',
+        ready: list.length
+          ? 'Lectures that are on the Lectures page. New ones are uploaded on its Teacher page.'
+          : 'No lectures are on the Lectures page yet. Upload one on its Teacher page, then come back.'
+      }[state];
+    }
+
+    // Show the list from last time at once, and fetch it again in case a lecture was added since.
+    if (lectureList) fill(lectureList, 'ready'); else fill([], 'loading');
+    loadLectures(true).then(function (list) {
+      if (token !== lectureFill) return;
+      chosen = select.value || chosen;      // keep what was picked meanwhile
+      fill(list, 'ready');
+    }, function () {
+      if (token === lectureFill && !lectureList) fill([], 'failed');
+    });
+  }
+
+  // Fill in the title from the lecture while the title is empty or still the one filled in before.
+  field(itemForm, 'lecture').addEventListener('change', function () {
+    var title = field(itemForm, 'title');
+    var picked = (lectureList || []).find(function (l) { return l.slug === this.value; }, this);
+    if (!picked) return;
+    if (!title.value.trim() || title.value === lectureAutoTitle) {
+      lectureAutoTitle = str(picked.title, 140) || picked.slug;
+      title.value = lectureAutoTitle;
+    }
+  });
+
+  /* The problems of the bank on the Problemset page, for the Problem type. */
+  var problemList = null;           // null: not loaded yet
+  var problemRequest = null;
+  var problemAutoTitle = '';
+  var problemFill = 0;
+
+  function loadProblems() {
+    if (!problemRequest) {
+      problemRequest = fetch('problems/bank.json', { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+        .then(function (bank) {
+          problemList = (bank && Array.isArray(bank.problems) ? bank.problems : []).filter(function (p) {
+            return p && typeof p.id === 'string' && PROBLEM_ID.test(p.id) && typeof p.title === 'string';
+          }).sort(function (a, b) {
+            return (a.number || Infinity) - (b.number || Infinity) || a.title.localeCompare(b.title);
+          });
+          return problemList;
+        }, function (err) {
+          problemRequest = null;    // try again next time the dialog opens
+          throw err;
+        });
+    }
+    return problemRequest;
+  }
+
+  function problemName(p) { return (p.number ? p.number + '. ' : '') + str(p.title, 140); }
+
+  function fillProblemSelect(chosen) {
+    var select = field(itemForm, 'problem');
+    var hint = $('#problem-hint');
+    var token = ++problemFill;
+    problemAutoTitle = '';
+
+    function fill(list, state) {
+      select.replaceChildren();
+      var known = list.some(function (p) { return p.id === chosen; });
+      if (!chosen) {
+        select.append(el('option', { value: '' }, state === 'loading' ? 'Loading…' : list.length ? 'Choose a problem…' : 'No problems yet'));
+      }
+      var groups = {};
+      list.forEach(function (p) {
+        var round = p.round === 2 || p.round === 3 ? p.round : 1;
+        if (!groups[round]) groups[round] = el('optgroup', { label: 'Round ' + round });
+        groups[round].append(el('option', { value: p.id, selected: p.id === chosen }, problemName(p)));
+      });
+      [1, 2, 3].forEach(function (r) { if (groups[r]) select.append(groups[r]); });
+      if (chosen && !known) {
+        select.append(el('option', { value: chosen, selected: true },
+          state === 'ready' ? chosen + ' (not on the Problemset page)' : chosen));
+      }
+      select.disabled = !chosen && !list.length;
+      hint.textContent = {
+        loading: 'Loading the problems…',
+        failed: 'The list of problems couldn’t be loaded. It comes from this website’s Problemset page.',
+        ready: 'Students answer it here, with its hints and answer. It counts on the Problemset page too.'
+      }[state];
+    }
+
+    if (problemList) fill(problemList, 'ready'); else fill([], 'loading');
+    loadProblems().then(function (list) {
+      if (token !== problemFill) return;
+      chosen = select.value || chosen;      // keep what was picked meanwhile
+      fill(list, 'ready');
+    }, function () {
+      if (token === problemFill && !problemList) fill([], 'failed');
+    });
+  }
+
+  // Fill in the title from the problem while the title is empty or still the one filled in before.
+  field(itemForm, 'problem').addEventListener('change', function () {
+    var title = field(itemForm, 'title');
+    var picked = (problemList || []).find(function (p) { return p.id === this.value; }, this);
+    if (!picked) return;
+    if (!title.value.trim() || title.value === problemAutoTitle) {
+      problemAutoTitle = str(picked.title, 140);
+      title.value = problemAutoTitle;
+    }
+  });
+
+  itemForm.addEventListener('change', function (e) {
+    if (e.target.name === 'type') syncItemType();
+    if (e.target.name === 'folder') syncNewFolder();
+    if (e.target.name === 'embed') embedTouched = true;
+  });
+
+  // Turn "show inside the page" on automatically for links we know can be embedded.
+  field(itemForm, 'link').addEventListener('input', function () {
+    if (embedTouched) return;
+    var href = safeUrl(this.value);
+    field(itemForm, 'embed').checked = !!(href && pageEmbed(href).known);
+  });
+
+  // A file that isn't a video is refused when it is chosen (Save says it too); a video fills in the title from
+  // its name if that is still empty.
+  function notVideo(file) { return !!(file.type && file.type.indexOf('video/') !== 0); }
+  field(itemForm, 'videoFile').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    if (notVideo(file)) { this.value = ''; showError(itemForm, 'Choose a video file, such as an .mp4.'); return; }
+    showError(itemForm, '');
+    var title = field(itemForm, 'title');
+    if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+  });
+
+  itemForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    saveItem().catch(function (err) {
+      showError(itemForm, err && err.message ? err.message : 'Something went wrong while saving.');
+      setBusy(itemForm, false);
+    });
+  });
+
+  function setBusy(form, busy) {
+    form.querySelectorAll('button').forEach(function (b) { b.disabled = busy; });
+  }
+
+  function saveItem() {
+    var type = field(itemForm, 'type').value;
+    var title = field(itemForm, 'title').value.trim();
+    var notes = field(itemForm, 'notes').value.trim();
+    var folderValue = field(itemForm, 'folder').value;
+    var newFolderName = field(itemForm, 'newFolder').value.trim();
+    var old = editingItemId ? findItem(editingItemId) : null;
+    var oldItem = old ? old.item : null;
+
+    if (!title) { showError(itemForm, 'Give it a title.'); field(itemForm, 'title').focus(); return Promise.resolve(); }
+    if (folderValue === '__new' && !newFolderName) { showError(itemForm, 'Name the new folder.'); field(itemForm, 'newFolder').focus(); return Promise.resolve(); }
+
+    var item = { id: oldItem ? oldItem.id : uid(), type: type, title: title.slice(0, 140), notes: notes.slice(0, 4000) };
+    var upload = null;
+    var oldFileToRemove = null;
+
+    if (type === 'slide') {
+      item.body = field(itemForm, 'body').value.slice(0, 8000);
+      var imageRaw = field(itemForm, 'image').value.trim();
+      item.image = imageRaw ? safeUrl(imageRaw) : '';
+      if (imageRaw && !item.image) { showError(itemForm, 'The image link doesn’t look like a web address.'); return Promise.resolve(); }
+    } else if (type === 'youtube') {
+      var yt = field(itemForm, 'youtube').value.trim();
+      if (!youtubeInfo(yt)) { showError(itemForm, 'That doesn’t look like a YouTube video link.'); field(itemForm, 'youtube').focus(); return Promise.resolve(); }
+      item.url = safeUrl(yt);
+    } else if (type === 'video') {
+      var file = field(itemForm, 'videoFile').files[0] || null;
+      var videoUrlRaw = field(itemForm, 'videoUrl').value.trim();
+      var keepFile = oldItem && oldItem.type === 'video' && oldItem.fileId && !file && !videoUrlRaw;
+      item.url = '';
+      item.fileId = '';
+      item.fileName = '';
+      item.fileSize = 0;
+      if (file) {
+        if (notVideo(file)) { showError(itemForm, 'Choose a video file, such as an .mp4.'); return Promise.resolve(); }
+        item.fileId = uid();
+        item.fileName = file.name.slice(0, 200);
+        item.fileSize = file.size;
+        upload = file;
+      } else if (videoUrlRaw) {
+        item.url = safeUrl(videoUrlRaw);
+        if (!item.url) { showError(itemForm, 'The video link doesn’t look like a web address.'); return Promise.resolve(); }
+      } else if (keepFile) {
+        item.fileId = oldItem.fileId;
+        item.fileName = oldItem.fileName;
+        item.fileSize = oldItem.fileSize;
+      } else {
+        showError(itemForm, 'Choose a video file, or paste a link to one.');
+        return Promise.resolve();
+      }
+    } else if (type === 'link') {
+      item.url = safeUrl(field(itemForm, 'link').value);
+      if (!item.url) { showError(itemForm, 'That doesn’t look like a web address.'); field(itemForm, 'link').focus(); return Promise.resolve(); }
+      item.embed = field(itemForm, 'embed').checked;
+    } else if (type === 'manim') {
+      item.lecture = field(itemForm, 'lecture').value;
+      if (!LECTURE_SLUG.test(item.lecture)) { showError(itemForm, 'Choose a lecture.'); field(itemForm, 'lecture').focus(); return Promise.resolve(); }
+      // the practice problems added to it stay while it shows the same lecture
+      item.problems = oldItem && oldItem.type === 'manim' && oldItem.lecture === item.lecture && oldItem.problems ? oldItem.problems.slice() : [];
+    } else if (type === 'problem') {
+      item.problem = field(itemForm, 'problem').value;
+      if (!PROBLEM_ID.test(item.problem)) { showError(itemForm, 'Choose a problem.'); field(itemForm, 'problem').focus(); return Promise.resolve(); }
+    }
+
+    if (oldItem && oldItem.fileId && oldItem.fileId !== item.fileId) oldFileToRemove = oldItem.fileId;
+
+    setBusy(itemForm, true);
+    var stored = Promise.resolve();
+    if (upload) {
+      showError(itemForm, '');
+      $('#item-saving').hidden = false;
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+      stored = files.put(item.fileId, upload).catch(function (err) {
+        var full = err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''));
+        throw new Error(full
+          ? 'There isn’t enough browser storage for this file. Try a smaller file, or link to it instead.'
+          : 'The recording couldn’t be stored in this browser.');
+      });
+    }
+
+    return stored.then(function () {
+      $('#item-saving').hidden = true;
+      var backup = JSON.stringify(ws);
+      var folder;
+      if (folderValue === '__new') {
+        folder = { id: uid(), name: newFolderName.slice(0, 80), group: 'curated', items: [] };
+        ws.folders.push(folder);
+      } else {
+        folder = findFolder(folderValue) || ws.folders[0];
+      }
+
+      var now = editingItemId ? findItem(editingItemId) : null;
+      if (now && now.folder === folder) {
+        folder.items[now.ii] = item;
+      } else {
+        if (now) now.folder.items.splice(now.ii, 1);
+        folder.items.push(item);
+      }
+      ui.selected = item.id;
+      ui.last[folder.id] = item.id;
+
+      // With storage blocked from the start the change holds for this visit, as every other change on the tab
+      // does (the page has said nothing is kept); but not a new upload, which would stay stored with no item.
+      if (!save() && (storageWorks || upload)) {
+        ws = JSON.parse(backup);   // undo, so a retry doesn't create duplicates
+        if (upload) removeFile(item.fileId);
+        throw new Error('Could not save your changes in this browser.');
+      }
+      if (oldFileToRemove) removeFile(oldFileToRemove);
+      saveUI();
+      setBusy(itemForm, false);
+      closeDialog(itemDialog);
+      if (openId !== folder.id) showFolder(folder.id, true);
+      else { renderOutline(); renderViewer(); }
+      toast(oldItem ? 'Saved.' : 'Added to “' + folder.name + '”.');
+    }, function (err) {
+      $('#item-saving').hidden = true;
+      throw err;
+    });
+  }
+
+  $('#item-delete').addEventListener('click', function () {
+    var at = editingItemId ? findItem(editingItemId) : null;
+    if (!at) return;
+    if (!window.confirm('Delete “' + at.item.title + '”? This can’t be undone.')) return;
+    var before = snapshot();
+    var shown = at.folder.id === openId && shownItems() || at.folder.items;
+    var k = shown.indexOf(at.item);
+    var after = k === -1 ? null : shown[k + 1] || shown[k - 1] || null;
+    at.folder.items.splice(at.ii, 1);
+    if (ui.selected === at.item.id) ui.selected = after ? after.id : null;
+    if (ui.last[at.folder.id] === at.item.id) delete ui.last[at.folder.id];
+    var kept = saveOrUndo(before);
+    if (!kept) return;
+    if (kept === 'saved' && at.item.fileId) removeFile(at.item.fileId);
+    saveUI();
+    closeDialog(itemDialog);
+    renderOutline();
+    renderViewer();
+    toast('Deleted.');
+  });
+
+  /* --- folder */
+
+  var folderDialog = $('#folder-dialog');
+  var folderForm = $('#folder-form');
+  var editingFolderId = null;
+
+  var folderImageRemoved = false;   // "Remove image" was pressed in the open dialog
+  var folderPreviewUrl = null;
+
+  // The image shown in the dialog: the folder's, the one just chosen (src), or none.
+  function showFolderImage(src) {
+    if (folderPreviewUrl && src !== folderPreviewUrl) { URL.revokeObjectURL(folderPreviewUrl); folderPreviewUrl = null; }
+    $('#folder-image-current').hidden = !src;
+    $('#folder-image-current img').src = src || '';
+  }
+
+  // group: for a new folder, the part it goes in ('curated' or 'public'); an existing folder keeps its own.
+  function openFolderDialog(folderId, group) {
+    var folder = folderId ? findFolder(folderId) : null;
+    if (folder && folder.shared) return;
+    editingFolderId = folder ? folder.id : null;
+    folderImageRemoved = false;
+    folderForm.reset();
+    setBusy(folderForm, false);
+    $('#folder-dialog-title').textContent = folder ? 'Edit folder' : 'New folder';
+    $('#folder-delete').hidden = !folder;
+    field(folderForm, 'name').value = folder ? folder.name : '';
+    field(folderForm, 'emoji').value = folder ? folder.emoji : '';
+    var chosen = folder ? groupOf(folder) : (group === 'public' ? 'public' : 'curated');
+    folderForm.querySelectorAll('input[name=group]').forEach(function (r) {
+      r.nextElementSibling.textContent = SPACE.groups[r.value];
+    });
+    folderForm.querySelectorAll('input[name=group]').forEach(function (r) { r.checked = r.value === chosen; });
+    showFolderImage(folder && folder.image);
+    openDialog(folderDialog);
+  }
+
+  // A file that can't be a picture is refused when it is chosen, not only at Save: the preview goes back to the
+  // folder's own picture (or none), as the choice is cleared. A new preview lets the last one go.
+  field(folderForm, 'image').addEventListener('change', function () {
+    var file = this.files[0];
+    if (!file) return;
+    var problem = imageProblem(file);
+    if (problem) {
+      this.value = '';
+      var own = !folderImageRemoved && editingFolderId ? findFolder(editingFolderId) : null;
+      showFolderImage(own && own.image);
+      showError(folderForm, problem);
+      return;
+    }
+    showError(folderForm, '');
+    folderImageRemoved = false;
+    var url = URL.createObjectURL(file);
+    showFolderImage(url);
+    folderPreviewUrl = url;
+  });
+
+  $('#folder-image-remove').addEventListener('click', function () {
+    folderImageRemoved = true;
+    field(folderForm, 'image').value = '';
+    showFolderImage(null);
+  });
+
+  // Why a chosen file can't be a folder's picture, or '' when it can.
+  function imageProblem(file) {
+    if (!/^image\//.test(file.type)) return 'Choose an image file (PNG, JPEG, WebP or GIF).';
+    if (file.size > MAX_IMPORT_BYTES) return 'That image is too large (' + formatBytes(file.size) + '). Choose one under 25 MB.';
+    return '';
+  }
+
+  // An image file made small enough to keep with the lessons: at most 480 pixels on its longer side, as WebP
+  // where the browser can write it (else PNG, or JPEG when PNG is too large). Resolves to a data: address.
+  function shrinkImage(file) {
+    var problem = imageProblem(file);
+    if (problem) return Promise.reject(new Error(problem));
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); return; }
+        var scale = Math.min(1, 480 / Math.max(w, h));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        var out = canvas.toDataURL('image/webp', 0.85);
+        if (out.indexOf('data:image/webp') !== 0) {
+          out = canvas.toDataURL('image/png');
+          if (out.length > MAX_FOLDER_IMAGE) out = canvas.toDataURL('image/jpeg', 0.85);
+        }
+        if (out.length > MAX_FOLDER_IMAGE || !FOLDER_IMAGE.test(out)) {
+          reject(new Error('That image is too detailed to keep in this browser. Try a simpler or smaller one.'));
+          return;
+        }
+        resolve(out);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('That image couldn’t be read. Try a PNG or JPEG.'));
+      };
+      img.src = url;
+    });
+  }
+
+  folderForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = field(folderForm, 'name').value.trim();
+    if (!name) { showError(folderForm, 'Give the folder a name.'); return; }
+    var emoji = shortText(field(folderForm, 'emoji').value, 16);
+    var checked = folderForm.querySelector('input[name=group]:checked');
+    var group = checked && checked.value === 'public' ? 'public' : 'curated';
+    var file = field(folderForm, 'image').files[0];
+    var editing = editingFolderId;
+    showError(folderForm, '');
+    setBusy(folderForm, true);
+    (file ? shrinkImage(file) : Promise.resolve(null)).then(function (image) {
+      setBusy(folderForm, false);
+      var backup = JSON.stringify(ws);
+      var folder = editing ? findFolder(editing) : null;
+      if (!folder) {
+        folder = { id: uid(), name: '', group: group, emoji: '', image: '', items: [] };
+        ws.folders.push(folder);
+      } else if (groupOf(folder) !== group) {
+        // moved to the other part: it goes at the end of it
+        ws.folders = ws.folders.filter(function (f) { return f !== folder; }).concat(folder);
+      }
+      folder.group = group;
+      folder.name = name.slice(0, 80);
+      folder.emoji = emoji;
+      if (image) folder.image = image;
+      else if (folderImageRemoved) folder.image = '';
+      if (!save() && storageWorks) {
+        ws = JSON.parse(backup);    // not kept: undone, so what shows is what is saved
+        showError(folderForm, image
+          ? 'There isn’t room in this browser’s storage for this image. Try a smaller one.'
+          : 'Could not save your changes in this browser.');
+        return;
+      }
+      showFolderImage(null);
+      closeDialog(folderDialog);
+      renderOutline();
+      renderViewer();
+    }, function (err) {
+      setBusy(folderForm, false);
+      showError(folderForm, err.message);
+    });
+  });
+
+  $('#folder-delete').addEventListener('click', function () {
+    var folder = editingFolderId ? findFolder(editingFolderId) : null;
+    if (!folder) return;
+    var n = folder.items.length;
+    var message = n
+      ? 'Delete “' + folder.name + '” and the ' + (n === 1 ? 'item' : n + ' items') + ' in it? This can’t be undone.'
+      : 'Delete the folder “' + folder.name + '”?';
+    if (!window.confirm(message)) return;
+    var before = snapshot();
+    ws.folders = ws.folders.filter(function (f) { return f !== folder; });
+    delete ui.last[folder.id];
+    if (!findItem(ui.selected)) ui.selected = null;
+    var kept = saveOrUndo(before);
+    if (!kept) return;
+    if (kept === 'saved') folder.items.forEach(function (it) { if (it.fileId) removeFile(it.fileId); });
+    saveUI();
+    closeDialog(folderDialog);
+    if (openId === folder.id) closeFolder();
+    else { renderOutline(); renderViewer(); }
+    toast('Folder deleted.');
+  });
+
+  /* --- study material */
+
+  var materialDialog = $('#material-dialog');
+  var materialForm = $('#material-form');
+  var editingMaterialId = null;
+
+  function openMaterialDialog(materialId) {
+    var m = materialId ? ws.materials.find(function (x) { return x.id === materialId; }) : null;
+    editingMaterialId = m ? m.id : null;
+    materialForm.reset();
+    $('#material-dialog-title').textContent = m ? 'Edit link' : 'Add a link';
+    $('#material-delete').hidden = !m;
+
+    var categories = $('#material-categories');
+    categories.replaceChildren();
+    var seen = {};
+    ws.materials.forEach(function (x) {
+      if (!seen[x.category]) { seen[x.category] = true; categories.append(el('option', { value: x.category })); }
+    });
+
+    field(materialForm, 'title').value = m ? m.title : '';
+    field(materialForm, 'url').value = m ? m.url : '';
+    field(materialForm, 'category').value = m ? m.category : '';
+    field(materialForm, 'note').value = m ? m.note : '';
+    openDialog(materialDialog);
+  }
+
+  materialForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var url = safeUrl(field(materialForm, 'url').value);
+    if (!url) { showError(materialForm, 'That doesn’t look like a web address.'); field(materialForm, 'url').focus(); return; }
+    var data = {
+      title: field(materialForm, 'title').value.trim().slice(0, 140) || hostOf(url),
+      url: url,
+      category: field(materialForm, 'category').value.trim().slice(0, 60) || 'General',
+      note: field(materialForm, 'note').value.trim().slice(0, 400)
+    };
+    var backup = JSON.stringify(ws.materials);
+    var m = editingMaterialId ? ws.materials.find(function (x) { return x.id === editingMaterialId; }) : null;
+    if (m && m.category === data.category) {
+      Object.assign(m, data);
+    } else {
+      // New link, or a link changing category: put it after the last link of
+      // its category (or at the end for a new category) so groups stay together.
+      if (m) {
+        ws.materials = ws.materials.filter(function (x) { return x !== m; });
+        data = Object.assign(m, data);
+      } else {
+        data.id = uid();
+      }
+      var lastSame = -1;
+      ws.materials.forEach(function (x, i) { if (x.category === data.category) lastSame = i; });
+      if (lastSame === -1) ws.materials.push(data); else ws.materials.splice(lastSame + 1, 0, data);
+    }
+    if (!keptOrUndone(backup)) return;
+    closeDialog(materialDialog);
+    renderMaterials();
+  });
+
+  // A change to the links that this browser wouldn't keep is undone, so what shows is what is saved, and the
+  // dialog stays open saying so (as for folders and items). With storage blocked from the start it holds for
+  // this visit, as everything does then.
+  function keptOrUndone(backup) {
+    if (save() || !storageWorks) return true;
+    ws.materials = JSON.parse(backup);
+    showError(materialForm, 'Could not save your changes in this browser.');
+    return false;
+  }
+
+  $('#material-delete').addEventListener('click', function () {
+    var m = editingMaterialId ? ws.materials.find(function (x) { return x.id === editingMaterialId; }) : null;
+    if (!m) return;
+    if (!window.confirm('Delete the link “' + m.title + '”?')) return;
+    var backup = JSON.stringify(ws.materials);
+    ws.materials = ws.materials.filter(function (x) { return x !== m; });
+    if (!keptOrUndone(backup)) return;
+    closeDialog(materialDialog);
+    renderMaterials();
+  });
+
+  /* --- workspace (name, export, import, reset) */
+
+  var workspaceDialog = $('#workspace-dialog');
+  var workspaceForm = $('#workspace-form');
+
+  function openWorkspaceDialog() {
+    workspaceForm.reset();
+    field(workspaceForm, 'name').value = ws.name;
+    var usage = $('#storage-usage');
+    var bytes = 0;
+    var count = 0;
+    ws.folders.forEach(function (f) {
+      f.items.forEach(function (it) { if (it.fileId) { count++; bytes += it.fileSize || 0; } });
+    });
+    usage.textContent = count
+      ? count + (count === 1 ? ' uploaded recording' : ' uploaded recordings') + ' stored in this browser (' + formatBytes(bytes) + ').'
+      : 'No uploaded recordings stored in this browser.';
+    openDialog(workspaceDialog);
+  }
+
+  workspaceForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = field(workspaceForm, 'name').value.trim();
+    if (!name) { showError(workspaceForm, 'Give your workspace a name.'); return; }
+    var before = ws.name;
+    ws.name = name.slice(0, 60);
+    if (!save() && storageWorks) {     // not kept: undone, so what shows is what is saved (as in the other dialogs)
+      ws.name = before;
+      showError(workspaceForm, 'Could not save your changes in this browser.');
+      return;
+    }
+    closeDialog(workspaceDialog);
+    renderChrome();
+  });
+
+  $('#export-btn').addEventListener('click', function () {
+    var data = { app: 'usaaio-prep', version: 1, exported: new Date().toISOString(), workspace: ws };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var slug = ws.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace';
+    var a = el('a', { href: URL.createObjectURL(blob), download: slug + '-' + new Date().toISOString().slice(0, 10) + '.json' });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast('Exported.');
+  });
+
+  $('#import-btn').addEventListener('click', function () { $('#import-file').click(); });
+
+  $('#import-file').addEventListener('change', function () {
+    var input = this;
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    // An export is the workspace as saved in localStorage, so a few MB at most: a much larger file (a video
+    // chosen by mistake) is refused before it is read into memory.
+    if (file.size > MAX_IMPORT_BYTES) {
+      showError(workspaceForm, 'That file is too large to be an exported workspace (' + formatBytes(file.size) + ').');
+      return;
+    }
+    file.text().then(function (text) {
+      var incoming;
+      try {
+        var parsed = JSON.parse(text);
+        var data = parsed && parsed.workspace ? parsed.workspace : parsed;
+        if (!data || typeof data !== 'object' || (!Array.isArray(data.folders) && !Array.isArray(data.materials))) {
+          throw new Error('not a workspace');
+        }
+        incoming = normalize(data);
+      } catch (e) {
+        showError(workspaceForm, 'That file isn’t an exported workspace.');
+        return;
+      }
+      // from here on the file is good: a failure below is not the file's fault, so it is not blamed on it
+      var count = incoming.folders.reduce(function (n, f) { return n + f.items.length; }, 0);
+      var ok = window.confirm(
+        'Replace everything here with “' + incoming.name + '” (' + incoming.folders.length + ' folders, ' +
+        count + ' items, ' + incoming.materials.length + ' links)?\n\n' +
+        'Uploaded recordings that the imported copy doesn’t use will be removed from this browser.');
+      if (!ok) return;
+      var before = snapshot();
+      ws = incoming;
+      ui.selected = null;
+      ui.last = {};
+      openId = null;
+      var kept = saveOrUndo(before);
+      if (!kept) return;
+      saveUI();
+      if (kept === 'saved') collectGarbage();
+      closeDialog(workspaceDialog);
+      renderAll();
+      toast('Imported.');
+    }, function () {
+      showError(workspaceForm, 'That file couldn’t be read.');
+    });
+  });
+
+  $('#reset-btn').addEventListener('click', function () {
+    if (!window.confirm('Reset to the template? Your folders, items, links and uploaded recordings in this browser will be deleted.')) return;
+    var before = snapshot();
+    ws = fromTemplate();
+    ui.selected = null;
+    ui.last = {};
+    openId = null;
+    var kept = saveOrUndo(before);
+    if (!kept) return;
+    saveUI();
+    if (kept === 'saved') collectGarbage();
+    closeDialog(workspaceDialog);
+    renderAll();
+    toast('Reset to the template.');
+  });
+
+  /* ------------------------------------------------------------ wiring up */
+
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', function () { closeDialog(b.closest('dialog')); });
+  });
+
+  // Clicking the dimmed backdrop closes a dialog.
+  document.querySelectorAll('dialog').forEach(function (d) {
+    d.addEventListener('mousedown', function (e) {
+      if (e.target === d) closeDialog(d);
+    });
+  });
+
+  document.querySelectorAll('.mode-switch button').forEach(function (b) {
+    b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
+  });
+
+  $('#workspace-btn').addEventListener('click', openWorkspaceDialog);
+  $('#add-item-btn').addEventListener('click', function () { openItemDialog(null); });
+  $('#add-folder-btn').addEventListener('click', function () { openFolderDialog(null); });
+  $('#add-material-btn').addEventListener('click', function () { openMaterialDialog(null); });
+
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (name) {
+    document.addEventListener(name, function () {
+      var v = $('#viewer');
+      v.classList.toggle('is-fullscreen', isFullscreen());
+      var fsButton = v.querySelector('.viewer-nav button:last-child');
+      if (fsButton) fsButton.textContent = isFullscreen() ? 'Exit full screen' : 'Full screen';
+    });
+  });
+
+  // ← / → move through the lessons, F toggles full screen.
+  document.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (document.querySelector('dialog[open]')) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(t.tagName))) return;
+    if (!$('#tab-1').classList.contains('active')) return;
+    if (!openFolder()) return;           // the folder cards: nothing to step through
+    if (e.key === 'Escape' && !isFullscreen()) {
+      closeFolder();
+      e.preventDefault();
+    }
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown') { step(1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { step(-1); e.preventDefault(); }
+    else if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); }
+  });
+
+  // Another tab of the same site changed the workspace: follow along.
+  window.addEventListener('storage', function (e) {
+    if (e.key === STORE_KEY && e.newValue) {
+      try { ws = normalize(JSON.parse(e.newValue)); renderAll(); } catch (err) { /* ignore */ }
+    }
+  });
+
+  // Refit slides when the viewer changes size (window resize, full screen) and once fonts load.
+  if (window.ResizeObserver) new ResizeObserver(queueFit).observe($('#viewer'));
+  else window.addEventListener('resize', queueFit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
+
+  if (!storageWorks) toast('This browser is blocking storage, so changes won’t be kept.');
+  else if (!localStorageHasWorkspace()) save();
+
+  function localStorageHasWorkspace() {
+    try { return localStorage.getItem(STORE_KEY) !== null; } catch (e) { return false; }
+  }
+
+  if (history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) {
+    openId = history.state.prepFolder;
+  }
+  renderAll();
+
+  // Signed in (or out), or a folder shared or taken down: fetch the shared folders again.
+  if (ACCOUNT.configured && ACCOUNT.on) {
+    var heard = false;
+    ACCOUNT.on(function (what) { if (what === 'auth' || what === 'shared') { heard = true; renderOutline(); loadShared(); } });
+    ACCOUNT.ready.then(function () { if (!heard) loadShared(); });    // signed in before this page was listening
+    window.addEventListener('online', function () { if (loadFailed) loadShared(); });
+  }
+})();

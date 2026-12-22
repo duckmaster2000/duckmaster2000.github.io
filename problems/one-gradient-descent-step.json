@@ -1,0 +1,36 @@
+{
+  "id": "one-gradient-descent-step",
+  "number": 1006,
+  "title": "One Gradient-Descent Step",
+  "statement": "A model has two trainable parameters and loss\n\\[\nL(w_1,w_2)=(w_1-3)^2+2(w_2+1)^2.\n\\]\nIt begins at \\((w_1,w_2)=(0,2)\\). One gradient-descent step is performed with learning rate \\(\\eta=0.1\\).\n\nCalculate the new parameter pair.",
+  "topics": [
+    "optimization"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "New w₁",
+        "kind": "number",
+        "value": 0.6,
+        "tolerance": 0.001
+      },
+      {
+        "label": "New w₂",
+        "kind": "number",
+        "value": 0.8,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "\\(\\nabla L=(2(w_1-3),\\;4(w_2+1))\\)."
+  ],
+  "explanation": "At \\((0,2)\\) the gradient is \\((-6,\\,12)\\). The step is \\(w\\leftarrow w-0.1\\nabla L\\):\n\\[(0,2)-0.1(-6,12)=(0.6,\\;0.8).\\]",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "deriving-the-ridge-dual-form",
+  "number": 1045,
+  "title": "Deriving the Ridge Dual Form",
+  "statement": "The ridge-regression solution is\n\\[\nw^*=(X^TX+\\lambda I_d)^{-1}X^Ty.\n\\]\nProve the identity\n\\[\nw^*=X^T(XX^T+\\lambda I_n)^{-1}y.\n\\]\nYour proof should not assume that \\(X\\) is square or has full rank.",
+  "topics": [
+    "regularization",
+    "least squares",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "From \\((X^TX+\\lambda I_d)X^T=X^T(XX^T+\\lambda I_n)\\), multiply by the two (positive definite) inverses."
+  },
+  "hints": [
+    "Expand both \\((X^TX+\\lambda I)X^T\\) and \\(X^T(XX^T+\\lambda I)\\)."
+  ],
+  "explanation": "\\((X^TX+\\lambda I_d)X^T=X^TXX^T+\\lambda X^T=X^T(XX^T+\\lambda I_n)\\).\nBoth bracketed matrices are positive definite for \\(\\lambda>0\\) (as in the previous problem), so multiply on the left by \\((X^TX+\\lambda I_d)^{-1}\\) and on the right by \\((XX^T+\\lambda I_n)^{-1}\\):\n\\[X^T(XX^T+\\lambda I_n)^{-1}=(X^TX+\\lambda I_d)^{-1}X^T.\\]\nApplying both sides to \\(y\\) gives the identity. No assumption on the shape or rank of \\(X\\) was used.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

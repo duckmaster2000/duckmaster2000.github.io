@@ -1,0 +1,178 @@
+# Renders the Manim lectures in manim-teaching/lectures/ and publishes the website.
+#
+# * A push renders every lecture whose code changed (and that has "website": true in its meta.json).
+#   On main it then publishes the whole site, lectures included, to GitHub Pages.
+#   On any other branch nothing is published: the built site is kept as the run's "github-pages" artifact.
+# * "Run workflow" (Actions tab, or the teacher page's "Render again") can render one lecture even if nothing changed.
+# * The teacher page's "Check" (mode: check) builds every scene of one lecture without rendering anything, and
+#   "Draft" (mode: draft) renders some of its beats or scenes into the run's "draft-<lecture>" artifact.
+#   Neither publishes anything.
+# * Finished renders are kept in the "lecture-renders" release, not in git. See .github/lectures/site.py.
+name: Lectures
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'check' && format('Check {0}', inputs.lecture)
+  || github.event_name == 'workflow_dispatch' && inputs.mode == 'draft' && format('Draft of {0}', inputs.lecture)
+  || '' }}
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      lecture:
+        description: "Lecture folder name (empty: every lecture that changed)"
+        required: false
+        default: ""
+      force:
+        description: "Render even if nothing changed"
+        type: boolean
+        default: false
+      mode:
+        description: "render, or check (build every scene without rendering) or draft (render some beats, not published) one lecture"
+        type: choice
+        options: [render, check, draft]
+        default: render
+      beats:
+        description: "Draft: beat numbers, like 2,3 (empty: all)"
+        required: false
+        default: ""
+      scenes:
+        description: "Check or draft: scene class names, like IntroScene,Outro (empty: all)"
+        required: false
+        default: ""
+      quality:
+        description: "Draft: quality"
+        type: choice
+        options: [l, m, h, p]
+        default: l
+
+permissions:
+  contents: write   # keep renders in the lecture-renders release
+  pages: write
+  id-token: write
+
+# One run at a time per branch: the release's state.json is read and written by each run.
+# A run that waits here and is replaced by a newer one loses nothing: the newer run renders whatever is out of date.
+# A check or a draft reads and writes no state, so each gets a group of its own and never waits for a render.
+concurrency:
+  group: >-
+    lectures-${{ github.ref }}-${{ (inputs.mode == 'check' || inputs.mode == 'draft')
+    && format('tool-{0}', github.run_id) || 'site' }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Find changed lectures
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+      tool: ${{ steps.plan.outputs.tool }}
+      tool_count: ${{ steps.plan.outputs.tool_count }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with the last renders
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LECTURE: ${{ inputs.lecture }}
+          FORCE: ${{ inputs.force }}
+          MODE: ${{ inputs.mode }}
+          BEATS: ${{ inputs.beats }}
+          SCENES: ${{ inputs.scenes }}
+          QUALITY: ${{ inputs.quality }}
+        run: python3 .github/lectures/site.py plan
+
+  render:
+    name: Render ${{ matrix.slug }}
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/install-manim
+      - name: Render and package
+        env:
+          SLUG: ${{ matrix.slug }}
+          QUALITY: ${{ matrix.quality }}
+          HASH: ${{ matrix.hash }}
+        run: python .github/lectures/site.py render "$SLUG" "$QUALITY" "$HASH"
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ matrix.slug }}
+          path: out/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  tool:
+    name: ${{ matrix.verb }} ${{ matrix.slug }}
+    needs: plan
+    if: needs.plan.outputs.tool_count == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.tool) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/install-manim
+      - name: ${{ matrix.mode == 'check' && 'Build every scene' || 'Render the draft' }}
+        env:
+          SLUG: ${{ matrix.slug }}
+          MODE: ${{ matrix.mode }}
+          BEATS: ${{ matrix.beats }}
+          SCENES: ${{ matrix.scenes }}
+          QUALITY: ${{ matrix.quality }}
+        run: python .github/lectures/site.py tool "$SLUG"
+      - name: Keep the draft
+        if: matrix.mode == 'draft'
+        uses: actions/upload-artifact@v4
+        with:
+          name: draft-${{ matrix.slug }}
+          path: out/draft/${{ matrix.slug }}/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  publish:
+    name: Build the website
+    needs: [plan, render]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect this run's renders
+        if: needs.plan.outputs.count != '0'
+        continue-on-error: true   # every render may have stopped before saving anything
+        uses: actions/download-artifact@v4
+        with:
+          pattern: render-*
+          path: out
+          merge-multiple: true
+      - name: Keep renders and build the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/lectures/site.py publish
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: publish
+    if: always() && needs.publish.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}lectures/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

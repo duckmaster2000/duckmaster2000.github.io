@@ -1,0 +1,60 @@
+{
+  "id": "a-two-layer-scalar-network",
+  "number": 1031,
+  "title": "A Two-Layer Scalar Network",
+  "statement": "A network is defined by\n\\[\nh=wx+b,\\qquad \\hat y=vh,\n\\]\nwith loss\n\\[\nL=\\frac12(\\hat y-y)^2.\n\\]\nAt \\(x=2,y=5,w=1,b=1,v=2\\), calculate the forward-pass values and the gradients\n\\[\n\\frac{\\partial L}{\\partial w},\\quad\n\\frac{\\partial L}{\\partial b},\\quad\n\\frac{\\partial L}{\\partial v}.\n\\]",
+  "topics": [
+    "backpropagation"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "h",
+        "kind": "number",
+        "value": 3.0,
+        "tolerance": 0
+      },
+      {
+        "label": "ŷ",
+        "kind": "number",
+        "value": 6.0,
+        "tolerance": 0
+      },
+      {
+        "label": "L",
+        "kind": "number",
+        "value": 0.5,
+        "tolerance": 0.001
+      },
+      {
+        "label": "∂L/∂w",
+        "kind": "number",
+        "value": 4.0,
+        "tolerance": 0
+      },
+      {
+        "label": "∂L/∂b",
+        "kind": "number",
+        "value": 2.0,
+        "tolerance": 0
+      },
+      {
+        "label": "∂L/∂v",
+        "kind": "number",
+        "value": 3.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "\\(\\partial L/\\partial\\hat y=\\hat y-y\\); pass it back through \\(v\\) to reach \\(h\\)."
+  ],
+  "explanation": "Forward: \\(h=3\\), \\(\\hat y=6\\), \\(L=\\tfrac12\\).\nBackward: \\(\\partial L/\\partial\\hat y=1\\); \\(\\partial L/\\partial v=h=3\\); \\(\\partial L/\\partial h=v=2\\), so \\(\\partial L/\\partial w=2x=4\\) and \\(\\partial L/\\partial b=2\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

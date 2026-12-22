@@ -1,0 +1,26 @@
+{
+  "id": "output-distortion-with-a-general-calibration-covariance",
+  "number": 1059,
+  "title": "Output Distortion with a General Calibration Covariance",
+  "statement": "Let calibration inputs have zero mean and covariance matrix \\(\\Sigma\\succ0\\). For a linear layer \\(W\\), define the expected output distortion of a replacement \\(B\\) by\n\\[\nL(B)=\\mathbb E\\left[\\|(B-W)x\\|_2^2\\right].\n\\]\nShow that\n\\[\nL(B)=\\|(B-W)\\Sigma^{1/2}\\|_F^2.\n\\]\nThen characterize the optimal rank-\\(r\\) replacement in terms of the singular value decomposition of \\(W\\Sigma^{1/2}\\).",
+  "topics": [
+    "low-rank approximation",
+    "probability",
+    "linear algebra"
+  ],
+  "difficulty": 5,
+  "round": 1,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "\\(L(B)=\\operatorname{tr}((B-W)\\Sigma(B-W)^T)=\\|(B-W)\\Sigma^{1/2}\\|_F^2\\); optimal \\(B^*=[W\\Sigma^{1/2}]_r\\Sigma^{-1/2}\\)."
+  },
+  "hints": [
+    "\\(\\|v\\|^2=\\operatorname{tr}(vv^T)\\) and \\(E[xx^T]=\\Sigma\\) for zero-mean x."
+  ],
+  "explanation": "Let \\(D=B-W\\). \\(E\\|Dx\\|^2=E\\operatorname{tr}(Dxx^TD^T)=\\operatorname{tr}(D\\Sigma D^T)=\\operatorname{tr}(D\\Sigma^{1/2}\\Sigma^{1/2}D^T)=\\|D\\Sigma^{1/2}\\|_F^2\\).\nSince \\(\\Sigma^{1/2}\\) is invertible, \\(C=B\\Sigma^{1/2}\\) ranges over all rank-\\(\\le r\\) matrices, so the optimum is \\(C^*=[W\\Sigma^{1/2}]_r\\) (truncated SVD) and \\(B^*=[W\\Sigma^{1/2}]_r\\Sigma^{-1/2}\\). The minimum distortion is \\(\\sum_{i>r}\\sigma_i(W\\Sigma^{1/2})^2\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

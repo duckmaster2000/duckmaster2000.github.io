@@ -1,0 +1,25 @@
+{
+  "id": "the-nuclear-norm-inequality",
+  "number": 1054,
+  "title": "The Nuclear Norm Inequality",
+  "statement": "Let a matrix \\(A\\) have singular values \\(\\sigma_1,\\ldots,\\sigma_r\\). Define\n\\[\n\\|A\\|_* =\\sum_i\\sigma_i,\n\\qquad\n\\|A\\|_F=\\sqrt{\\sum_i\\sigma_i^2}.\n\\]\nProve\n\\[\n\\|A\\|_F\\leq\\|A\\|_*\\leq\\sqrt r\\,\\|A\\|_F.\n\\]\nState when equality holds in each inequality.",
+  "topics": [
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "Left: \\((\\sum\\sigma_i)^2\\ge\\sum\\sigma_i^2\\), equality iff at most one \\(\\sigma_i\\ne0\\) (rank \\(\\le1\\)). Right: Cauchy–Schwarz with \\((1,\\dots,1)\\), equality iff all \\(r\\) singular values are equal."
+  },
+  "hints": [
+    "Square the left inequality.",
+    "Cauchy–Schwarz: (Σ σᵢ · 1)² ≤ (Σ σᵢ²)(Σ 1²)."
+  ],
+  "explanation": "Left: \\((\\sum\\sigma_i)^2=\\sum\\sigma_i^2+\\sum_{i\\ne j}\\sigma_i\\sigma_j\\ge\\sum\\sigma_i^2\\), since all \\(\\sigma_i\\ge0\\). Equality iff all cross terms vanish, i.e. at most one nonzero singular value (rank \\(\\le1\\)).\nRight: by Cauchy–Schwarz, \\(\\sum\\sigma_i\\cdot1\\le\\sqrt{\\sum\\sigma_i^2}\\sqrt r\\). Equality iff \\((\\sigma_i)\\) is proportional to \\((1,\\dots,1)\\): all \\(r\\) singular values equal.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

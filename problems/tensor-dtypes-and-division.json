@@ -1,0 +1,66 @@
+{
+  "id": "tensor-dtypes-and-division",
+  "number": 1099,
+  "title": "Tensor dtypes and Division",
+  "statement": "What does this print?\n\n```python\nimport torch\na = torch.tensor([1, 2, 3])\nprint(a.dtype)\nprint((a / 2).tolist())\nprint((a // 2).tolist())\nprint(torch.tensor([1, 2.0]).dtype)\ntry:\n    a.mean()\nexcept RuntimeError:\n    print(\"error\")\nprint(a.float().mean().item())\n```\n\n**(a)** The first line.\n\n**(b)** The second line.\n\n**(c)** The third line.\n\n**(d)** The fourth line.\n\n**(e)** The fifth line.",
+  "topics": [
+    "PyTorch tensors"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) a.dtype",
+        "kind": "text",
+        "accept": [
+          "torch.int64"
+        ]
+      },
+      {
+        "label": "(b) a / 2",
+        "kind": "vector",
+        "values": [
+          0.5,
+          1,
+          1.5
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) a // 2",
+        "kind": "vector",
+        "values": [
+          0,
+          1,
+          1
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(d) dtype of torch.tensor([1, 2.0])",
+        "kind": "text",
+        "accept": [
+          "torch.float32"
+        ]
+      },
+      {
+        "label": "(e) The fifth line",
+        "kind": "text",
+        "accept": [
+          "error"
+        ]
+      }
+    ]
+  },
+  "hints": [
+    "Python integers become `torch.int64`; any float in the list makes the tensor `float32`.",
+    "`/` always gives a floating-point result; `//` floors."
+  ],
+  "explanation": "**(a)** `torch.int64`.\n\n**(b)** True division promotes to float: `[0.5, 1.0, 1.5]`.\n\n**(c)** Floor division keeps integers: `[0, 1, 1]`.\n\n**(d)** One float in the list makes the whole tensor `torch.float32`, PyTorch's default float type.\n\n**(e)** `mean()` is not defined for integer tensors, so it raises a `RuntimeError` and the code prints `error`. Convert first: `a.float().mean()` is 2.0. Integer labels for `CrossEntropyLoss` must stay `int64`, while inputs to layers must be float.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

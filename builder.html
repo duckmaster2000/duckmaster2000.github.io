@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="js/theme.js"></script>
+    <script src="js/accounts-config.js"></script>
+    <script src="js/account.js"></script>
+    <link rel="stylesheet" href="css/account.css">
+    <title>Model builder · USAAIO Prep</title>
+    <meta name="description" content="Build MLPs and CNNs by dragging blocks, see every shape, export PyTorch code and train on MNIST or CIFAR-10 in the browser.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/builder.css">
+<script defer src="js/nav.js"></script>
+</head>
+<body>
+
+<header class="bh">
+    <div class="bh-brand">
+        <a href="index.html" class="brand">USAAIO Prep</a>
+        <span class="brand-sub">USA Artificial Intelligence Olympiad</span>
+    </div>
+    <nav class="bh-nav" aria-label="Site">
+        <a href="index.html#tab-1">Lessons</a>
+        <a href="index.html?space=individual">Individual</a>
+        <a href="index.html?space=teaching">Teaching</a>
+        <a href="builder.html" aria-current="page">Model builder</a>
+        <a href="index.html#tab-2">Study materials</a>
+        <a href="lectures/">Lectures</a>
+        <a href="problemset/">Problemset</a>
+    </nav>
+</header>
+
+<noscript><p class="note-pad">The model builder needs JavaScript.</p></noscript>
+
+<div class="bld" id="app">
+
+    <!-- Blocks to drag in -->
+    <aside class="palette" aria-label="Blocks">
+        <div class="palette-head">
+            <input type="search" id="block-search" placeholder="Find a block" autocomplete="off" aria-label="Find a block">
+        </div>
+        <div id="palette-list" class="palette-list"></div>
+        <p class="palette-tip">Drag a block onto the workspace, or click it to add it below the selected block.</p>
+    </aside>
+
+    <!-- Workspace -->
+    <section class="stage" aria-label="Workspace">
+        <div class="toolbar">
+            <label class="tb-select">
+                <span class="sr-only">Start from</span>
+                <select id="template-select" aria-label="Start from a template">
+                    <option value="">Start from…</option>
+                </select>
+            </label>
+            <span class="tb-sep"></span>
+            <button type="button" class="tb-btn" id="undo-btn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5 4 9l4 4M4.5 9H12a4 4 0 0 1 0 8h-2"/></svg></button>
+            <button type="button" class="tb-btn" id="redo-btn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5 4 4-4 4m3.5-4H8a4 4 0 0 0 0 8h2"/></svg></button>
+            <span class="tb-sep"></span>
+            <button type="button" class="tb-btn text" id="tidy-btn" title="Line the blocks up">Tidy</button>
+            <button type="button" class="tb-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg></button>
+            <button type="button" class="tb-btn text" id="fit-btn" title="Fit the model in view">Fit</button>
+            <button type="button" class="tb-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg></button>
+            <span class="tb-sep"></span>
+            <button type="button" class="tb-btn text toggle" id="shapes-btn" aria-pressed="true" title="Show each block's output shape and flag shape mistakes as you build. Turn it off to work the shapes out yourself.">Shape checking</button>
+            <span class="tb-sep"></span>
+            <button type="button" class="tb-btn text danger" id="clear-btn">Clear</button>
+            <span class="tb-spacer"></span>
+            <button type="button" class="tb-btn text" id="file-btn" aria-haspopup="menu" aria-expanded="false">File</button>
+            <button type="button" class="btn-small" id="code-btn">PyTorch code</button>
+            <div class="menu" id="file-menu" role="menu" hidden>
+                <button type="button" role="menuitem" id="export-btn">Save model as .json</button>
+                <button type="button" role="menuitem" id="import-btn">Open a .json model…</button>
+            </div>
+            <input type="file" id="import-file" accept="application/json,.json" hidden>
+        </div>
+        <div class="workspace" id="workspace" tabindex="0" aria-label="Model workspace. Arrow keys move the selected block, Delete removes it.">
+            <div class="world" id="world">
+                <svg class="wires" id="wires" aria-hidden="true"></svg>
+                <div class="nodes" id="nodes"></div>
+            </div>
+            <div class="ws-status" id="model-status"></div>
+            <div class="ws-empty" id="ws-empty" hidden>
+                <p>Drag blocks here to build a model.</p>
+                <p>Or start from a template in the menu above.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Inspector, data, training -->
+    <aside class="panel" aria-label="Details">
+        <div class="panel-tabs" role="tablist">
+            <button type="button" role="tab" id="ptab-block" aria-controls="pane-block" aria-selected="true">Block</button>
+            <button type="button" role="tab" id="ptab-code" aria-controls="pane-code" aria-selected="false">Code</button>
+            <button type="button" role="tab" id="ptab-data" aria-controls="pane-data" aria-selected="false">Data</button>
+            <button type="button" role="tab" id="ptab-train" aria-controls="pane-train" aria-selected="false">Train</button>
+        </div>
+        <div class="pane" id="pane-block" role="tabpanel" aria-labelledby="ptab-block"></div>
+        <div class="pane" id="pane-code" role="tabpanel" aria-labelledby="ptab-code" hidden></div>
+        <div class="pane" id="pane-data" role="tabpanel" aria-labelledby="ptab-data" hidden></div>
+        <div class="pane" id="pane-train" role="tabpanel" aria-labelledby="ptab-train" hidden></div>
+    </aside>
+</div>
+
+<dialog id="code-dialog" class="sheet wide" aria-labelledby="code-title">
+    <div class="sheet-body">
+        <div class="sheet-row">
+            <h2 id="code-title" class="sheet-title">PyTorch code</h2>
+            <div class="seg" role="group" aria-label="Which code">
+                <button type="button" id="code-mode-model" aria-pressed="true">Model</button>
+                <button type="button" id="code-mode-script" aria-pressed="false">Whole process</button>
+            </div>
+            <span class="tb-spacer"></span>
+            <button type="button" class="btn-quiet bordered" id="code-copy">Copy</button>
+            <button type="button" class="btn-quiet bordered" id="code-download">Download .py</button>
+            <button type="button" class="btn-quiet" data-close>Close</button>
+        </div>
+        <p class="code-note" id="code-note"></p>
+        <pre class="code" id="code-text"></pre>
+    </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="js/vendor/tf.min.js"></script>
+<script type="module" src="js/builder/app.js"></script>
+</body>
+</html>

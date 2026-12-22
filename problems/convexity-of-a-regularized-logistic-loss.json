@@ -1,0 +1,25 @@
+{
+  "id": "convexity-of-a-regularized-logistic-loss",
+  "number": 1049,
+  "title": "Convexity of a Regularized Logistic Loss",
+  "statement": "For data \\((x_i,y_i)\\), where \\(y_i\\in\\{0,1\\}\\), define\n\\[\nL(w)=\\sum_{i=1}^n\\left[\n\\log(1+e^{w^Tx_i})-y_iw^Tx_i\n\\right]+\\frac{\\lambda}{2}\\|w\\|_2^2.\n\\]\nDerive the gradient and Hessian. Prove that the objective is convex for \\(\\lambda\\geq0\\), and strictly convex for \\(\\lambda>0\\).",
+  "topics": [
+    "convexity",
+    "regularization"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "\\(\\nabla L=\\sum_i(\\sigma(w^Tx_i)-y_i)x_i+\\lambda w\\), \\(\\nabla^2L=\\sum_i\\sigma_i(1-\\sigma_i)x_ix_i^T+\\lambda I\\succeq0\\), and \\(\\succ0\\) when \\(\\lambda>0\\)."
+  },
+  "hints": [
+    "\\(\\frac{d}{dt}\\log(1+e^t)=\\sigma(t)\\) and \\(\\sigma'(t)=\\sigma(t)(1-\\sigma(t))\\)."
+  ],
+  "explanation": "With \\(\\sigma_i=\\sigma(w^Tx_i)\\):\n\\(\\nabla L=\\sum_i(\\sigma_i-y_i)x_i+\\lambda w\\), \\(\\nabla^2L=\\sum_i\\sigma_i(1-\\sigma_i)x_ix_i^T+\\lambda I\\).\nFor any \\(v\\): \\(v^T\\nabla^2Lv=\\sum_i\\sigma_i(1-\\sigma_i)(x_i^Tv)^2+\\lambda\\|v\\|^2\\ge0\\), so \\(L\\) is convex. If \\(\\lambda>0\\) this is \\(\\ge\\lambda\\|v\\|^2>0\\) for \\(v\\ne0\\), so \\(L\\) is strictly (indeed strongly) convex.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

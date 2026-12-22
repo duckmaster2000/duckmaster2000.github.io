@@ -1,0 +1,40 @@
+{
+  "id": "a-constrained-quadratic-minimum",
+  "number": 1051,
+  "title": "A Constrained Quadratic Minimum",
+  "statement": "Find the global minimum of\n\\[\nf(x)=x^TAx\n\\]\nsubject to \\(c^Tx=1\\), where\n\\[\nA=\\begin{pmatrix}2&0\\\\0&8\\end{pmatrix},\n\\qquad\nc=\\begin{pmatrix}1\\\\2\\end{pmatrix}.\n\\]\nUse Lagrange multipliers and give both the minimizing vector and the minimum value.",
+  "topics": [
+    "convexity",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Minimizer x",
+        "kind": "vector",
+        "values": [
+          0.5,
+          0.25
+        ],
+        "tolerance": 0.001
+      },
+      {
+        "label": "Minimum value",
+        "kind": "number",
+        "value": 1.0,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "Stationarity: \\(2Ax=\\mu c\\)."
+  ],
+  "explanation": "\\(2Ax=\\mu c\\) gives \\(x=\\tfrac\\mu2A^{-1}c=\\tfrac\\mu2(1/2,\\,1/4)\\). The constraint \\(c^Tx=1\\) gives \\(\\mu=2\\), so \\(x=(1/2,\\,1/4)\\) and \\(f=2\\cdot\\tfrac14+8\\cdot\\tfrac1{16}=1\\).\n(In general the minimum is \\(1/(c^TA^{-1}c)\\).)",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

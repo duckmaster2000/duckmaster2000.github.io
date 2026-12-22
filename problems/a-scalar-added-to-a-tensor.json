@@ -1,0 +1,40 @@
+{
+  "id": "a-scalar-added-to-a-tensor",
+  "number": 1029,
+  "title": "A Scalar Added to a Tensor",
+  "statement": "Let `b` be a scalar parameter shared by every entry:\n\n```python\nimport torch\n\nw = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)\nb = torch.tensor(2.0, requires_grad=True)\n\ny = w + b\nloss = (y ** 2).sum()\nloss.backward()\n\nprint(w.grad)\nprint(b.grad.item())\n```\n\nDetermine the printed gradients. Why does the scalar bias receive contributions from all three output entries?",
+  "topics": [
+    "PyTorch autograd"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "w.grad",
+        "kind": "vector",
+        "values": [
+          6.0,
+          8.0,
+          10.0
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "b.grad",
+        "kind": "number",
+        "value": 24.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "y = (3, 4, 5); the gradient of the loss with respect to each yᵢ is 2yᵢ."
+  ],
+  "explanation": "\\(\\partial L/\\partial y_i=2y_i=(6,8,10)\\), which is also `w.grad`. The scalar \\(b\\) is added to every entry, so its gradient is the sum: \\(6+8+10=24\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

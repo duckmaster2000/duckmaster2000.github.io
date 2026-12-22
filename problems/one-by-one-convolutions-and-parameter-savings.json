@@ -1,0 +1,54 @@
+{
+  "id": "one-by-one-convolutions-and-parameter-savings",
+  "number": 1108,
+  "title": "1×1 Convolutions and Parameter Savings",
+  "statement": "A layer maps 256 channels to 256 channels with a \\(3\\times3\\) convolution. A \"bottleneck\" replaces it with three convolutions: \\(1\\times1\\) from 256 to 64 channels, \\(3\\times3\\) from 64 to 64, and \\(1\\times1\\) from 64 back to 256. Ignore biases.\n\n**(a)** How many weights does the single \\(3\\times3\\) convolution have?\n\n**(b)** How many does the bottleneck have?\n\n**(c)** How many times fewer is that, to 2 decimal places?\n\n**(d)** What does a \\(1\\times1\\) convolution compute at each pixel?",
+  "topics": [
+    "CNNs",
+    "network architecture"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) 3×3 convolution",
+        "kind": "number",
+        "value": 589824,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Bottleneck",
+        "kind": "number",
+        "value": 69632,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Times fewer",
+        "kind": "number",
+        "value": 8.47,
+        "tolerance": 0.01
+      },
+      {
+        "label": "(d) A 1×1 convolution",
+        "kind": "choice",
+        "options": [
+          "A linear map of that pixel's channel vector, the same at every pixel",
+          "An average of neighbouring pixels",
+          "A max over the channels",
+          "A copy of its input"
+        ],
+        "correct": 0
+      }
+    ]
+  },
+  "hints": [
+    "A convolution has \\(k\\cdot k\\cdot C_{\\text{in}}\\cdot C_{\\text{out}}\\) weights."
+  ],
+  "explanation": "**(a)** \\(3\\cdot3\\cdot256\\cdot256 = 589{,}824\\).\n\n**(b)** \\(256\\cdot64 + 9\\cdot64\\cdot64 + 64\\cdot256 = 16{,}384 + 36{,}864 + 16{,}384 = 69{,}632\\).\n\n**(c)** \\(589{,}824/69{,}632 = 8.47\\).\n\n**(d)** It mixes channels at each pixel without looking at neighbours: a fully connected layer applied to every pixel. ResNet and Inception use it to shrink and expand channels cheaply.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

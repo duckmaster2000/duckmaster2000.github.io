@@ -1,0 +1,35 @@
+{
+  "id": "gradient-through-indexing",
+  "number": 1027,
+  "title": "Gradient Through Indexing",
+  "statement": "Without executing the code, determine the gradient of \\(x\\) after backward.\n\n```python\nimport torch\n\nx = torch.tensor([1.0, 2.0, 3.0, 4.0], requires_grad=True)\ny = 2 * x[0] + x[1] ** 2 + 3 * x[3]\ny.backward()\n\nprint(x.grad)\n```\n\nGive all four gradient entries in order.",
+  "topics": [
+    "PyTorch autograd"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "x.grad",
+        "kind": "vector",
+        "values": [
+          2.0,
+          4.0,
+          0.0,
+          3.0
+        ],
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Entries of x that are never used get gradient 0."
+  ],
+  "explanation": "\\(\\partial y/\\partial x_0=2\\), \\(\\partial y/\\partial x_1=2x_1=4\\), \\(x_2\\) is unused (0), \\(\\partial y/\\partial x_3=3\\): `tensor([2., 4., 0., 3.])`.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

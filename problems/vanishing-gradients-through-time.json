@@ -1,0 +1,62 @@
+{
+  "id": "vanishing-gradients-through-time",
+  "number": 1133,
+  "title": "Vanishing Gradients Through Time",
+  "statement": "A recurrent network's gradient through time is a product of one Jacobian per step.\n\n**(a)** A linear RNN \\(h_t = W h_{t-1}\\) has \\(W = \\begin{pmatrix}0.9 & 0\\\\0 & 1.1\\end{pmatrix}\\). Give the diagonal of \\(\\partial h_{50}/\\partial h_0\\), to 4 significant figures.\n\n**(b)** A scalar RNN \\(h_t = \\tanh(1.5\\,h_{t-1})\\) started at \\(h_0 = 0.5\\) settles at a positive fixed point \\(h^*\\). Find \\(h^*\\).\n\n**(c)** Near the fixed point, each step multiplies the gradient \\(\\partial h_t/\\partial h_0\\) by \\(1.5\\,(1 - h^{*2})\\). What is that factor?\n\n**(d)** What is the smallest number of steps \\(n\\) after which the factor, applied \\(n\\) times, is below \\(10^{-6}\\)?\n\n**(e)** Gradient clipping by norm with threshold 5 is applied to the gradient \\(g = (30, 40)\\). What is the clipped gradient?",
+  "topics": [
+    "backpropagation",
+    "recurrent networks"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Diagonal of the Jacobian",
+        "kind": "vector",
+        "values": [
+          0.005154,
+          117.4
+        ],
+        "tolerance": 0.01
+      },
+      {
+        "label": "(b) h*",
+        "kind": "number",
+        "value": 0.85856,
+        "tolerance": 0.0005
+      },
+      {
+        "label": "(c) Factor per step",
+        "kind": "number",
+        "value": 0.394313,
+        "tolerance": 0.0005
+      },
+      {
+        "label": "(d) Steps",
+        "kind": "number",
+        "value": 15,
+        "tolerance": 0
+      },
+      {
+        "label": "(e) Clipped gradient",
+        "kind": "vector",
+        "values": [
+          3,
+          4
+        ],
+        "tolerance": 0.0001
+      }
+    ]
+  },
+  "hints": [
+    "\\(\\partial h_{50}/\\partial h_0 = W^{50}\\), and a diagonal matrix is raised to a power entry by entry.",
+    "Iterate \\(h \\leftarrow \\tanh(1.5h)\\) a few dozen times, or solve \\(h = \\tanh(1.5h)\\) numerically."
+  ],
+  "explanation": "**(a)** \\(W^{50} = \\operatorname{diag}(0.9^{50}, 1.1^{50}) = \\operatorname{diag}(0.005154, 117.4)\\). Eigenvalues below 1 make gradients vanish, above 1 explode, and both happen at once here.\n\n**(b)** Iterating \\(h\\leftarrow\\tanh(1.5h)\\) from 0.5 converges to \\(h^* \\approx 0.8586\\).\n\n**(c)** \\(1.5(1 - 0.8586^2) = 1.5\\cdot0.2629 = 0.3943\\). The saturated tanh has a small slope.\n\n**(d)** \\(n > \\ln(10^{-6})/\\ln(0.3943) = 13.816/0.9305 = 14.85\\), so \\(n = 15\\): fifteen steps back, a signal has almost no gradient left.\n\n**(e)** \\(\\|g\\| = 50 > 5\\), so \\(g\\) is scaled by \\(5/50\\): \\((3, 4)\\). Clipping fixes exploding gradients but not vanishing ones; gated cells (LSTM, GRU) and residual paths address those.",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

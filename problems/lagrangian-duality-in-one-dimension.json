@@ -1,0 +1,56 @@
+{
+  "id": "lagrangian-duality-in-one-dimension",
+  "number": 1072,
+  "title": "Lagrangian Duality in One Dimension",
+  "statement": "Minimize \\(f(x) = (x - 3)^2\\) subject to \\(x \\le 1\\).\n\n**(a)** What are the minimizer \\(x^*\\) and the minimum value?\n\n**(b)** The Lagrangian is \\(L(x, \\lambda) = (x-3)^2 + \\lambda(x - 1)\\) with \\(\\lambda \\ge 0\\). Find the dual function \\(g(\\lambda) = \\min_x L(x, \\lambda)\\), and evaluate \\(g(2)\\).\n\n**(c)** What \\(\\lambda^*\\) maximizes \\(g\\), and what is \\(g(\\lambda^*)\\)?\n\n**(d)** If the constraint were \\(x \\le 5\\) instead, what would \\(\\lambda^*\\) be?",
+  "topics": [
+    "convex optimization",
+    "optimization"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "formula",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) x* and the minimum",
+        "kind": "vector",
+        "values": [
+          1,
+          4
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) g(2)",
+        "kind": "number",
+        "value": 3,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) λ* and g(λ*)",
+        "kind": "vector",
+        "values": [
+          4,
+          4
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) λ* for x ≤ 5",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 1e-09
+      }
+    ]
+  },
+  "hints": [
+    "Minimizing over \\(x\\): \\(2(x-3) + \\lambda = 0\\), so \\(x = 3 - \\lambda/2\\).",
+    "Complementary slackness: \\(\\lambda^*(x^*-1) = 0\\)."
+  ],
+  "explanation": "**(a)** The unconstrained minimum \\(x = 3\\) is not allowed, and \\(f\\) decreases toward it, so \\(x^* = 1\\) with \\(f = 4\\).\n\n**(b)** \\(x = 3 - \\lambda/2\\) gives \\(g(\\lambda) = \\lambda^2/4 + \\lambda(2 - \\lambda/2) = 2\\lambda - \\lambda^2/4\\), so \\(g(2) = 3\\). Every \\(g(\\lambda)\\) is a lower bound on the minimum (weak duality): \\(3 \\le 4\\).\n\n**(c)** \\(g'(\\lambda) = 2 - \\lambda/2 = 0\\) at \\(\\lambda^* = 4\\), \\(g = 4\\): equal to the primal minimum (strong duality, as expected for a convex problem). \\(\\lambda^* = 4 = -f'(x^*)\\) measures how fast the minimum would fall if the constraint were loosened.\n\n**(d)** \\(x = 3\\) satisfies \\(x \\le 5\\), so the constraint is inactive and \\(\\lambda^* = 0\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

@@ -1,0 +1,40 @@
+{
+  "id": "an-accidental-in-place-update",
+  "number": 1036,
+  "title": "An Accidental In-Place Update",
+  "statement": "Consider the following code:\n\n```python\nimport torch\n\nx = torch.tensor(2.0, requires_grad=True)\ny = x ** 2\nx.data.add_(1.0)\nz = y * x\nz.backward()\nprint(x.grad.item())\n```\n\nIs the printed gradient a reliable derivative of the mathematical expression obtained by substituting the updated value of `x`? Explain the role of modifying a tensor's underlying data after a computation has already been recorded by autograd.",
+  "topics": [
+    "PyTorch autograd"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "Printed gradient",
+        "kind": "number",
+        "value": 22.0,
+        "tolerance": 0
+      },
+      {
+        "label": "A reliable derivative?",
+        "kind": "choice",
+        "options": [
+          "Yes",
+          "No"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "`x.data.add_` changes x without autograd noticing; the saved x used by `x ** 2` is now 3.",
+    "y was computed when x was 2, so y = 4."
+  ],
+  "explanation": "`y` was computed as 4, but the backward of `x ** 2` uses the saved `x`, which is now 3: \\(dy/dx\\) is evaluated as \\(2\\cdot3=6\\).\n\\(z=y\\cdot x\\) gives \\(\\partial z/\\partial x=y=4\\) directly and \\(\\partial z/\\partial y=x=3\\). Total: \\(4+3\\cdot6=22\\).\n\n**Not reliable**: neither \\(\\frac{d}{dx}x^3\\) at 3 (27) nor at 2 (12). Changing `.data` bypasses autograd's version check, so the recorded graph silently mixes old and new values.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

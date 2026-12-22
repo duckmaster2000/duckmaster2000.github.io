@@ -1,0 +1,49 @@
+{
+  "id": "gradient-through-a-residual-connection",
+  "number": 1040,
+  "title": "Gradient Through a Residual Connection",
+  "statement": "A scalar computation uses\n\\[\nh=x^2,\\qquad y=h+x,\\qquad L=y^2.\n\\]\nFor \\(x=2\\), calculate \\(L\\) and \\(dL/dx\\). Then calculate the derivative again after removing the residual term, so that \\(y=h\\). Quantify how much the residual connection changes the derivative.",
+  "topics": [
+    "backpropagation",
+    "network architecture"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "L",
+        "kind": "number",
+        "value": 36.0,
+        "tolerance": 0
+      },
+      {
+        "label": "dL/dx",
+        "kind": "number",
+        "value": 60.0,
+        "tolerance": 0
+      },
+      {
+        "label": "dL/dx without the residual",
+        "kind": "number",
+        "value": 32.0,
+        "tolerance": 0
+      },
+      {
+        "label": "Increase from the residual",
+        "kind": "number",
+        "value": 28.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "With the residual, \\(dy/dx=2x+1\\); without it, \\(dy/dx=2x\\)."
+  ],
+  "explanation": "With the residual: \\(y=6\\), \\(L=36\\), \\(dL/dx=2y(2x+1)=12\\cdot5=60\\).\nWithout: \\(y=4\\), \\(dL/dx=2y\\cdot2x=8\\cdot4=32\\). The residual path adds 28 here: it gives the gradient a direct route around \\(h\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

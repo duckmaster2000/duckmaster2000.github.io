@@ -1,0 +1,55 @@
+{
+  "id": "hoeffding-and-the-size-of-a-test-set",
+  "number": 1069,
+  "title": "Hoeffding and the Size of a Test Set",
+  "statement": "A classifier's true accuracy is \\(a\\). Its accuracy \\(\\hat a\\) on \\(n\\) independent test examples satisfies Hoeffding's inequality:\n\\[P\\big(|\\hat a - a| \\ge \\varepsilon\\big) \\le 2e^{-2n\\varepsilon^2}.\\]\n\n**(a)** For \\(n = 1000\\) and \\(\\varepsilon = 0.03\\), what is the bound?\n\n**(b)** What is the smallest \\(n\\) for which the bound guarantees \\(P(|\\hat a - a| \\ge 0.05) \\le 0.05\\)?\n\n**(c)** If you want to halve \\(\\varepsilon\\) with the same guarantee, by what factor must \\(n\\) grow?\n\n**(d)** You try 20 models on the same test set and report the best. Why does the bound in (a) no longer describe the reported accuracy?",
+  "topics": [
+    "probability",
+    "model selection"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Bound",
+        "kind": "number",
+        "value": 0.330598,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) Smallest n",
+        "kind": "number",
+        "value": 738,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Factor",
+        "kind": "number",
+        "value": 4,
+        "tolerance": 0
+      },
+      {
+        "label": "(d) After picking the best of 20",
+        "kind": "choice",
+        "options": [
+          "The bound still applies unchanged",
+          "The chosen model is the one whose test error happened to be lowest, so its estimate is biased; a bound must hold for all 20 at once (a union bound)",
+          "Hoeffding's inequality only applies to linear models",
+          "The test examples stop being independent once a model is trained"
+        ],
+        "correct": 1
+      }
+    ]
+  },
+  "hints": [
+    "Solve \\(2e^{-2n(0.05)^2} \\le 0.05\\) for \\(n\\).",
+    "\\(n\\) appears multiplied by \\(\\varepsilon^2\\)."
+  ],
+  "explanation": "**(a)** \\(2e^{-2\\cdot1000\\cdot0.0009} = 2e^{-1.8} = 0.3306\\).\n\n**(b)** \\(n \\ge \\ln(2/0.05)/(2\\cdot0.0025) = 3.6889/0.005 = 737.8\\), so \\(n = 738\\).\n\n**(c)** The bound depends on \\(n\\varepsilon^2\\): halving \\(\\varepsilon\\) needs 4 times the data.\n\n**(d)** Each model's estimate is accurate with high probability, but picking the maximum selects whichever was luckiest. Requiring all 20 to be accurate at once (a union bound) multiplies the failure probability by 20. This is why the test set should be used once, after choosing a model on validation data.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

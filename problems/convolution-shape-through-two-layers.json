@@ -1,0 +1,37 @@
+{
+  "id": "convolution-shape-through-two-layers",
+  "number": 1038,
+  "title": "Convolution Shape Through Two Layers",
+  "statement": "An image has spatial size \\(31\\times31\\). It passes through two convolutional layers, each with a \\(3\\times3\\) kernel, no padding, and stride 2. Use\n\\[\nn_{\\mathrm{out}}=\n\\left\\lfloor\\frac{n_{\\mathrm{in}}+2p-k}{s}\\right\\rfloor+1\n\\]\nto calculate the spatial dimensions after each layer.",
+  "topics": [
+    "network architecture",
+    "CNNs"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Size after layer 1",
+        "kind": "number",
+        "value": 15.0,
+        "tolerance": 0
+      },
+      {
+        "label": "Size after layer 2",
+        "kind": "number",
+        "value": 7.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Apply the formula twice with p = 0, k = 3, s = 2."
+  ],
+  "explanation": "\\(\\lfloor(31-3)/2\\rfloor+1=15\\), then \\(\\lfloor(15-3)/2\\rfloor+1=7\\): \\(15\\times15\\), then \\(7\\times7\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "output-distortion-rank-one-compression",
+  "number": 1041,
+  "title": "Output-Distortion Rank-One Compression",
+  "statement": "A linear layer computes \\(y=Wx\\), where\n\\[\nW=\\begin{pmatrix}\n3&-4&0\\\\\n4&3&0\\\\\n0&0&2\n\\end{pmatrix}.\n\\]\nThe layer is replaced by a matrix \\(B\\in\\mathbb R^{3\\times3}\\) with \\(\\operatorname{rank}(B)\\leq1\\). The calibration inputs are\n\\[\nx_0=\\begin{pmatrix}2\\\\0\\\\0\\end{pmatrix},\\quad\nx_1=\\begin{pmatrix}0\\\\1\\\\0\\end{pmatrix},\\quad\nx_2=\\begin{pmatrix}0\\\\0\\\\1\\end{pmatrix}.\n\\]\nDefine\n\\[\nL(B)=\\frac13\\sum_{i=0}^2\\|Bx_i-Wx_i\\|_2^2.\n\\]\nWrite the minimum achievable loss as a reduced fraction \\(a/b\\), with positive integers \\(a,b\\). Compute \\(a+b\\).",
+  "topics": [
+    "low-rank approximation",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Minimum loss",
+        "kind": "number",
+        "value": 9.6666666667,
+        "tolerance": 0.001
+      },
+      {
+        "label": "a + b",
+        "kind": "number",
+        "value": 32.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Stack the inputs as the columns of X = diag(2, 1, 1). The loss is ⅓‖(B − W)X‖²_F, and BX ranges over all rank-≤1 matrices.",
+    "Find the singular values of WX; its first two columns are orthogonal."
+  ],
+  "explanation": "With \\(X=\\operatorname{diag}(2,1,1)\\) invertible, \\(C=BX\\) ranges over all matrices of rank \\(\\le1\\), so the minimum is \\(\\tfrac13\\) times the best rank-one error for\n\\[WX=\\begin{pmatrix}6&-4&0\\\\8&3&0\\\\0&0&2\\end{pmatrix}.\\]\nIts columns are orthogonal with norms \\(10,5,2\\), so these are the singular values. By Eckart–Young the error is \\(5^2+2^2=29\\), and the minimum loss is \\(29/3\\): \\(a+b=32\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

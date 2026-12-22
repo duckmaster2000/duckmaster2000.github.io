@@ -1,0 +1,59 @@
+{
+  "id": "lasso-versus-ridge-on-one-weight",
+  "number": 1093,
+  "title": "Lasso Versus Ridge on One Weight",
+  "statement": "With one weight, least squares plus a penalty reduces to minimizing over \\(w\\):\n\\[\\text{ridge: } \\tfrac12(w - a)^2 + \\tfrac\\lambda2 w^2,\\qquad \\text{lasso: } \\tfrac12(w - a)^2 + \\lambda|w|,\\]\nwhere \\(a\\) is the unpenalized solution.\n\n**(a)** Find the ridge solution for \\(a = 3\\), \\(\\lambda = 1\\).\n\n**(b)** Show that the lasso solution is \\(\\operatorname{sign}(a)\\max(|a| - \\lambda, 0)\\), and evaluate it for \\(a = 3\\), \\(\\lambda = 1\\).\n\n**(c)** Give the ridge and the lasso solutions for \\(a = 0.5\\), \\(\\lambda = 1\\).\n\n**(d)** Which penalty can set weights exactly to zero, and so select features?",
+  "topics": [
+    "regularization",
+    "convex optimization"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "formula",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Ridge, a = 3",
+        "kind": "number",
+        "value": 1.5,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) Lasso, a = 3",
+        "kind": "number",
+        "value": 2,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) Ridge and lasso, a = 0.5",
+        "kind": "vector",
+        "values": [
+          0.25,
+          0
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(d) Exact zeros",
+        "kind": "choice",
+        "options": [
+          "Lasso (L1)",
+          "Ridge (L2)",
+          "Neither",
+          "Both"
+        ],
+        "correct": 0
+      }
+    ],
+    "text": "For \\(w > 0\\), the lasso objective has derivative \\(w - a + \\lambda\\), zero at \\(w = a - \\lambda\\), which is positive only if \\(a > \\lambda\\). Symmetrically, \\(w = a + \\lambda < 0\\) needs \\(a < -\\lambda\\). At \\(w = 0\\) the subgradient of \\(\\lambda|w|\\) is \\([-\\lambda, \\lambda]\\), so 0 is optimal when \\(0 \\in -a + [-\\lambda, \\lambda]\\), that is \\(|a| \\le \\lambda\\). Together: \\(w^* = \\operatorname{sign}(a)\\max(|a| - \\lambda, 0)\\), soft thresholding."
+  },
+  "hints": [
+    "Ridge: \\(w - a + \\lambda w = 0\\).",
+    "Lasso: for \\(w > 0\\) the derivative is \\(w - a + \\lambda\\); at \\(w = 0\\) use the subgradient \\([-\\lambda, \\lambda]\\)."
+  ],
+  "explanation": "**(a)** \\(w = a/(1 + \\lambda) = 1.5\\): ridge shrinks by a factor.\n\n**(b)** \\(3 - 1 = 2\\): lasso shrinks by subtracting.\n\n**(c)** Ridge \\(0.5/2 = 0.25\\). Lasso: \\(|a| \\le \\lambda\\), so \\(w = 0\\).\n\n**(d)** Lasso. Near zero its penalty grows linearly, steep enough to hold small weights at exactly zero; ridge's quadratic penalty is flat at zero and only shrinks.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

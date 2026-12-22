@@ -1,0 +1,49 @@
+{
+  "id": "gradient-accumulation-and-detachment",
+  "number": 1021,
+  "title": "Gradient Accumulation and Detachment",
+  "statement": "Without running the following PyTorch code, determine the three printed values \\(g_1,g_2,g_3\\) and the final printed integer.\n\n```python\nimport torch\n\nx = torch.tensor(2.0, requires_grad=True)\n\na = x.square()\nb = a.detach() * x\n(a + b).backward()\ng1 = x.grad.item()\n\n(x ** 3).backward()\ng2 = x.grad.item()\n\nx.grad = None\n(x.detach() * x + x ** 2).backward()\ng3 = x.grad.item()\n\nprint(g1, g2, g3)\nprint(int(g1 + g2 + g3))\n```\n\nRemember that PyTorch accumulates gradients in a leaf tensor's `.grad` field unless it is explicitly cleared.",
+  "topics": [
+    "PyTorch autograd"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "g1",
+        "kind": "number",
+        "value": 8.0,
+        "tolerance": 0
+      },
+      {
+        "label": "g2",
+        "kind": "number",
+        "value": 20.0,
+        "tolerance": 0
+      },
+      {
+        "label": "g3",
+        "kind": "number",
+        "value": 6.0,
+        "tolerance": 0
+      },
+      {
+        "label": "Final printed integer",
+        "kind": "number",
+        "value": 34.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "`a.detach()` is the constant 4: b behaves like 4x.",
+    "The second backward adds to x.grad; it does not replace it."
+  ],
+  "explanation": "1. \\(a+b=x^2+4x\\) (the detached factor is the constant 4), so \\(g_1=2x+4=8\\).\n2. \\((x^3)'=3x^2=12\\) is **added** to the existing gradient: \\(g_2=8+12=20\\).\n3. After clearing, \\(x_{\\text{detached}}\\cdot x+x^2=2x+x^2\\), so \\(g_3=2+2x=6\\).\n\nThe first line prints `8.0 20.0 6.0` and the second `34`.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

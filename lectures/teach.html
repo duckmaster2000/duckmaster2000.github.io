@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../js/theme.js"></script>
+    <script src="../js/accounts-config.js"></script>
+    <script src="../js/account.js"></script>
+    <link rel="stylesheet" href="../css/account.css">
+    <title>Teacher page · Lectures · USAAIO Prep</title>
+    <meta name="robots" content="noindex">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="lectures.css">
+    <script type="module" src="teach.js"></script>
+    <script defer src="../js/nav.js"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-row">
+            <a class="brand" href="../">USAAIO Prep</a>
+            <nav class="site-nav" aria-label="Site">
+                <a href="../">Lessons</a>
+                <a href="../?space=individual">Individual</a>
+                <a href="../?space=teaching">Teaching</a>
+                <a href="../builder.html">Model builder</a>
+                <a href="../#tab-2">Study materials</a>
+                <a href="./">Lectures</a>
+                <a href="../problemset/">Problemset</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <noscript><p class="notice">The teacher page needs JavaScript.</p></noscript>
+
+        <div class="page-head">
+            <h1>Teacher page</h1>
+            <p>Upload a Manim lecture here and GitHub renders it and puts it on the <a href="./">Lectures</a> page, usually within a few minutes. Only people who can push to this site's GitHub repository can use it.</p>
+        </div>
+
+        <section class="panel guide" id="guide">
+            <h2>What is a Manim lecture?</h2>
+            <p class="lead"><a href="https://www.manim.community/" target="_blank" rel="noopener">Manim</a> is a free Python library for making math animations in code (it grew out of the tool behind 3Blue1Brown’s videos). A lecture here is one Python file, ending in <code>.py</code>, that says what appears on screen and how it moves. GitHub turns that file into video, and viewers step through it one animation at a time, like slides.</p>
+
+            <p>Inside the file, the lecture is a class based on <code>BeatLecture</code>:</p>
+            <ul>
+                <li><code>main</code> lists the lecture’s sections (“beats”), with one <code>self.beat(…)</code> line for each;</li>
+                <li>each beat is a method that draws and animates with Manim, using <code>self.play(…)</code>;</li>
+                <li><code>self.next_slide()</code> marks a place where the viewer clicks <b>Next</b> to go on.</li>
+            </ul>
+<pre class="sample"><span class="kw">class</span> MyTalkLecture(BeatLecture):
+    <span class="kw">def</span> main(self):
+        self.beat(<span class="st">"Title"</span>, self.beat_0_title)
+
+    <span class="kw">def</span> beat_0_title(self):
+        title = T(<span class="st">"My Talk"</span>, 44, FG)
+        self.play(FadeIn(title))
+        <span class="cm"># the viewer clicks Next here</span>
+        self.next_slide()
+        self.play(FadeOut(title))</pre>
+            <p>Start from <a href="template.py" download="my_talk.py">the template</a>: it has the imports and a second beat to copy. A file written for plain Manim (a class based on <code>Scene</code>, with a <code>construct</code> method) won’t upload as it is: move its animations into a beat of the template. For a lecture made in the Manim Teaching desktop app, use its <b>Export…</b> button, which packs the lecture and its pictures into one <code>.py</code> file.</p>
+
+            <details class="help">
+                <summary>Uploading, step by step</summary>
+                <ol>
+                    <li>Connect with a GitHub token under <b>GitHub access</b> below. You only do this once; how to make a token is explained there.</li>
+                    <li>Choose your <code>.py</code> file, or drop it on the page.</li>
+                    <li>Check the title, folder name, author and quality, and add a description if you like.</li>
+                    <li>Click <b>Upload and render</b>. GitHub renders the lecture on its own computers and this page shows how far it has got: a few minutes for a short lecture, longer for a long one. If it fails, the error is shown here.</li>
+                    <li>When it’s done, the lecture is on the <a href="./">Lectures</a> page. To put it in a lesson folder too, open <a href="../">Lessons</a>, switch to <b>Developer</b>, click <b>Add slide or video</b>, choose <b>Manim</b> and pick the lecture.</li>
+                </ol>
+                <p>No file yet? <b>Start from the template</b> makes a new lecture with a title page and one more section, ready to fill in on GitHub.</p>
+            </details>
+            <details class="help">
+                <summary>Checking, drafts and exporting</summary>
+                <p>Each lecture in the list below has <b>Details</b>, which shows how long it is and when it was last rendered, and offers what the Manim Teaching desktop app’s render window does:</p>
+                <ul>
+                    <li><b>Check</b> runs every scene without rendering anything, so a mistake shows up in a minute or two;</li>
+                    <li><b>Draft</b> renders only the sections (or scenes) you tick, at a low quality, as a video to download from GitHub. The website does not change;</li>
+                    <li><b>Export</b> downloads the lecture as one <code>.py</code> file for the desktop app’s <b>Import lecture…</b>, or for another copy of this site.</li>
+                </ul>
+                <p>The desktop app’s <b>Present live</b>, which runs Manim while you talk, needs Manim on your own computer, so a website cannot offer it.</p>
+            </details>
+            <details class="help">
+                <summary>Uploading without this page</summary>
+                <p>On the repository’s GitHub page, use <b>Add file → Upload files</b> to put three files in <code>manim-teaching/lectures/<i>folder_name</i>/</code>:</p>
+                <ul>
+                    <li><code>lecture.py</code>, the lecture;</li>
+                    <li><code>__init__.py</code>, an empty file;</li>
+                    <li><code>meta.json</code>, for example:</li>
+                </ul>
+<pre class="sample">{
+  <span class="st">"title"</span>: <span class="st">"My Talk"</span>,
+  <span class="st">"author"</span>: <span class="st">"Your Name"</span>,
+  <span class="st">"scene"</span>: <span class="st">"MyTalkLecture"</span>,
+  <span class="st">"website"</span>: true
+}</pre>
+                <p><code>scene</code> is the name of the lecture’s class. Committing the files starts the render, just like the upload button does.</p>
+            </details>
+        </section>
+
+        <section class="panel" id="access">
+            <h2>GitHub access</h2>
+            <div id="signed-out">
+                <p class="lead">This page changes the website by committing to its GitHub repository, so it needs a GitHub token that can push there. The token is kept in this browser and only ever sent to GitHub.</p>
+                <label class="field" id="repo-field">
+                    <span>Repository</span>
+                    <input id="repo" type="text" class="mono" placeholder="owner/name" spellcheck="false" autocomplete="off">
+                </label>
+                <label class="field" id="api-field" hidden>
+                    <span>API address (testing on this computer only)</span>
+                    <input id="api" type="url" class="mono" placeholder="https://api.github.com" spellcheck="false">
+                </label>
+                <label class="field">
+                    <span>Token</span>
+                    <input id="token" type="password" placeholder="ghp_… or github_pat_…" spellcheck="false" autocomplete="off">
+                </label>
+                <div class="row">
+                    <button id="connect" class="btn" type="button">Connect</button>
+                    <label class="check"><input id="remember" type="checkbox"> Remember on this computer</label>
+                </div>
+                <p id="access-msg" class="message" hidden></p>
+                <details class="help" style="margin-top: 16px">
+                    <summary>How to make a token</summary>
+                    <ol>
+                        <li>Open <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Lecture%20uploads" target="_blank" rel="noopener">a new classic token on GitHub</a> (sign in first). The <b>repo</b> box is already ticked.</li>
+                        <li>Choose when it expires, then click <b>Generate token</b> at the bottom.</li>
+                        <li>Copy the token (it starts with <code>ghp_</code>) and paste it above.</li>
+                    </ol>
+                    <p>If you own the repository you can use a fine-grained token instead: limit it to this repository and set <b>Contents</b> and <b>Actions</b> to <b>Read and write</b>.</p>
+                </details>
+            </div>
+            <div id="signed-in" hidden>
+                <div class="signed-in">
+                    <span class="who" id="who"></span>
+                    <span class="where" id="where"></span>
+                    <button id="disconnect" class="btn-quiet bordered" type="button">Disconnect</button>
+                </div>
+                <p id="setup-msg" class="message bad" hidden></p>
+            </div>
+        </section>
+
+        <section class="panel" id="add" hidden>
+            <h2>Add a lecture</h2>
+            <p class="lead">Choose a lecture file: a <code>.py</code> file with a class based on <code>BeatLecture</code> (start from <a href="template.py" download="my_talk.py">the template</a>), or a lecture exported from the desktop app. Uploading to a folder name that is already used replaces that lecture.</p>
+            <div id="drop" class="file-pick">
+                <button id="choose" class="btn-quiet bordered" type="button">Choose file…</button>
+                <span id="file-what" class="what">or drop a .py file here</span>
+                <button id="from-template" class="btn-quiet" type="button">Start from the template</button>
+                <input id="file" type="file" accept=".py" hidden>
+            </div>
+            <div id="upload-form" hidden>
+                <div class="cols">
+                    <label class="field"><span>Title</span><input id="f-title" type="text"></label>
+                    <label class="field">
+                        <span>Folder name</span>
+                        <input id="f-slug" type="text" class="mono" spellcheck="false" autocomplete="off">
+                        <small id="slug-note">Lower case letters, digits and _. It names the lecture's folder and its web address.</small>
+                    </label>
+                    <label class="field"><span>Author</span><input id="f-author" type="text"></label>
+                    <div class="field">
+                        <span class="field-label">Quality</span>
+                        <div id="f-quality"></div>
+                        <small>720p suits most lectures; 1080p files are about twice as large and take longer to render, and 1440p is only worth it for very large screens.</small>
+                    </div>
+                </div>
+                <label class="field"><span>Description</span><textarea id="f-desc" rows="2"></textarea></label>
+                <div class="row">
+                    <button id="upload" class="btn" type="button">Upload and render</button>
+                    <button id="cancel-upload" class="btn-quiet" type="button">Cancel</button>
+                </div>
+            </div>
+            <p id="add-msg" class="message" hidden></p>
+            <div id="run" class="run" hidden></div>
+        </section>
+
+        <section class="panel" id="lectures" hidden>
+            <div class="row" style="justify-content: space-between; margin-bottom: 14px">
+                <h2>Lectures</h2>
+                <button id="refresh" class="btn-quiet" type="button">Refresh</button>
+            </div>
+            <table class="lec-table">
+                <thead><tr><th>Lecture</th><th>Quality</th><th>On the website</th><th></th></tr></thead>
+                <tbody id="lec-rows"></tbody>
+            </table>
+            <p id="lec-msg" class="message" hidden></p>
+        </section>
+
+        <section class="panel" id="runs-panel" hidden>
+            <h2 style="margin-bottom: 10px">Recent runs</h2>
+            <ul id="runs" class="runs"></ul>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div><span>Renders run on GitHub Actions</span><a href="./">All lectures</a></div>
+    </footer>
+</body>
+</html>

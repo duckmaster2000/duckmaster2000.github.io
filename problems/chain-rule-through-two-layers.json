@@ -1,0 +1,36 @@
+{
+  "id": "chain-rule-through-two-layers",
+  "number": 1008,
+  "title": "Chain Rule Through Two Layers",
+  "statement": "A scalar neural network computes\n\\[\nh=2x-1,\\qquad y=h^2+3h.\n\\]\nFor input \\(x=2\\), calculate both the output \\(y\\) and the derivative \\(dy/dx\\).",
+  "topics": [
+    "backpropagation"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "y",
+        "kind": "number",
+        "value": 18.0,
+        "tolerance": 0
+      },
+      {
+        "label": "dy/dx",
+        "kind": "number",
+        "value": 18.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "\\(\\frac{dy}{dx}=\\frac{dy}{dh}\\cdot\\frac{dh}{dx}=(2h+3)\\cdot 2\\)."
+  ],
+  "explanation": "\\(h=3\\), so \\(y=9+9=18\\). \\(\\frac{dy}{dx}=(2h+3)\\cdot2=9\\cdot2=18\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

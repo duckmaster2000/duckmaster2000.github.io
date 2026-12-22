@@ -1,0 +1,25 @@
+{
+  "id": "a-general-calibration-set-rank-bound",
+  "number": 1042,
+  "title": "A General Calibration-Set Rank Bound",
+  "statement": "Let \\(W\\in\\mathbb R^{d\\times d}\\), and let the calibration vectors be the columns of an invertible matrix \\(X\\in\\mathbb R^{d\\times d}\\). A compressed layer \\(B\\) must have rank at most \\(r\\), and its output distortion is\n\\[\nL(B)=\\|(B-W)X\\|_F^2.\n\\]\nProve that the minimum achievable loss equals the sum of the squares of all singular values of \\(WX\\) after the largest \\(r\\) singular values. State precisely where invertibility of \\(X\\) is used.",
+  "topics": [
+    "low-rank approximation",
+    "linear algebra"
+  ],
+  "difficulty": 5,
+  "round": 1,
+  "type": "explain",
+  "answer": {
+    "parts": [],
+    "text": "Minimum \\(=\\sum_{i>r}\\sigma_i(WX)^2\\). Invertibility makes \\(B\\mapsto BX\\) a rank-preserving bijection, so the feasible set \\(\\{BX:\\operatorname{rank}B\\le r\\}\\) is exactly all matrices of rank \\(\\le r\\)."
+  },
+  "hints": [
+    "Substitute C = BX. What set does C range over?"
+  ],
+  "explanation": "Let \\(C=BX\\). Since \\(X\\) is invertible, \\(\\operatorname{rank}(C)=\\operatorname{rank}(B)\\) and every \\(C\\) of rank \\(\\le r\\) arises from \\(B=CX^{-1}\\). So\n\\[\\min_{\\operatorname{rank}B\\le r}\\|(B-W)X\\|_F^2=\\min_{\\operatorname{rank}C\\le r}\\|C-WX\\|_F^2=\\sum_{i>r}\\sigma_i(WX)^2\\]\nby Eckart–Young. Invertibility is used (i) for \\(\\operatorname{rank}(BX)=\\operatorname{rank}(B)\\) and (ii) to recover \\(B\\) from any \\(C\\); without it the feasible set of \\(C\\) could be smaller and the bound only a lower bound.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Hard)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

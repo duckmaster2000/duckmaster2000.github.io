@@ -1,0 +1,63 @@
+{
+  "id": "vectorizing-pairwise-distances",
+  "number": 1080,
+  "title": "Vectorizing Pairwise Distances",
+  "statement": "This computes the squared distance from every row of `A` to every row of `B` without a loop:\n\n```python\nimport numpy as np\nA = np.array([[0., 0.], [1., 2.], [3., 1.]])\nB = np.array([[1., 1.], [2., 2.]])\nD = ((A[:, None, :] - B[None, :, :]) ** 2).sum(axis=-1)\nprint(D.shape)\nprint(D.tolist())\nprint(D.argmin(axis=1))\n```\n\n**(a)** What is `D.shape`?\n\n**(b)** Give `D` row by row.\n\n**(c)** What does the last line print? (When there is a tie, `argmin` returns the first index.)\n\n**(d)** For `A` with 1000 rows, `B` with 1000 rows and 3 columns, in float64, how many megabytes (\\(10^6\\) bytes) does the intermediate array `A[:, None, :] - B[None, :, :]` take?",
+  "topics": [
+    "NumPy"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) D.shape",
+        "kind": "vector",
+        "values": [
+          3,
+          2
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(b) D, row by row",
+        "kind": "vector",
+        "values": [
+          2,
+          8,
+          1,
+          1,
+          4,
+          2
+        ],
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) D.argmin(axis=1)",
+        "kind": "vector",
+        "values": [
+          0,
+          0,
+          1
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(d) Megabytes",
+        "kind": "number",
+        "value": 24,
+        "tolerance": 1e-09
+      }
+    ]
+  },
+  "hints": [
+    "`A[:, None, :]` has shape \\((3, 1, 2)\\) and `B[None, :, :]` has \\((1, 2, 2)\\).",
+    "8 bytes per float64."
+  ],
+  "explanation": "**(a)** The difference has shape \\((3, 2, 2)\\); summing the last axis leaves \\((3, 2)\\).\n\n**(b)** From \\((0,0)\\): \\(1+1 = 2\\) and \\(4+4 = 8\\). From \\((1,2)\\): \\(0+1 = 1\\) and \\(1+0 = 1\\). From \\((3,1)\\): \\(4+0 = 4\\) and \\(1+1 = 2\\).\n\n**(c)** \\((0, 0, 1)\\): row 1 is a tie, so index 0.\n\n**(d)** \\(1000\\cdot1000\\cdot3\\cdot8 = 24\\) MB. For large inputs, \\(\\|a-b\\|^2 = \\|a\\|^2 + \\|b\\|^2 - 2a\\cdot b\\) avoids the 3-D intermediate.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

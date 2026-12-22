@@ -1,0 +1,57 @@
+{
+  "id": "early-stopping-from-validation-loss",
+  "number": 1103,
+  "title": "Early Stopping From Validation Loss",
+  "statement": "The validation loss after each epoch of training:\n\n| epoch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|\n| val loss | 0.90 | 0.72 | 0.61 | 0.55 | 0.53 | 0.54 | 0.52 | 0.56 | 0.58 | 0.60 |\n\nThe training loss falls every epoch.\n\n**(a)** Which epoch's weights should be kept?\n\n**(b)** Early stopping with patience 2 stops after 2 epochs in a row without a new best validation loss. After which epoch does training stop?\n\n**(c)** With patience 1, after which epoch does it stop, and which epoch's weights does it keep?\n\n**(d)** What is happening after epoch 7?",
+  "topics": [
+    "regularization",
+    "model selection"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Best epoch",
+        "kind": "number",
+        "value": 7,
+        "tolerance": 0
+      },
+      {
+        "label": "(b) Stops after epoch (patience 2)",
+        "kind": "number",
+        "value": 9,
+        "tolerance": 0
+      },
+      {
+        "label": "(c) Stops after, keeps (patience 1)",
+        "kind": "vector",
+        "values": [
+          6,
+          5
+        ],
+        "tolerance": 0
+      },
+      {
+        "label": "(d) After epoch 7",
+        "kind": "choice",
+        "options": [
+          "The learning rate is too small",
+          "Underfitting",
+          "The validation set is too large",
+          "Overfitting: training loss keeps falling while validation loss rises"
+        ],
+        "correct": 3
+      }
+    ]
+  },
+  "hints": [
+    "A new best resets the count."
+  ],
+  "explanation": "**(a)** Epoch 7, the lowest validation loss (0.52).\n\n**(b)** Epoch 6 does not improve (count 1), epoch 7 is a new best (reset), epochs 8 and 9 do not improve (count 2): stop after epoch 9, then restore epoch 7.\n\n**(c)** Epoch 6 is worse than epoch 5: stop after epoch 6, keep epoch 5. Too little patience stops at the first bump and misses the later best.\n\n**(d)** The model fits the training data ever better while generalizing worse: overfitting.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

@@ -1,0 +1,49 @@
+{
+  "id": "regression-metrics-r-squared-mae-and-rmse",
+  "number": 1083,
+  "title": "Regression Metrics: R², MAE and RMSE",
+  "statement": "True values \\(y = (3, 5, 7, 9)\\), predictions \\(\\hat y = (2.5, 5, 8, 8)\\).\n\n**(a)** What is the mean absolute error?\n\n**(b)** What is the root mean squared error?\n\n**(c)** What is \\(R^2 = 1 - \\dfrac{\\sum(y_i - \\hat y_i)^2}{\\sum(y_i - \\bar y)^2}\\)?\n\n**(d)** What \\(R^2\\) does a model that always predicts \\(\\bar y\\) get?",
+  "topics": [
+    "evaluation metrics"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) MAE",
+        "kind": "number",
+        "value": 0.625,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(b) RMSE",
+        "kind": "number",
+        "value": 0.75,
+        "tolerance": 1e-09
+      },
+      {
+        "label": "(c) R²",
+        "kind": "number",
+        "value": 0.8875,
+        "tolerance": 1e-06
+      },
+      {
+        "label": "(d) R² of the mean",
+        "kind": "number",
+        "value": 0,
+        "tolerance": 1e-09
+      }
+    ]
+  },
+  "hints": [
+    "Errors: \\(0.5, 0, -1, 1\\).",
+    "\\(\\bar y = 6\\) and \\(\\sum(y_i-\\bar y)^2 = 20\\)."
+  ],
+  "explanation": "**(a)** \\((0.5 + 0 + 1 + 1)/4 = 0.625\\).\n\n**(b)** \\(\\sqrt{(0.25 + 0 + 1 + 1)/4} = \\sqrt{0.5625} = 0.75\\). RMSE weighs large errors more than MAE.\n\n**(c)** \\(1 - 2.25/20 = 0.8875\\).\n\n**(d)** 0. \\(R^2\\) compares the model with that baseline; a model worse than the mean gets a negative \\(R^2\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

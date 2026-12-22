@@ -1,0 +1,37 @@
+{
+  "id": "two-backward-passes-on-one-graph",
+  "number": 1025,
+  "title": "Two Backward Passes on One Graph",
+  "statement": "Consider:\n\n```python\nimport torch\n\nx = torch.tensor(2.0, requires_grad=True)\ny = x ** 3\n\ny.backward(retain_graph=True)\ng1 = x.grad.item()\n\ny.backward()\ng2 = x.grad.item()\n\nprint(g1, g2)\n```\n\nDetermine the two printed values. What would happen if `retain_graph=True` were removed from the first backward call?",
+  "topics": [
+    "PyTorch autograd"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "g1",
+        "kind": "number",
+        "value": 12.0,
+        "tolerance": 0
+      },
+      {
+        "label": "g2",
+        "kind": "number",
+        "value": 24.0,
+        "tolerance": 0
+      }
+    ],
+    "text": "Without `retain_graph=True`, the first backward frees the saved values, so the second `y.backward()` raises a RuntimeError (\"Trying to backward through the graph a second time\")."
+  },
+  "hints": [
+    "Gradients accumulate across backward calls."
+  ],
+  "explanation": "\\(dy/dx=3x^2=12\\). The second backward adds another 12: \\(g_1=12\\), \\(g_2=24\\).\nWithout `retain_graph=True` the graph's saved tensors are freed after the first backward, and the second call raises a RuntimeError.",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Medium)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

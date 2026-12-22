@@ -1,0 +1,38 @@
+{
+  "id": "convolutional-layer-parameters",
+  "number": 1010,
+  "title": "Convolutional Layer Parameters",
+  "statement": "A convolutional layer receives an input with 12 channels and produces 20 output channels. It uses 3\\(\\times\\)3 kernels, stride 1, and one bias per output channel.\n\nCalculate the number of trainable parameters. Then recalculate it if the convolution is changed to 4 groups, with the same input and output channel counts.",
+  "topics": [
+    "network architecture",
+    "CNNs"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Parameters, ordinary convolution",
+        "kind": "number",
+        "value": 2180.0,
+        "tolerance": 0
+      },
+      {
+        "label": "Parameters, 4 groups",
+        "kind": "number",
+        "value": 560.0,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "Each output channel has one 3×3 kernel per input channel it sees, plus a bias.",
+    "With 4 groups, each output channel sees only 12/4 = 3 input channels."
+  ],
+  "explanation": "Ordinary: \\(20\\cdot12\\cdot9+20=2180\\).\nGrouped: each of the 20 output channels connects to \\(12/4=3\\) input channels, so \\(20\\cdot3\\cdot9+20=560\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}

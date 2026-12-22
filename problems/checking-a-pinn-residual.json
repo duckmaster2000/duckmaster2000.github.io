@@ -1,0 +1,55 @@
+{
+  "id": "checking-a-pinn-residual",
+  "number": 1125,
+  "title": "Checking a PINN Residual",
+  "statement": "A physics-informed neural network for the heat equation \\(u_t = \\alpha\\,u_{xx}\\) is trained by penalizing the residual \\(r = u_t - \\alpha u_{xx}\\) at random points. Before trusting the training loop, you test the residual code on a known function, \\(u(t, x) = e^{-t}\\sin(\\pi x)\\), with \\(\\alpha = 0.1\\):\n\n```python\nimport torch\ntx = torch.tensor([[0.0, 0.5]], requires_grad=True)          # one point (t, x)\nu = torch.exp(-tx[:, 0]) * torch.sin(torch.pi * tx[:, 1])\ng = torch.autograd.grad(u.sum(), tx, create_graph=True)[0]\nu_t, u_x = g[:, 0], g[:, 1]\nu_xx = torch.autograd.grad(u_x.sum(), tx)[0][:, 1]\nprint(round((u_t - 0.1 * u_xx).item(), 4))\n```\n\n**(a)** What does the code print?\n\n**(b)** For which \\(\\alpha\\) is \\(u\\) an exact solution of the heat equation (residual zero everywhere)?\n\n**(c)** What happens if `create_graph=True` is removed from the first call?\n\n**(d)** The training loss also has initial-condition and boundary terms. With 2000 interior points, 100 initial points and 100 points on each of the two boundaries, and each term a mean of squared errors, how many points does one full-batch loss evaluate the network at?",
+  "topics": [
+    "PyTorch autograd",
+    "scientific machine learning"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "code",
+  "answer": {
+    "parts": [
+      {
+        "label": "(a) Printed value",
+        "kind": "number",
+        "value": -0.013,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(b) α",
+        "kind": "number",
+        "value": 0.101321,
+        "tolerance": 0.0001
+      },
+      {
+        "label": "(c) Without create_graph=True",
+        "kind": "choice",
+        "options": [
+          "Nothing changes; create_graph only saves memory",
+          "u_xx is silently computed as zero",
+          "The second grad call fails, because u_x has no graph to differentiate",
+          "u_t becomes zero"
+        ],
+        "correct": 2
+      },
+      {
+        "label": "(d) Points",
+        "kind": "number",
+        "value": 2300,
+        "tolerance": 0
+      }
+    ]
+  },
+  "hints": [
+    "\\(u_t = -e^{-t}\\sin\\pi x\\) and \\(u_{xx} = -\\pi^2 e^{-t}\\sin\\pi x\\).",
+    "At \\((0, 0.5)\\), \\(e^{-t}\\sin\\pi x = 1\\)."
+  ],
+  "explanation": "**(a)** \\(r = -e^{-t}\\sin\\pi x + \\alpha\\pi^2 e^{-t}\\sin\\pi x = (\\alpha\\pi^2 - 1)\\,e^{-t}\\sin\\pi x\\). At \\((0, 0.5)\\) the last factor is 1, so \\(r = 0.1\\pi^2 - 1 = -0.01304\\), printed as `-0.013`.\n\n**(b)** \\(\\alpha\\pi^2 = 1\\), so \\(\\alpha = 1/\\pi^2 \\approx 0.10132\\). With \\(\\alpha = 0.1\\) the test function is close to, but not exactly, a solution, which is why the printed residual is small but not zero.\n\n**(c)** Without `create_graph=True`, `g` is computed without a graph of its own, so `u_x` does not require grad and the second call raises an error. Higher derivatives need the first derivative to be differentiable. (The same flag is needed during training, so that the residual loss can be backpropagated into the weights.)\n\n**(d)** \\(2000 + 100 + 2\\cdot100 = 2300\\).",
+  "source": "ai",
+  "origin": "USAAIO Round 2 practice set",
+  "status": "unreviewed",
+  "added": "2026-12-21"
+}

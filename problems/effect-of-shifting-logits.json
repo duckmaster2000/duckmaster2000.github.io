@@ -1,0 +1,30 @@
+{
+  "id": "effect-of-shifting-logits",
+  "number": 1016,
+  "title": "Effect of Shifting Logits",
+  "statement": "A classifier has logits \\(z=(1,2,-1)\\). A second implementation adds the same constant 7 to every logit.\n\nProve that the softmax probabilities are unchanged by this operation. Then calculate the probability of class 2 in either implementation.",
+  "topics": [
+    "softmax and cross-entropy"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "number",
+  "answer": {
+    "parts": [
+      {
+        "label": "Probability of class 2",
+        "kind": "number",
+        "value": 0.7053845127,
+        "tolerance": 0.001
+      }
+    ]
+  },
+  "hints": [
+    "\\(e^{z_i+7}=e^7e^{z_i}\\): what happens to the common factor?"
+  ],
+  "explanation": "\\[\\frac{e^{z_i+7}}{\\sum_j e^{z_j+7}}=\\frac{e^7e^{z_i}}{e^7\\sum_j e^{z_j}}=\\frac{e^{z_i}}{\\sum_j e^{z_j}},\\]\nso the probabilities are unchanged. Then\n\\[p_2=\\frac{e^2}{e+e^2+e^{-1}}\\approx\\frac{7.389}{10.475}\\approx0.705.\\]",
+  "source": "ai",
+  "origin": "USAAIO Round 1 practice set (Easy)",
+  "status": "unreviewed",
+  "added": "2026-12-20"
+}
