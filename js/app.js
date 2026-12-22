@@ -22,6 +22,17 @@
     { type: 'problem', name: 'Problems', one: 'problem', many: 'problems', add: 'Add a problem' },
     { type: 'slide', name: 'Slides', one: 'slide', many: 'slides', add: 'Add a slide' }
   ];
+  // The Lessons tab's two parts, in order: folders chosen by the teacher, then folders anyone added.
+  var GROUPS = [
+    { key: 'curated', name: 'Curated' },
+    { key: 'public', name: 'Public' }
+  ];
+  function groupOf(folder) { return folder && folder.group === 'public' ? 'public' : 'curated'; }
+  function groupFolders(key) { return ws.folders.filter(function (f) { return groupOf(f) === key; }); }
+  // Keep ws.folders in the order shown: every Curated folder, then every Public one.
+  function orderFolders() {
+    ws.folders = GROUPS.reduce(function (all, g) { return all.concat(groupFolders(g.key)); }, []);
+  }
   function sectionOf(type) {
     for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].type === type) return SECTIONS[i];
     return null;
@@ -256,6 +267,7 @@
       var folder = {
         id: id(f.id),
         name: str(f.name, 80) || 'Untitled folder',
+        group: f.group === 'public' ? 'public' : 'curated',
         emoji: shortText(f.emoji, 16),
         image: typeof f.image === 'string' && f.image.length <= MAX_FOLDER_IMAGE && FOLDER_IMAGE.test(f.image) ? f.image : '',
         items: []
@@ -313,6 +325,9 @@
       });
     });
 
+    out.folders = GROUPS.reduce(function (all, g) {
+      return all.concat(out.folders.filter(function (f) { return f.group === g.key; }));
+    }, []);
     return out;
   }
 
@@ -348,6 +363,7 @@
   }
 
   function save() {
+    orderFolders();
     if (!storageWorks) return false;
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(ws));
@@ -502,44 +518,52 @@
     else renderFolderGrid();
   }
 
+  // The folder cards in two parts, Curated then Public, each under its title. In Developer mode each part
+  // ends with a card to add a folder to it, and its cards can be dragged or moved within it.
   function renderFolderGrid() {
     var box = $('#folder-grid');
     box.replaceChildren();
     var dev = isDev();
 
-    if (!ws.folders.length && !dev) {
-      box.append(el('p', { class: 'quiet-note grid-note' }, 'Nothing here yet.'));
-      return;
-    }
-
-    ws.folders.forEach(function (folder, fi) {
-      var count = itemCount(folder);
-      box.append(el('div', { class: 'folder-card', 'data-id': folder.id, 'data-drag': dev },
-        el('button', {
-          type: 'button',
-          class: 'folder-open',
-          'aria-label': folder.name + ', ' + count,
-          onclick: function () { showFolder(folder.id, true); }
-        },
-          folder.image
-            ? el('img', { class: 'folder-card-image', src: folder.image, alt: '', draggable: 'false' })
-            : folder.emoji && el('span', { class: 'folder-card-emoji', 'aria-hidden': 'true', text: folder.emoji }),
-          el('span', { class: 'folder-card-name', text: folder.name }),
-          el('span', { class: 'folder-card-count', text: count })
-        ),
-        dev && el('span', { class: 'tools' },
-          toolButton('+', 'Add to “' + folder.name + '”', function () { openItemDialog(null, folder.id); }),
-          toolButton('Edit', 'Rename or delete “' + folder.name + '”', function () { openFolderDialog(folder.id); }),
-          toolButton('←', 'Move “' + folder.name + '” earlier', function () { moveFolder(fi, -1); }, fi === 0),
-          toolButton('→', 'Move “' + folder.name + '” later', function () { moveFolder(fi, 1); }, fi === ws.folders.length - 1)
-        )
+    GROUPS.forEach(function (group) {
+      var folders = groupFolders(group.key);
+      var grid = el('div', { class: 'folder-grid', 'data-group': group.key });
+      folders.forEach(function (folder, fi) {
+        var count = itemCount(folder);
+        grid.append(el('div', { class: 'folder-card', 'data-id': folder.id, 'data-drag': dev },
+          el('button', {
+            type: 'button',
+            class: 'folder-open',
+            'aria-label': folder.name + ', ' + count,
+            onclick: function () { showFolder(folder.id, true); }
+          },
+            folder.image
+              ? el('img', { class: 'folder-card-image', src: folder.image, alt: '', draggable: 'false' })
+              : folder.emoji && el('span', { class: 'folder-card-emoji', 'aria-hidden': 'true', text: folder.emoji }),
+            el('span', { class: 'folder-card-name', text: folder.name }),
+            el('span', { class: 'folder-card-count', text: count })
+          ),
+          dev && el('span', { class: 'tools' },
+            toolButton('+', 'Add to “' + folder.name + '”', function () { openItemDialog(null, folder.id); }),
+            toolButton('Edit', 'Rename, move or delete “' + folder.name + '”', function () { openFolderDialog(folder.id); }),
+            toolButton('←', 'Move “' + folder.name + '” earlier', function () { moveFolder(folder.id, -1); }, fi === 0),
+            toolButton('→', 'Move “' + folder.name + '” later', function () { moveFolder(folder.id, 1); }, fi === folders.length - 1)
+          )
+        ));
+      });
+      if (dev) {
+        grid.append(el('button', {
+          type: 'button', class: 'folder-new',
+          onclick: function () { openFolderDialog(null, group.key); }
+        }, el('span', { 'aria-hidden': 'true', class: 'plus', text: '+' }), 'New ' + group.name.toLowerCase() + ' folder'));
+      }
+      var titleId = 'folder-group-' + group.key;
+      box.append(el('section', { class: 'folder-group', 'aria-labelledby': titleId },
+        el('h2', { class: 'folder-group-title', id: titleId, text: group.name }),
+        folders.length || dev ? grid : el('p', { class: 'quiet-note grid-note', text: 'Nothing here yet.' })
       ));
+      if (dev) sortable(grid, true, function (ids) { reorderGroup(group.key, ids); });
     });
-
-    if (dev) {
-      box.append(el('button', { type: 'button', class: 'folder-new', onclick: function () { openFolderDialog(null); } },
-        el('span', { 'aria-hidden': 'true', class: 'plus', text: '+' }), 'New folder'));
-    }
   }
 
   function renderFolderView(folder) {
@@ -659,7 +683,7 @@
     openId = null;
     renderOutline();
     renderViewer();
-    var card = was && document.querySelector('#folder-grid .folder-card:nth-child(' + (ws.folders.findIndex(function (f) { return f.id === was; }) + 1) + ') .folder-open');
+    var card = was && document.querySelector('#folder-grid .folder-card[data-id="' + was + '"] .folder-open');
     if (card) card.focus({ preventScroll: true });
   }
 
@@ -1016,19 +1040,25 @@
     }
   }
 
-  function moveFolder(index, dir) {
-    var j = index + dir;
-    if (j < 0 || j >= ws.folders.length) return;
-    var ids = ws.folders.map(function (f) { return f.id; });
-    ids.splice(j, 0, ids.splice(index, 1)[0]);
-    reorderFolders(ids);
+  // ← or → on a card: earlier or later within its part (Curated or Public).
+  function moveFolder(folderId, dir) {
+    var folder = findFolder(folderId);
+    if (!folder) return;
+    var ids = groupFolders(groupOf(folder)).map(function (f) { return f.id; });
+    var i = ids.indexOf(folderId);
+    var j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    ids.splice(j, 0, ids.splice(i, 1)[0]);
+    reorderGroup(groupOf(folder), ids);
   }
 
-  // The folders in a new order: ids, every folder's, from a drag or the ← → buttons.
-  function reorderFolders(ids) {
-    var next = ids.map(findFolder).filter(Boolean);
-    if (next.length !== ws.folders.length) return;
-    ws.folders = next;
+  // One part's folders in a new order: ids, every folder of that part, from a drag or the ← → buttons.
+  function reorderGroup(key, ids) {
+    var mine = groupFolders(key);
+    var next = ids.map(findFolder).filter(function (f) { return f && groupOf(f) === key; });
+    if (next.length !== mine.length) return;
+    var others = ws.folders.filter(function (f) { return groupOf(f) !== key; });
+    ws.folders = others.concat(next);   // save() puts the parts back in order
     save();
     renderOutline();
     renderViewer();
@@ -1605,7 +1635,7 @@
       var backup = JSON.stringify(ws);
       var folder;
       if (folderValue === '__new') {
-        folder = { id: uid(), name: newFolderName.slice(0, 80), items: [] };
+        folder = { id: uid(), name: newFolderName.slice(0, 80), group: 'curated', items: [] };
         ws.folders.push(folder);
       } else {
         folder = findFolder(folderValue) || ws.folders[0];
@@ -1676,7 +1706,8 @@
     $('#folder-image-current img').src = src || '';
   }
 
-  function openFolderDialog(folderId) {
+  // group: for a new folder, the part it goes in ('curated' or 'public'); an existing folder keeps its own.
+  function openFolderDialog(folderId, group) {
     var folder = folderId ? findFolder(folderId) : null;
     editingFolderId = folder ? folder.id : null;
     folderImageRemoved = false;
@@ -1686,6 +1717,8 @@
     $('#folder-delete').hidden = !folder;
     field(folderForm, 'name').value = folder ? folder.name : '';
     field(folderForm, 'emoji').value = folder ? folder.emoji : '';
+    var chosen = folder ? groupOf(folder) : (group === 'public' ? 'public' : 'curated');
+    folderForm.querySelectorAll('input[name=group]').forEach(function (r) { r.checked = r.value === chosen; });
     showFolderImage(folder && folder.image);
     openDialog(folderDialog);
   }
@@ -1745,6 +1778,8 @@
     var name = field(folderForm, 'name').value.trim();
     if (!name) { showError(folderForm, 'Give the folder a name.'); return; }
     var emoji = shortText(field(folderForm, 'emoji').value, 16);
+    var checked = folderForm.querySelector('input[name=group]:checked');
+    var group = checked && checked.value === 'public' ? 'public' : 'curated';
     var file = field(folderForm, 'image').files[0];
     var editing = editingFolderId;
     showError(folderForm, '');
@@ -1754,9 +1789,13 @@
       var backup = JSON.stringify(ws);
       var folder = editing ? findFolder(editing) : null;
       if (!folder) {
-        folder = { id: uid(), name: '', emoji: '', image: '', items: [] };
+        folder = { id: uid(), name: '', group: group, emoji: '', image: '', items: [] };
         ws.folders.push(folder);
+      } else if (groupOf(folder) !== group) {
+        // moved to the other part: it goes at the end of it
+        ws.folders = ws.folders.filter(function (f) { return f !== folder; }).concat(folder);
       }
+      folder.group = group;
       folder.name = name.slice(0, 80);
       folder.emoji = emoji;
       if (image) folder.image = image;
@@ -2046,6 +2085,5 @@
   if (history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) {
     openId = history.state.prepFolder;
   }
-  sortable($('#folder-grid'), true, reorderFolders);
   renderAll();
 })();

@@ -169,7 +169,8 @@
                 </div>
             </div>
             <!-- Every folder as a card; clicking one opens it -->
-            <div id="folder-grid" class="folder-grid"></div>
+            <!-- The folder cards in two parts, Curated then Public -->
+            <div id="folder-grid" class="folder-groups"></div>
             <!-- One folder open: its six types as a list, or its items and the one being shown -->
             <div id="folder-view" hidden>
                 <div id="folder-bar" class="folder-bar"></div>
@@ -320,6 +321,11 @@
                 <span class="field-label">Name</span>
                 <input name="name" type="text" maxlength="80" autocomplete="off" autofocus>
             </label>
+            <fieldset class="type-picker">
+                <legend class="field-label">Section</legend>
+                <label><input type="radio" name="group" value="curated" checked><span>Curated</span></label>
+                <label><input type="radio" name="group" value="public"><span>Public</span></label>
+            </fieldset>
             <label class="field">
                 <span class="field-label">Emoji <em>optional</em></span>
                 <input name="emoji" type="text" maxlength="16" autocomplete="off" placeholder="Type or paste an emoji">
