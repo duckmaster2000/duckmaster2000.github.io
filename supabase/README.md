@@ -45,6 +45,13 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
   password. Email and password changes ask for the current password.
 - **Individual** → *My lessons* / *My teaching materials*: **+ Public** puts a copy of one of your folders in
   Public of the Lessons / Teaching tab at once; **Suggest to Curated** sends it to the moderators.
+- **Problemset** → *Curated* (the class folders, and folders the moderators accepted) has **Suggest to add**:
+  a message to the moderators, with one of your folders if you like (anyone; anonymously without an account).
+  *Public* has **+ Add to Public**: anyone signed in adds a folder of bank problems at once, under their
+  username. (After updating to this, run `schema.sql` again: that lets the database take Problemset folders
+  and suggestions.)
+- **Lessons** and **Teaching** have no *New folder* in Developer mode: new folders come in through suggestions
+  or **+ Public** from the Individual tab. **Individual** adds them with **+ Lesson** and **+ Teaching Material**.
 - **Lessons** and **Teaching**: *Suggest a change* (to Curated) and *Suggest a lesson* / *Suggest teaching
   material* (for Curated or Public) send a message, with one of your folders if you like, to the moderators.
 - **Moderators** see a count on their account button; *Suggestions* in its menu lists what is waiting.

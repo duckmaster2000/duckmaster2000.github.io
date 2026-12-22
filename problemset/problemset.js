@@ -4,11 +4,14 @@
 //   ?p=1001                problem 1001's page (your own problems: ?p=<id>)
 //   ?folder=c-<id>         a class folder (problemset/folders.json, the same for everyone)
 //   ?folder=m-<id>         one of your own folders (kept in this browser)
+//   ?folder=s-<id>         a folder shared with everyone (accounts, js/account.js): Curated or Public
 //   ?all  [&round=&topic=&level=&type=&q=&unsolved=1]   the whole bank, filtered
 //   ?lecture=<slug>        the problems attached to a lecture, by section, then related ones  (#s<section>)
 //   ?set=<id>,<id>&title=  a given list, such as the problems missed in a test
 //   ?p=1001&embed=1        only the problem, inside a lesson on the Lessons tab (js/app.js)
 //
+// The folders come in two parts. Curated: the class folders, and folders the moderators accepted; anyone can
+// suggest one ("Suggest to add"). Public: folders people with an account added themselves ("+ Add to Public").
 // Anyone can make folders and write problems of their own; they stay in this browser.  A teacher signed in on
 // the Teacher page can also change the class folders, the bank and which problems a lecture has: those changes
 // are commits to the repository.
@@ -40,6 +43,10 @@ let teacherChecked = false;
 const cards = new Map();       // what has been typed and shown on each problem: id -> state
 let showAllRelated = false;
 let listShown = null;          // the list on screen: {url, title, ids}
+const ACCOUNT = window.PREP_ACCOUNT || { configured: false };
+let shared = [];               // folders shared with everyone: [{id, name, problems, shelf, owner, author}]
+let sharedState = 'idle';      // 'idle' | 'loading' | 'ok' | 'failed'
+const PROBLEM_REF = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
 // ------------------------------------------------------------------------------------------- storage
 const store = {
@@ -144,6 +151,7 @@ function findFolder(ref) {
   const id = String(ref || '').slice(2);
   if (kind === 'c-') { const f = classFolders.find(x => x.id === id); return f && { folder: f, kind: 'class', ref }; }
   if (kind === 'm-') { const f = ws.folders.find(x => x.id === id); return f && { folder: f, kind: 'mine', ref }; }
+  if (kind === 's-') { const f = shared.find(x => x.id === id); return f && { folder: f, kind: 'shared', ref }; }
   return null;
 }
 
@@ -210,9 +218,19 @@ function tool(label, title, act, data = {}, disabled = false) {
 
 // --------------------------------------------------------------------------------------------- home
 function folderCard(f, kind, i, list) {
-  const ref = `${kind === 'class' ? 'c' : 'm'}-${f.id}`;
+  const ref = `${kind === 'class' ? 'c' : kind === 'shared' ? 's' : 'm'}-${f.id}`;
   const titles = f.problems.map(get).filter(Boolean).map(p => p.title);
   const editable = folderEditable(kind);
+  if (kind === 'shared') {
+    return `<div class="folder-card is-shared">
+      <a class="folder-open" href="?folder=${esc(ref)}" data-nav>
+        <span class="folder-card-name">${esc(f.name)}</span>
+        <span class="folder-card-count">${esc(countLine(f.problems.filter(get)))}${f.author ? ` · @${esc(f.author)}` : ''}</span>
+        ${titles.length ? `<span class="folder-card-items" aria-hidden="true">${titles.slice(0, 3).map(t => `<span>${esc(t)}</span>`).join('')}${titles.length > 3 ? `<span class="more">and ${titles.length - 3} more</span>` : ''}</span>` : ''}
+      </a>
+      ${editing && canRemove(f) ? `<span class="tools">${tool('Remove', `Take “${f.name}” down`, 'remove-shared', { ref })}</span>` : ''}
+    </div>`;
+  }
   return `<div class="folder-card">
       <a class="folder-open" href="?folder=${esc(ref)}" data-nav>
         <span class="folder-card-name">${esc(f.name)}</span>
@@ -253,9 +271,34 @@ function homeView() {
           <span class="folder-card-items" aria-hidden="true"><span>${plural(allTopics(all).length, 'topic')}</span><span>Search and filter by round, topic, level and type</span></span>
         </a>
       </div>
-      ${classFolders.map((f, i) => folderCard(f, 'class', i, classFolders)).join('')}
-      ${canEditClass() ? '<button type="button" class="folder-new" data-act="folder-dialog" data-kind="class"><span class="plus" aria-hidden="true">+</span>New class folder</button>' : ''}
     </div>
+    <section class="ps-shelf" aria-labelledby="shelf-curated">
+      <div class="ps-shelf-head">
+        <h2 class="ps-sub" id="shelf-curated">Curated</h2>
+        <button type="button" class="btn-quiet bordered" data-act="suggest">Suggest to add</button>
+      </div>
+      ${(() => {
+        const extra = sharedIn('curated');
+        const cards = classFolders.map((f, i) => folderCard(f, 'class', i, classFolders)).join('') + extra.map(f => folderCard(f, 'shared')).join('');
+        const tile = canEditClass() ? '<button type="button" class="folder-new" data-act="folder-dialog" data-kind="class"><span class="plus" aria-hidden="true">+</span>New class folder</button>' : '';
+        return cards || tile ? `<div class="folder-grid">${cards}${tile}</div>` : '<p class="ps-quiet">Nothing here yet.</p>';
+      })()}
+    </section>
+    <section class="ps-shelf" aria-labelledby="shelf-public">
+      <div class="ps-shelf-head">
+        <h2 class="ps-sub" id="shelf-public">Public</h2>
+        <button type="button" class="btn-quiet bordered" data-act="add-public">+ Add to Public</button>
+      </div>
+      ${(() => {
+        const pub = sharedIn('public');
+        if (pub.length) return `<div class="folder-grid">${pub.map(f => folderCard(f, 'shared')).join('')}</div>`;
+        const why = !ACCOUNT.configured ? 'Folders shared by anyone will show here once accounts are set up on this site.'
+          : sharedState === 'loading' || sharedState === 'idle' ? 'Loading…'
+          : sharedState === 'failed' ? 'The shared folders couldn’t be loaded. Check your connection, then reload the page.'
+          : 'Nothing here yet. Add the first folder.';
+        return `<p class="ps-quiet">${esc(why)}</p>`;
+      })()}
+    </section>
     <h2 class="ps-sub">Your folders</h2>
     ${mine.length || editing ? `<div class="folder-grid">
       ${mine.map((f, i) => folderCard(f, 'mine', i, mine)).join('')}
@@ -306,15 +349,21 @@ function probTable(list, ctx = {}) {
 function folderView(ref) {
   const found = findFolder(ref);
   if (!found) {
-    return `<a class="back-link" href="./" data-nav>← Problemset</a><p class="notice">There is no such folder here. It may have been renamed, or made in another browser.</p>`;
+    if (String(ref).startsWith('s-') && (sharedState === 'idle' || sharedState === 'loading')) {
+      return `<a class="back-link" href="./" data-nav>← Problemset</a><p class="ps-quiet">Loading…</p>`;
+    }
+    return `<a class="back-link" href="./" data-nav>← Problemset</a><p class="notice">There is no such folder here. It may have been renamed, taken down, or made in another browser.</p>`;
   }
   const { folder, kind } = found;
   document.title = `${folder.name} · Problemset`;
   const list = folder.problems.map(get).filter(Boolean);
   const editable = folderEditable(kind);
   listShown = { title: folder.name, ids: list.map(p => p.id) };
-  return `${titleRow(esc(folder.name), `${esc(countLine(list.map(p => p.id)))}${kind === 'class' ? '' : ' · yours'}`,
-      `${editable ? `<button type="button" class="btn-quiet" data-act="folder-dialog" data-ref="${esc(ref)}">Rename or delete</button>
+  const whose = kind === 'class' ? '' : kind === 'shared'
+    ? ` · ${folder.shelf === 'curated' ? 'Curated' : 'Public'}${folder.author ? `, from @${esc(folder.author)}` : ''}` : ' · yours';
+  return `${titleRow(esc(folder.name), `${esc(countLine(list.map(p => p.id)))}${whose}`,
+      `${kind === 'shared' && canRemove(folder) ? `<button type="button" class="btn-quiet" data-act="remove-shared" data-ref="${esc(ref)}">Take down</button>` : ''}
+      ${editable ? `<button type="button" class="btn-quiet" data-act="folder-dialog" data-ref="${esc(ref)}">Rename or delete</button>
       <button type="button" class="btn-quiet bordered" data-act="add" data-ref="${esc(ref)}">Add problems</button>` : ''}
       ${list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), folder.name))}">Test yourself</a>` : ''}`)}
     ${list.length ? probTable(list, { ref, editable }) : `<p class="ps-quiet">${editable ? 'Empty. Use “Add problems”.' : 'This folder is empty.'}</p>`}`;
@@ -713,6 +762,172 @@ function folderDialog(ref, kind) {
       });
     }
   });
+}
+
+// ----------------------------------------------------------------------- Curated and Public (accounts)
+const sharedIn = shelf => shared.filter(f => f.shelf === shelf);
+const canRemove = f => !!(ACCOUNT.user && (f.owner === ACCOUNT.user.id || ACCOUNT.moderator));
+
+// The folders shared with everyone, from the account service. Only problems of the bank are kept: a folder
+// names them by id, and a problem written in someone's browser has no page for anyone else.
+async function loadShared() {
+  if (!ACCOUNT.configured || embed) return;
+  sharedState = 'loading';
+  try {
+    const rows = await ACCOUNT.listShared('problemset');
+    shared = rows.filter(r => r && r.folder && typeof r.folder.name === 'string').map(r => ({
+      id: String(r.id),
+      name: r.folder.name.slice(0, 80) || 'Untitled folder',
+      problems: (Array.isArray(r.folder.problems) ? r.folder.problems : []).filter(x => typeof x === 'string' && PROBLEM_REF.test(x)),
+      shelf: r.shelf === 'curated' ? 'curated' : 'public',
+      owner: r.owner || null,
+      author: r.author || '',
+    }));
+    sharedState = 'ok';
+  } catch {
+    sharedState = 'failed';
+  }
+  const q = new URLSearchParams(location.search);
+  if (!q.has('p') && !q.has('lecture') && !q.has('set') && !q.has('all')) render();   // pages that show them
+}
+
+// What of a folder can be shared: its problems from the bank, in order.
+function bankOnly(ids) {
+  const kept = ids.filter(id => bank.has(id));
+  return { kept, left: ids.length - kept.length };
+}
+
+function message(d, text, kind = 'bad') {
+  const m = d.querySelector('.dialog-msg');
+  m.textContent = text;
+  m.className = `message dialog-msg ${kind}`;
+  m.hidden = !text;
+}
+
+// Curated: a message to the moderators, with one of your folders if you like. Without an account it goes
+// anonymously.
+function suggestDialog() {
+  if (!ACCOUNT.configured) { flash('Accounts aren’t set up on this site yet, so suggestions can’t be sent.', 'bad'); return; }
+  const mine = ws.folders.filter(f => f.problems.length);
+  dialog(`<form class="dialog-body" id="suggest-form">
+      <h2 id="dialog-title">Suggest a folder for Curated</h2>
+      <p class="help">The moderators read every suggestion. ${ACCOUNT.user ? 'It goes with your name.' : 'You aren’t signed in, so it goes anonymously and they can’t reply.'}</p>
+      <label class="field"><span>Your folder <em>optional</em></span>
+        <select name="folder"><option value="">None, just a message</option>${mine.map(f => `<option value="${esc(f.id)}">${esc(f.name)} (${plural(f.problems.length, 'problem')})</option>`).join('')}</select>
+      </label>
+      <label class="field"><span>Message</span><textarea name="message" rows="4" maxlength="4000" placeholder="What should be added, and why?"></textarea></label>
+      <p class="message dialog-msg" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn-quiet" data-close>Cancel</button>
+        <button type="submit" class="btn">Send</button>
+      </div>
+    </form>`, d => {
+    d.querySelector('#suggest-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const form = e.target;
+      const f = ws.folders.find(x => x.id === form.folder.value);
+      const text = form.message.value.trim();
+      if (!f && !text) { message(d, 'Write a message, or choose one of your folders.'); return; }
+      let folder = null;
+      let note = '';
+      if (f) {
+        const { kept, left } = bankOnly(f.problems);
+        if (!kept.length) { message(d, 'That folder has only problems you wrote, and those stay in this browser. Choose another, or describe it in the message.'); return; }
+        folder = { name: f.name, problems: kept };
+        if (left) note = ` ${plural(left, 'problem')} you wrote ${left === 1 ? 'was' : 'were'} left out: they stay in this browser.`;
+      }
+      const button = form.querySelector('[type=submit]');
+      button.disabled = true;
+      button.textContent = 'Sending…';
+      try {
+        await ACCOUNT.suggest({ kind: 'curated', space: 'problemset', target: '', folder, message: text });
+        closeDialog();
+        flash(`Sent to the moderators.${note}`, 'good');
+      } catch (err) {
+        message(d, err.message);
+        button.disabled = false;
+        button.textContent = 'Send';
+      }
+    });
+  });
+}
+
+// Public: a folder for everyone, at once, under your username. Needs an account.
+function publicDialog() {
+  if (!ACCOUNT.configured) { flash('Accounts aren’t set up on this site yet, so nothing can be shared.', 'bad'); return; }
+  if (!ACCOUNT.user) {
+    if (ACCOUNT.signIn) ACCOUNT.signIn('Sign in to add a folder to Public: it shows there with your username.');
+    return;
+  }
+  const mine = ws.folders.filter(f => f.problems.some(id => bank.has(id)));
+  dialog(`<div class="dialog-body wide">
+      <h2 id="dialog-title">Add a folder to Public</h2>
+      <p class="help">Everyone sees it at once, with your username. Only problems from the bank can be shared.</p>
+      <label class="field"><span>Name</span><input id="pub-name" type="text" maxlength="80" required autofocus></label>
+      ${mine.length ? `<label class="field"><span>Start from one of your folders <em>optional</em></span>
+        <select id="pub-from"><option value="">None</option>${mine.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select>
+      </label>` : ''}
+      <div class="picker"></div>
+      <p class="message dialog-msg" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn-quiet" data-close>Cancel</button>
+        <button type="button" class="btn" id="pub-add" disabled>Add to Public</button>
+      </div>
+    </div>`, d => {
+    const button = d.querySelector('#pub-add');
+    const name = d.querySelector('#pub-name');
+    const sync = () => {
+      button.disabled = !chosen.size || !name.value.trim();
+      button.textContent = chosen.size ? `Add ${plural(chosen.size, 'problem')} to Public` : 'Add to Public';
+    };
+    const chosen = picker(d, [...bank.values()].sort(byNumber), new Set(), sync);
+    name.addEventListener('input', sync);
+    const from = d.querySelector('#pub-from');
+    if (from) {
+      from.addEventListener('change', () => {
+        const f = ws.folders.find(x => x.id === from.value);
+        chosen.clear();
+        if (f) {
+          bankOnly(f.problems).kept.forEach(id => chosen.add(id));
+          if (!name.value.trim()) name.value = f.name;
+        }
+        d.querySelector('.pick-q').dispatchEvent(new Event('input'));   // redraw the ticks
+        sync();
+      });
+    }
+    button.addEventListener('click', async () => {
+      const value = name.value.trim();
+      if (!value || !chosen.size) return;
+      const problems = [...bank.values()].sort(byNumber).map(p => p.id).filter(id => chosen.has(id));
+      button.disabled = true;
+      button.textContent = 'Adding…';
+      try {
+        await ACCOUNT.publish('problemset', { name: value.slice(0, 80), problems });
+        closeDialog();
+        flash(`Added “${value}” to Public.`, 'good');
+        await loadShared();
+      } catch (err) {
+        message(d, err.message);
+        sync();
+      }
+    });
+  });
+}
+
+async function removeShared(ref, button) {
+  const found = findFolder(ref);
+  if (!found || found.kind !== 'shared') return;
+  if (!window.confirm(`Take “${found.folder.name}” down? It disappears for everyone.`)) return;
+  if (button) button.disabled = true;
+  try {
+    await ACCOUNT.removeShared(found.folder.id);
+    if (new URLSearchParams(location.search).get('folder') === ref) nav('');
+    flash(`Took “${found.folder.name}” down.`, 'good');
+  } catch (err) {
+    flash(err.message, 'bad');
+    if (button) button.disabled = false;
+  }
+  await loadShared();
 }
 
 // False when the browser wouldn't keep the change (class folders are kept until they are published).
@@ -1208,6 +1423,9 @@ function wire() {
       showAllRelated = true;
       render();
     } else if (act === 'folder-dialog') folderDialog(ref || null, b.dataset.kind);
+    else if (act === 'suggest') suggestDialog();
+    else if (act === 'add-public') publicDialog();
+    else if (act === 'remove-shared') removeShared(ref, b);
     else if (act === 'add') addDialog(ref);
     else if (act === 'add-to') addToDialog(id, b.dataset.only === 'folders');
     else if (act === 'lecture-dialog') lectureDialog([id]);
@@ -1312,6 +1530,11 @@ async function start() {
   published = JSON.parse(JSON.stringify(classFolders));
   wire();
   await render();
+  // Signed in or out, or a folder shared or taken down: the shared folders again.
+  if (ACCOUNT.configured && ACCOUNT.on) {
+    ACCOUNT.on(what => { if (what === 'auth' || what === 'shared') loadShared(); });
+    loadShared();
+  }
   if (editing) { await findTeacher(); render(); }
 }
 

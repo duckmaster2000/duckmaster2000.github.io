@@ -15,13 +15,13 @@ Deno.serve(async (req) => {
   const { data: mods, error } = await db.from('moderators').select('email');
   if (error || !mods?.length) return new Response('no moderators', { status: 200 });
 
-  const space = s.space === 'teaching' ? 'Teaching' : 'Lessons';
+  const space = s.space === 'teaching' ? 'Teaching' : s.space === 'problemset' ? 'Problemset' : 'Lessons';
   // sent without an account: no name, username or email
   const who = s.author ? `${s.author_name} (@${s.author_username}, ${s.author_email})` : 'Someone without an account';
   const lines = [
     `${who} suggested ${KIND[s.kind] ?? s.kind} in ${space}.`,
     s.target ? `Folder: ${s.target}` : '',
-    s.folder ? `Their folder: ${s.folder.name} (${(s.folder.items ?? []).length} items)` : '',
+    s.folder ? `Their folder: ${s.folder.name} (${s.folder.problems ? `${s.folder.problems.length} problems` : `${(s.folder.items ?? []).length} items`})` : '',
     s.message ? `\n${s.message}` : '',
     `\nAccept or decline it on the site: sign in, open the account button (top right), then Suggestions.\n${Deno.env.get('SITE_URL') ?? ''}`
   ].filter(Boolean);

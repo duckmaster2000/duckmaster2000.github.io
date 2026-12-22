@@ -852,3 +852,16 @@ input[type="search"] { padding: 6px 10px; }
   .md pre.code { background: #fff; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* Curated and Public: a title with its action beside it, then the folders */
+.ps-shelf { margin-top: 36px; }
+.ps-shelf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ps-shelf-head .ps-sub { margin: 0; }
+.folder-card.is-shared .folder-card-count { color: var(--muted); }
