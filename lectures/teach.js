@@ -392,9 +392,12 @@ async function showProblems(row, lec) {
   extra.innerHTML = '<td colspan="4" class="edit-cell"><div class="edit-box"><p class="help" style="margin: 0 0 12px">Loading the problem bank…</p></div></td>';
   row.after(extra);
   let bank;
+  let current;
   let beats = [];
   try {
-    bank = await bankProblems();
+    // the list as it is on GitHub now, not as at the last Refresh: problems attached since (from the Problemset
+    // or Lessons tab) are in it, so Save doesn't take them out
+    [bank, current] = await Promise.all([bankProblems(), freshMeta(lec)]);
   } catch (e) {
     extra.querySelector('.edit-box').innerHTML = `<p class="message bad" style="margin: 0 0 12px">${esc(e.message)}</p>`;
     return;
@@ -404,9 +407,11 @@ async function showProblems(row, lec) {
     if (man) beats = man.beats || [];
   } catch { /* not rendered yet: problems can still go with the whole lecture */ }
   if (!extra.isConnected) return;
-  let list = (Array.isArray(lec.meta.problems) ? lec.meta.problems : [])
+  const problemList = meta => (Array.isArray(meta.problems) ? meta.problems : [])
     .map(x => (typeof x === 'string' ? { id: x, section: null } : { id: x && x.id, section: Number.isInteger(x && x.section) ? x.section : null }))
     .filter(x => typeof x.id === 'string');
+  let list = problemList(current);
+  const opened = JSON.stringify(list);
   const topics = allTopics([...bank.values()]);
   extra.querySelector('td').innerHTML = `<div class="edit-box attach">
     <p class="help" style="margin: 0 0 12px">Students see these on the <a href="../problemset/?lecture=${encodeURIComponent(lec.slug)}">Problemset tab</a>, and in the player at the end of the section each one is pinned to. To write new problems, use the Problemset tab in Edit mode.${beats.length ? '' : ' Sections can be chosen once the lecture has been rendered.'}</p>
@@ -477,7 +482,13 @@ async function showProblems(row, lec) {
     if (b.dataset.act !== 'save-problems') return;
     b.disabled = true;
     try {
-      const meta = { ...(await freshMeta(lec)), problems: list.map(x => ({ id: x.id, section: x.section })) };
+      const fresh = await freshMeta(lec);
+      if (JSON.stringify(problemList(fresh)) !== opened) {
+        say('lec-msg', 'This lecture’s problems were changed on GitHub since you opened them (from the Problemset or Lessons tab, or by another teacher), so yours were not saved. Press Cancel, then open Problems again to see the new list.', 'bad');
+        b.disabled = false;
+        return;
+      }
+      const meta = { ...fresh, problems: list.map(x => ({ id: x.id, section: x.section })) };
       const made = await gh.commit(BRANCH, new Map([[`${LECTURES_DIR}/${lec.slug}/meta.json`, JSON.stringify(meta, null, 2) + '\n']]),
         `Practice problems for: ${meta.title || lec.slug}`);
       closeExtraRows();

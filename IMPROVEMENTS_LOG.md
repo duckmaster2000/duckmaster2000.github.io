@@ -934,6 +934,22 @@ not be fixed. This file stays in the repository; the website build leaves it out
     and the Teacher page (29, with the export the desktop app imports), upload (40), sign-in (41), double-click
     (45), stuck-run (46), double-delete (47), file-pick, player, Lessons, blocked-storage and sideways-scroll and
     console suites pass at 1280 and 390.
+109. **Teacher page, Problems could take out problems attached since the page was opened (loop round 49):** the
+    Problems editor started from the list read at the last Refresh, and Save wrote that list back, so a problem
+    attached in the meantime from the Problemset or Lessons tab (or by another teacher) was taken out of the lecture
+    without a word. Problems now opens with the list on GitHub at that moment, and Save checks it again: if it has
+    changed while the editor was open, nothing is saved and the page says "This lecture’s problems were changed on
+    GitHub since you opened them (…), so yours were not saved. Press Cancel, then open Problems again to see the new
+    list." If GitHub can't be reached when Problems opens, it says so. New Chrome check (3 checks: a problem
+    attached on GitHub after the page opened is shown and kept by Save; a change made while the editor is open is
+    not saved over; a dropped connection), failing on the old code. The build tests, the lecture-file, GitHub and
+    problem checks, and the Teacher page (29), upload (40), sign-in (41), double-click (45), stuck-run (46),
+    double-delete (47), export (48), file-pick, player, Lessons, blocked-storage and sideways-scroll and console
+    suites pass at 1280 and 390. In the full run, three suites at 1280 (file-pick, Lessons and blocked-storage)
+    failed once with "tailwind is not defined", the styling script the pages load from the internet not arriving;
+    none of them touches the changed code, and all three passed when run again. Not fixed: Edit has the same
+    weakness for a lecture's title, author, description, quality and "on the website": it starts from the last
+    Refresh and saves those fields, so a title changed on GitHub since would be put back.
 
 ## Ideas for bigger or visible changes (not made)
 
