@@ -815,6 +815,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     suites, lesson-problem, Lessons, theme, header-tab and sideways-scroll and console suites pass at 1280 and 390.
     Left: the mock test's results read the manifests on their own, once, to link each topic to the section that
     teaches it; after a failure there they link to the lecture's start.
+99. **A mock test's results get their section links after the website fails once (loop round 39):** the results link
+    each weak topic to the lecture section that teaches it ("Watch “Closed form”"), from the lecture's manifest.
+    They read the manifests with their own copy of the code, once a page, so after a failure (offline, an error 503)
+    every such link went to the lecture's start until a reload (left in 98). They now use the shared code from 98
+    and ask again for the manifests not had yet whenever the results are drawn again (marking a written answer,
+    coming back to them), so the links point to the sections once the website answers. New Chrome check (2 checks:
+    "Watch the lecture" while the website fails, then the section after marking an answer), failing on the old code.
+    The build tests, the lecture-file, GitHub and problem checks, and the Problemset and mock-test suite (42), the
+    manifest, lecture-page, list-from-a-link, storage, progress, rounds, lesson-problem, practice-list, Lessons,
+    theme, header-tab and sideways-scroll and console suites pass at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 
