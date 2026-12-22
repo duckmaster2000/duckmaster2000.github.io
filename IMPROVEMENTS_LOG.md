@@ -716,6 +716,25 @@ not be fixed. This file stays in the repository; the website build leaves it out
     Model builder, Lessons, Problemset rounds, Teacher page and sideways-scroll and console suites pass at 1280
     and 390. Every-10-rounds merge check: loop-improvements (674d69f) still merge-trees cleanly onto main
     (f2214d9, unchanged since round 20); no conflicts.
+91. **The Problemset no longer says "Added" or "Saved" over the warning that nothing was kept (loop round 31):**
+    when the browser wouldn't store a change to your folders or problems (storage full or switched off), the
+    page showed "This browser would not save the change" and at once covered it with the plain message:
+    "Added to “Mine”.", "Took … out of this folder.", "Deleted …", or "Saved “…” in this browser." for a problem
+    that wasn't saved; deleting a folder from its own page lost the warning entirely. Those messages now carry
+    the warning (and are shown as a problem), and a problem written but not kept says "“…” is on this page, but
+    this browser would not save the change (…)". A teacher's publish or delete on GitHub that changes nothing
+    in this browser keeps its plain message. New Chrome check (4 checks: add to a folder and to a new folder,
+    take out, delete a folder, write a problem, each with storage full, then with storage working), failing on
+    the old code. The build tests, the lecture-file, GitHub and problem checks, and the progress, storage,
+    lesson-problem, theme, header-tab, Problemset rounds and sideways-scroll and console suites pass at 1280
+    and 390. Not fixed:
+    - Two older broad Problemset suites (the Problemset and mock-test suite, and the Lessons tab's practice
+      list) stop at their first checks since the bank grew from 60 problems and 3 class folders to 143 and
+      many more, as the rounds suite did (89); they test nothing until rewritten to read the bank.
+    - At 390 wide in Edit mode, a folder of yours holding both a bank problem and one of your own problems is
+      9px wider than the window (its tools column, "↑↓ Edit Remove", is 148px), so the page scrolls sideways a
+      little. Fixing it changes the table's layout (letting the tools wrap, or a narrower column), so it is
+      left for a layout change.
 
 ## Ideas for bigger or visible changes (not made)
 

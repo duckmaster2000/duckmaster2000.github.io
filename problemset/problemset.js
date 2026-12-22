@@ -73,8 +73,18 @@ function loadWorkspace() {
   return out;
 }
 
+const NOT_SAVED = 'This browser would not save the change (its storage is full or switched off).';
+
+// False when the browser wouldn't keep it; the warning is shown at once.
 function saveWorkspace() {
-  if (!store.set(WS_KEY, JSON.stringify(ws))) flash('This browser would not save the change (its storage is full or switched off).', 'bad');
+  if (store.set(WS_KEY, JSON.stringify(ws))) return true;
+  flash(NOT_SAVED, 'bad');
+  return false;
+}
+
+// The message after a change, which must not cover the warning when the browser didn't keep the change.
+function flashSaved(kept, text, kind = 'good') {
+  flash(kept ? text : `${text} ${NOT_SAVED}`, kept ? kind : 'bad');
 }
 
 // ws.mine is a plain object: an id from the address such as "toString" must not find its built-in methods
@@ -695,19 +705,21 @@ function folderDialog(ref, kind) {
         }
         const list = found.kind === 'class' ? classFolders : ws.folders;
         list.splice(list.indexOf(found.folder), 1);
-        changed(found.kind);
+        const kept = changed(found.kind);
         closeDialog();
         if (new URLSearchParams(location.search).get('folder') === ref) nav('');
         else render();
-        flash(`Deleted “${name}”. Its problems are still in the bank.`);
+        flashSaved(kept, `Deleted “${name}”. Its problems are still in the bank.`, '');
       });
     }
   });
 }
 
+// False when the browser wouldn't keep the change (class folders are kept until they are published).
 function changed(kind) {
-  if (kind === 'class') classDirty = true;
-  else saveWorkspace();
+  if (kind !== 'class') return saveWorkspace();
+  classDirty = true;
+  return true;
 }
 
 // A searchable list of problems to tick.  have: ids already there.  Returns the chosen ids, live.
@@ -773,10 +785,10 @@ function addDialog(ref) {
     });
     button.addEventListener('click', () => {
       folder.problems.push(...[...chosen].filter(id => !folder.problems.includes(id)));
-      changed(kind);
+      const kept = changed(kind);
       closeDialog();
       render();
-      flash(`Added ${plural(chosen.size, 'problem')}.${kind === 'class' ? ' Publish to show them to everyone.' : ''}`, 'good');
+      flashSaved(kept, `Added ${plural(chosen.size, 'problem')}.${kind === 'class' ? ' Publish to show them to everyone.' : ''}`, 'good');
     });
     const sw = d.querySelector('.add-switch');
     if (sw) {
@@ -816,18 +828,18 @@ function addToDialog(id, onlyFolders) {
     d.querySelectorAll('.target').forEach(b => b.addEventListener('click', () => {
       const found = findFolder(b.dataset.ref);
       found.folder.problems.push(id);
-      changed(found.kind);
+      const kept = changed(found.kind);
       closeDialog();
       render();
-      flash(`Added to “${found.folder.name}”.${found.kind === 'class' ? ' Publish to show it to everyone.' : ''}`, 'good');
+      flashSaved(kept, `Added to “${found.folder.name}”.${found.kind === 'class' ? ' Publish to show it to everyone.' : ''}`);
     }));
     d.querySelector('#new-for').addEventListener('click', () => {
       const name = `My folder ${ws.folders.length + 1}`;
       ws.folders.push({ id: uniqueId(slugOf(name), new Set(ws.folders.map(f => f.id))), name, problems: [id] });
-      saveWorkspace();
+      const kept = saveWorkspace();
       closeDialog();
       render();
-      flash(`Added to a new folder, “${name}”. Rename it from the Problemset page.`, 'good');
+      flashSaved(kept, `Added to a new folder, “${name}”. Rename it from the Problemset page.`);
     });
     const toLecture = d.querySelector('#to-lecture');
     if (toLecture) toLecture.addEventListener('click', () => lectureDialog([id]));
@@ -978,6 +990,8 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
     const number = saveToBank ? (base && base.number) || Math.max(1000, ...[...bank.values(), ...newer].map(p => p.number || 0)) + 1 : undefined;
     const problem = { id: read.id, ...(number ? { number } : {}), ...read };
     if (!saveToBank) delete problem.number;
+    // whether this browser's folders or problems change too (a problem published to the bank, alone, doesn't)
+    const local = !saveToBank || !!(base && isMine(base.id)) || !!(into && into.kind !== 'class' && !into.folder.problems.includes(problem.id));
     if (saveToBank) {
       save.disabled = true;
       say('Publishing…', '');
@@ -999,13 +1013,15 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
       into.folder.problems.push(problem.id);
       changed(into.kind);
     }
-    saveWorkspace();
+    const kept = saveWorkspace();
     closeDialog();
     // on the problem's own page, follow it to its new address (a problem moved into the bank gets a number)
     if (new URLSearchParams(location.search).has('p')) history.replaceState(null, '', pageHref(problem));
     await render();
     const later = into && into.kind === 'class' ? ' Publish the class folders to show it there.' : '';
-    flash(saveToBank ? `Published problem ${problem.number}, “${problem.title}”. The website shows it in a minute or two.${later}` : `Saved “${problem.title}” in this browser.`, 'good');
+    if (saveToBank) flashSaved(kept || !local, `Published problem ${problem.number}, “${problem.title}”. The website shows it in a minute or two.${later}`);
+    else if (kept) flash(`Saved “${problem.title}” in this browser.`, 'good');
+    else flash(`“${problem.title}” is on this page, but ${NOT_SAVED.charAt(0).toLowerCase()}${NOT_SAVED.slice(1)}`, 'bad');
   });
   const del = box.querySelector('#delete-problem');
   if (del) del.addEventListener('click', () => deleteProblem(base, del, say));
@@ -1036,12 +1052,14 @@ function replaceMine(oldId, newId) {
   for (const f of ws.folders) f.problems = f.problems.map(x => (x === oldId ? newId : x));
 }
 
-// After a delete: on the problem's page, go back to the list it was opened from.
+// After a delete: on the problem's page, go back to the list it was opened from.  False when the browser
+// wouldn't keep the change.
 function afterDelete(back) {
-  saveWorkspace();
+  const kept = saveWorkspace();
   closeDialog();
   if (new URLSearchParams(location.search).has('p')) nav(back);
   else render();
+  return kept;
 }
 
 async function deleteProblem(p, button, say) {
@@ -1050,8 +1068,7 @@ async function deleteProblem(p, button, say) {
     if (button.dataset.sure !== '1') { button.dataset.sure = '1'; button.textContent = 'Delete it? Click again'; return; }
     delete ws.mine[p.id];
     for (const f of ws.folders) f.problems = f.problems.filter(x => x !== p.id);
-    afterDelete(back);
-    flash(`Deleted “${p.title}”.`);
+    flashSaved(afterDelete(back), `Deleted “${p.title}”.`, '');
     return;
   }
   const inLectures = lectures.filter(l => (l.problems || []).some(x => x.id === p.id)).map(l => l.title);
@@ -1070,9 +1087,9 @@ async function deleteProblem(p, button, say) {
     return;
   }
   bank.delete(p.id);
+  const local = ws.folders.some(f => f.problems.includes(p.id));
   for (const f of ws.folders) f.problems = f.problems.filter(x => x !== p.id);
-  afterDelete(back);
-  flash(`Deleted problem ${p.number}, “${p.title}”, from the bank.`);
+  flashSaved(afterDelete(back) || !local, `Deleted problem ${p.number}, “${p.title}”, from the bank.`, '');
 }
 
 function editDialog(id) {
@@ -1211,9 +1228,9 @@ function wire() {
       const list = found.folder.problems;
       if (act === 'remove-problem') {
         list.splice(list.indexOf(id), 1);
-        changed(found.kind);
+        const kept = changed(found.kind);
         render();
-        flash(`Took “${get(id).title}” out of this folder.`);
+        flashSaved(kept, `Took “${get(id).title}” out of this folder.`, '');
         return;
       }
       if (!moveIn(list, list.indexOf(id), Number(b.dataset.by))) return;
