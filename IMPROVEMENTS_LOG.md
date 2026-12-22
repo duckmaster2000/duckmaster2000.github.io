@@ -682,6 +682,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     your progress ..."), once, after whatever the note said already (a wrong answer's "Not right yet", say);
     nothing is added when it is kept. The progress Chrome check has 4 checks now; it fails on the old code and
     passes at 1280 and 390.
+88. **Every page, Decline after a half-done accept left the folder in Curated (loop round 28):** entry 67 left
+    this: when Accept copied a suggested folder in but couldn't mark the suggestion (the connection dropped),
+    pressing Decline declined it and left the copy in Curated (or Public) until someone took it down. The copy's
+    id is now kept when it goes in, and Decline first takes that copy down, then declines; if it is gone already
+    that is fine, and if taking it down fails the error shows and nothing is marked, so Decline or Accept can be
+    pressed again. The page behind drops the folder at once. The accept-retry Chrome check has 3 checks now
+    (fails on the old code: the copy stays), and the test's stand-in for Supabase returns the rows an insert
+    wrote, as the real one does when asked. All the account suites pass at 1280 and 390. Still open from 67:
+    two moderators accepting the same suggestion at the same moment each add a copy (it needs the database to
+    refuse the second; logged under ideas).
 
 ## Ideas for bigger or visible changes (not made)
 

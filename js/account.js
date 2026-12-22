@@ -478,12 +478,17 @@
 
   // Accepting a suggested folder puts a copy of it in Curated (or Public) under its author's name. If the copy
   // went in but marking the suggestion failed, pressing Accept again only marks it: the copy isn't added twice.
+  // Accepting a suggested folder copies it in, then marks the suggestion. If the marking failed after the copy
+  // went in, Accept again only marks it, and Decline first takes that copy down again.
   function resolve(s, accept) {
     return needClient().then(function (c) {
       var first = accept && s.folder && s.kind !== 'change' && !s.added
-        ? result(c.from('shared_folders').insert({ space: s.space, shelf: s.kind === 'public' ? 'public' : 'curated', folder: s.folder, owner: s.author }))
-          .then(function () { s.added = true; emit('shared'); })
-        : Promise.resolve();
+        ? result(c.from('shared_folders').insert({ space: s.space, shelf: s.kind === 'public' ? 'public' : 'curated', folder: s.folder, owner: s.author }).select('id'))
+          .then(function (rows) { s.added = (rows && rows[0] && rows[0].id) || true; emit('shared'); })
+        : !accept && typeof s.added === 'string'
+          ? result(c.from('shared_folders').delete().eq('id', s.added).select('id'))   // nothing left (taken down already) is fine
+            .then(function () { s.added = false; emit('shared'); })
+          : Promise.resolve();
       return first.then(function () {
         // the rows it changed: one the database's rules don't let you change is left as it was, without an error
         return result(c.from('suggestions').update({ status: accept ? 'accepted' : 'declined' }).eq('id', s.id).select('id'));
