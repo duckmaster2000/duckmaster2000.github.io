@@ -14,7 +14,7 @@
 // are commits to the repository.
 
 import {
-  TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, allTopics, problemError,
+  TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, lectureManifest, allTopics, problemError,
   checkPart, partPlaceholder, markdown, solutionHTML, progress, pageHref, pageKey,
 } from './problems.js';
 import { editorHTML, wireEditor, readEditor, slugOf } from './editor.js';
@@ -168,16 +168,7 @@ function testLink(ids, title) {
   return `test.html?${q}`;
 }
 
-let manifests = new Map();
-function manifest(slug) {
-  if (!manifests.has(slug)) {
-    const got = fetch(`../lectures/rendered/${encodeURIComponent(slug)}/manifest.json`, { cache: 'no-cache' })
-      .catch(() => { if (manifests.get(slug) === got) manifests.delete(slug); return null; })   // offline: ask again next time
-      .then(r => (r && r.ok ? r.json() : null)).catch(() => null);
-    manifests.set(slug, got);
-  }
-  return manifests.get(slug);
-}
+const manifest = lectureManifest;
 
 // ------------------------------------------------------------------------------------------- chrome
 function mode() {

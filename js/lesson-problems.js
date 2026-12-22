@@ -4,7 +4,7 @@
 // mode, "Add problems" adds more from the bank: to this lesson, saved with the lessons in this browser; or, for a
 // teacher signed in on the Teacher page, to the lecture itself, for every student (a commit to meta.json).
 
-import { LEVELS, loadBank, loadLectures, allTopics, progress, pageKey } from '../problemset/problems.js';
+import { LEVELS, loadBank, loadLectures, lectureManifest, allTopics, progress, pageKey } from '../problemset/problems.js';
 import { findTeacher, changeLecture } from '../problemset/teacher.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,16 +21,7 @@ function load() {
   return data;
 }
 
-const manifests = new Map();
-function manifest(slug) {
-  if (!manifests.has(slug)) {
-    const got = fetch(new URL(`../lectures/rendered/${encodeURIComponent(slug)}/manifest.json`, import.meta.url), { cache: 'no-cache' })
-      .catch(() => { if (manifests.get(slug) === got) manifests.delete(slug); return null; })   // offline: ask again next time
-      .then(r => (r && r.ok ? r.json() : null)).catch(() => null);
-    manifests.set(slug, got);
-  }
-  return manifests.get(slug);
-}
+const manifest = lectureManifest;
 
 function where(man, section) {
   if (section === null || section === undefined) return 'with the whole lecture';

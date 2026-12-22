@@ -42,6 +42,21 @@ export async function loadBank(url = new URL('../problems/bank.json', import.met
   return { problems, folders, updated: data.updated || '' };
 }
 
+// A lecture's manifest (its sections and their slides), or null when it can't be had; asked for once a page.
+// When the connection or the website failed (offline, an error 500) it is asked for again next time, so the
+// section titles come back with the connection; a lecture without one (404) or a damaged one is not.
+const manifests = new Map();
+export function lectureManifest(slug) {
+  if (!manifests.has(slug)) {
+    const again = () => { if (manifests.get(slug) === got) manifests.delete(slug); return null; };
+    const got = fetch(new URL(`../lectures/rendered/${encodeURIComponent(slug)}/manifest.json`, import.meta.url), { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : r.status >= 500 ? again() : null), again)
+      .catch(() => null);
+    manifests.set(slug, got);
+  }
+  return manifests.get(slug);
+}
+
 export async function loadLectures(url = new URL('../lectures/rendered/index.json', import.meta.url)) {
   try {
     const r = await fetch(url, { cache: 'no-cache' });

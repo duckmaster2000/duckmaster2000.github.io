@@ -802,6 +802,19 @@ not be fixed. This file stays in the repository; the website build leaves it out
     the Lessons, the three practice-list (broad, storage blocked, this one), lesson-problem, folders, item types,
     recordings, materials, storage, folder picture, theme, accounts, refusals, password-reset and header-tab suites
     and the sideways-scroll and console check pass at 1280 and 390.
+98. **A lecture's sections get their titles back after the website fails once (loop round 38):** the Problemset (a
+    lecture's problems, a problem's "In lectures", the Teacher panel's section choice) and the Lessons tab's
+    practice list read a lecture's manifest for its section titles, each with its own copy of the same code. Both
+    asked again after a lost connection, but an error from the website (500, 503) was kept as "no manifest" until a
+    reload, so the sections stayed "After section 6" with no "Watch this part" link. The one copy is now in
+    problemset/problems.js, used by both, and asks again after such an error too; a lecture without a manifest (404)
+    or with a damaged one is still not asked twice. New Chrome check (2 checks: an error 503, then a lost
+    connection, each followed by the titles coming back on the next page drawn), failing on the old code at the 503.
+    The build tests, the lecture-file, GitHub and problem checks, and the Problemset (the broad suite and its
+    storage, progress, rounds, list-from-a-link and lecture-page checks), mock test storage, the three practice-list
+    suites, lesson-problem, Lessons, theme, header-tab and sideways-scroll and console suites pass at 1280 and 390.
+    Left: the mock test's results read the manifests on their own, once, to link each topic to the section that
+    teaches it; after a failure there they link to the lecture's start.
 
 ## Ideas for bigger or visible changes (not made)
 
