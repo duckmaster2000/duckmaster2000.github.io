@@ -783,6 +783,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     problem, folder or round that doesn't exist, a slide past the end or below 1). Left: the player's own page for a
     lecture that isn't there still shows a 404 in the console, as that is how it finds out (asking the list first
     would slow every lecture's start).
+96. **Tests only: the two broad Problemset suites work again (loop round 36):** no site change. The Problemset and
+    mock-test suite (42 checks: folders, answering, hints, progress, own problems and folders, the player's links,
+    mock tests by number, by time and by lecture, finishing, timing out, saving in the background, the Teacher
+    page's problem panel, class folders, publishing problems to the bank with their numbers, and damaged saved data)
+    and the Lessons tab's practice-list suite (9 checks), noted in 91 as stopping at their first check since the
+    bank grew, now take the class folders, the counts, the last problem number and a topic with no hardest-level
+    problem from the site's own bank.json, so new problems and folders don't break them. Both pass at 1280 and 390
+    on the current code, which also checks round 31's change on the paths it hadn't been tried on (a teacher
+    publishing a problem with storage working).
 
 ## Ideas for bigger or visible changes (not made)
 
