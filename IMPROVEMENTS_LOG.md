@@ -660,6 +660,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
     With storage blocked from the start, moves hold for the visit, as everything does then. New Chrome check
     (3 checks: a folder, an item and a link, each put back when storage is full and moved once there is room);
     fails on the old code, passes at 1280 and 390. Not changed: the Workspace name still only gets the notice.
+85. **Lessons, a new Workspace name the browser wouldn't keep looked saved (loop round 25):** with storage full,
+    "Save name" closed the Workspace dialog and showed the new name in the header and the tab title, and a
+    reload brought the old one back. As in the other dialogs, the name is now put back and the dialog stays
+    open with "Could not save your changes in this browser."; pressing Save name again once there is room
+    works. This was the last Lessons change that ignored a failed save (see 83 and 84). One more check in the
+    storage suite (4 now); it fails on the old code and passes at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

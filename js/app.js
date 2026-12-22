@@ -2238,8 +2238,13 @@
     e.preventDefault();
     var name = field(workspaceForm, 'name').value.trim();
     if (!name) { showError(workspaceForm, 'Give your workspace a name.'); return; }
+    var before = ws.name;
     ws.name = name.slice(0, 60);
-    save();
+    if (!save() && storageWorks) {     // not kept: undone, so what shows is what is saved (as in the other dialogs)
+      ws.name = before;
+      showError(workspaceForm, 'Could not save your changes in this browser.');
+      return;
+    }
     closeDialog(workspaceDialog);
     renderChrome();
   });
