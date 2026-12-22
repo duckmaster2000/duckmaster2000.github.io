@@ -550,6 +550,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     it fails without the change. Looked at and left: if another tab deletes the folder open here, this page goes
     back to the cards, but Back then needs one extra press (its history entry still names the folder); fixing it
     would mean moving the history from a storage event, which is riskier than the problem.
+73. **Tests only: two of the three Chrome suites broken by main's redesign work again (loop round 13):** no site
+    change. The lessons suite (16 checks) and the folder-picture suite (9) now pass at 1280 and 390. What had
+    changed: the header has Individual and Teaching tabs; a card shows its first letter when it has no emoji or
+    picture (hidden from screen readers; the button's label is still the name and count); Rename or delete is in
+    the open folder's bar, not on the card; and on hover the card's tools sit over the right half of the picture.
+    Three failures looked like site bugs and were checked by hand: Remove image, dragging a card by its picture,
+    and the folder bar after Back all work (the suite had been editing the wrong folder and dragging too soon).
+    Not done: the by-type suite tests the old "squares" view (#folder-sections), which main's expanded by-type
+    layout removed; it needs rewriting for the new layout, not patching. (These suites live with my other test
+    scripts, outside the repository, like all the Chrome suites in this log.)
 
 ## Ideas for bigger or visible changes (not made)
 
