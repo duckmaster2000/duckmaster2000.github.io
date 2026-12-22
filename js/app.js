@@ -12,8 +12,8 @@
   var STORE_KEY = 'prep.workspace.v1';
   var UI_KEY = 'prep.ui.v1';
   var TYPES = { slide: 'Slide', youtube: 'YouTube', video: 'Recording', link: 'Web page', manim: 'Manim', problem: 'Problem' };
-  // An open folder lists its six types, each opening a list of its own items (ui.layout 'types'), or shows all
-  // its items in one list, in the order the teacher gave them ('list').
+  // An open folder lists all its items beside the viewer: grouped under their types, in this order, with the
+  // type names as subtitles (ui.layout 'types'), or in one list, in the order the teacher gave them ('list').
   var SECTIONS = [
     { type: 'manim', name: 'Manim', one: 'lecture', many: 'lectures', add: 'Add a Manim lecture' },
     { type: 'youtube', name: 'YouTube', one: 'video', many: 'videos', add: 'Add a YouTube video' },
@@ -420,10 +420,6 @@
     return openId ? findFolder(openId) : null;
   }
 
-  // By type, the type that is open (its items show beside the viewer), or null while the folder's types show.
-  // It lives in the browser history too, so Back returns to the types.
-  var openSection = null;
-
   function byType() { return ui.layout !== 'list'; }
 
   function sectionItems(folder, type) {
@@ -436,29 +432,22 @@
     return SECTIONS.reduce(function (all, sec) { return all.concat(sectionItems(folder, sec.type)); }, []);
   }
 
-  // The items listed beside the viewer: an open type's, or the whole folder's; null while the types show.
+  // The items listed beside the viewer, in order (type by type, or the list's order); null while the cards show.
   function shownItems() {
     var f = openFolder();
-    if (!f) return null;
-    if (!byType()) return f.items;
-    return openSection ? sectionItems(f, openSection) : null;
+    return f ? sequence(f) : null;
   }
 
   // Among the items shown, make sure one is selected: the one seen last in this folder, else the first.
   function ensureSelection() {
     var f = openFolder();
-    if (!f) { openId = null; openSection = null; return; }
-    if (!byType()) openSection = null;
+    if (!f) { openId = null; return; }
     var shown = shownItems();
     if (!shown) return;
     var has = function (id) { return shown.some(function (it) { return it.id === id; }); };
     if (ui.selected && has(ui.selected)) return;
     var last = ui.last[f.id];
     ui.selected = last && has(last) ? last : (shown.length ? shown[0].id : null);
-  }
-
-  function sectionCount(sec, n) {
-    return n ? n + ' ' + (n === 1 ? sec.one : sec.many) : 'Empty';
   }
 
   function itemCount(folder) {
@@ -556,22 +545,19 @@
   function renderFolderView(folder) {
     var dev = isDev();
     var types = byType();
-    var sec = types && openSection ? sectionOf(openSection) : null;
     var shown = shownItems();
     var bar = $('#folder-bar');
     bar.replaceChildren(
-      sec
-        ? el('button', { type: 'button', class: 'back-link', onclick: closeSection, title: 'Back to the types (Esc)' }, '← ' + folder.name)
-        : el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
+      el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
       el('div', { class: 'folder-title-row' },
-        el('h2', { class: 'folder-title', text: sec ? sec.name : folder.name, tabindex: '-1' }),
-        el('span', { class: 'folder-title-count', text: sec ? sectionCount(sec, shown.length) : itemCount(folder) }),
+        el('h2', { class: 'folder-title', text: folder.name, tabindex: '-1' }),
+        el('span', { class: 'folder-title-count', text: itemCount(folder) }),
         el('span', { class: 'folder-actions' },
-          dev && !sec && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openFolderDialog(folder.id); } }, 'Rename or delete'),
+          dev && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openFolderDialog(folder.id); } }, 'Rename or delete'),
           dev && el('button', {
             type: 'button', class: 'btn-quiet bordered',
-            onclick: function () { openItemDialog(null, folder.id, sec ? sec.type : null); }
-          }, sec ? sec.add : 'Add to this folder'),
+            onclick: function () { openItemDialog(null, folder.id); }
+          }, 'Add to this folder'),
           el('span', { class: 'mode-switch', role: 'group', 'aria-label': 'Show the items' },
             el('button', { type: 'button', 'aria-pressed': String(types), onclick: function () { setLayout('types'); } }, 'By type'),
             el('button', { type: 'button', 'aria-pressed': String(!types), onclick: function () { setLayout('list'); } }, 'One list')
@@ -580,23 +566,40 @@
       )
     );
 
-    var sectionsBox = $('#folder-sections');
-    sectionsBox.hidden = !(types && !sec);
-    $('#folder-lessons').hidden = !sectionsBox.hidden;
-    if (!sectionsBox.hidden) { renderSections(folder); return; }
-
     var box = $('#lesson-outline');
     box.replaceChildren();
     if (!shown.length) {
       box.append(el('p', {
         class: 'items-empty',
-        text: !dev ? (sec ? 'Nothing here yet.' : 'This folder is empty.')
-          : 'Empty. Use “' + (sec ? sec.add : 'Add to this folder') + '”.'
+        text: dev ? 'Empty. Use “Add to this folder”.' : 'This folder is empty.'
       }));
       return;
     }
+    if (!types) {
+      box.append(itemList(folder, folder.items));
+      return;
+    }
+    // By type: every type that has items, its name as a subtitle and its items under it.
+    SECTIONS.forEach(function (sec) {
+      var items = sectionItems(folder, sec.type);
+      if (!items.length) return;
+      box.append(el('section', { class: 'item-group', 'aria-label': sec.name },
+        el('h3', { class: 'item-group-title' },
+          el('span', { text: sec.name }),
+          el('span', { class: 'item-group-count', text: String(items.length) }),
+          dev && toolButton('+', sec.add + ' to “' + folder.name + '”', function () { openItemDialog(null, folder.id, sec.type); })
+        ),
+        itemList(folder, items)
+      ));
+    });
+  }
+
+  // A list of items to pick from. In Developer mode each can be edited, moved up or down, or dragged; within a
+  // type, moves stay inside that type.
+  function itemList(folder, items) {
+    var dev = isDev();
     var list = el('ol', { class: 'items' });
-    shown.forEach(function (item, i) {
+    items.forEach(function (item, i) {
       var selected = item.id === ui.selected;
       list.append(el('li', { class: 'item' + (selected ? ' is-selected' : ''), 'data-id': item.id, 'data-drag': dev },
         el('button', {
@@ -610,96 +613,41 @@
         dev && el('span', { class: 'tools' },
           toolButton('Edit', 'Edit “' + item.title + '”', function () { openItemDialog(item.id); }),
           toolButton('↑', 'Move up', function () { moveItem(item.id, -1); }, i === 0),
-          toolButton('↓', 'Move down', function () { moveItem(item.id, 1); }, i === shown.length - 1)
+          toolButton('↓', 'Move down', function () { moveItem(item.id, 1); }, i === items.length - 1)
         )
       ));
     });
-    box.append(list);
     if (dev) sortable(list, false, function (ids) { reorderItems(folder, ids); });
+    return list;
   }
 
-  // An open folder's types as a list, one row per type in the order of SECTIONS: its name, its first titles
-  // and how many it has, and in Developer mode a + that starts a new item of that type.
-  function renderSections(folder) {
-    var box = $('#folder-sections');
-    var dev = isDev();
-    box.replaceChildren();
-    SECTIONS.forEach(function (sec) {
-      var items = sectionItems(folder, sec.type);
-      var n = items.length;
-      var count = sectionCount(sec, n);
-      box.append(el('li', { class: 'section' + (n ? '' : ' is-empty') },
-        el('button', {
-          type: 'button',
-          class: 'section-open',
-          'aria-label': sec.name + ', ' + count,
-          onclick: function () { showFolder(folder.id, true, sec.type); }
-        },
-          el('span', { class: 'section-name', text: sec.name }),
-          el('span', { class: 'section-items', 'aria-hidden': 'true', text: items.slice(0, 3).map(function (it) { return it.title; }).join(' · ') }),
-          el('span', { class: 'section-count', text: count })
-        ),
-        dev && el('span', { class: 'tools' },
-          toolButton('+', sec.add + ' to “' + folder.name + '”', function () { openItemDialog(null, folder.id, sec.type); })
-        )
-      ));
-    });
-  }
-
-  function focusSection(type) {
-    var i = SECTIONS.indexOf(sectionOf(type));
-    var row = document.querySelector('#folder-sections .section:nth-child(' + (i + 1) + ') .section-open');
-    if (row) row.focus({ preventScroll: true });
-  }
-
-  // Open a folder, and by type one of its types (section) or none (the folder's types show).
-  // push: add a history entry, so the browser's Back button returns to the cards, or from a type to the
-  // types (prepSectionPushed marks that entry).
-  function showFolder(folderId, push, section) {
+  // Open a folder. push: add a history entry, so the browser's Back button returns to the cards.
+  function showFolder(folderId, push) {
     if (!findFolder(folderId)) return;
-    var wasOpen = !!openId, wasFolder = openId, wasSection = openSection;
-    var current = history.state || {};
+    var wasOpen = !!openId;
     openId = folderId;
-    openSection = byType() && sectionOf(section) ? section : null;
     ensureSelection();
-    var pushSection = !!(push && wasOpen && wasFolder === folderId && !wasSection && openSection);
-    var state = Object.assign({}, current, { prepFolder: folderId });
-    delete state.prepSection;
+    var state = Object.assign({}, history.state || {}, { prepFolder: folderId });
+    delete state.prepSection;          // from when a folder's types opened one at a time
     delete state.prepSectionPushed;
-    if (openSection) {
-      state.prepSection = openSection;
-      // another type of the same folder replaces this entry: Back still returns to the types
-      if (pushSection || (wasFolder === folderId && wasSection && current.prepSectionPushed)) state.prepSectionPushed = true;
-    }
     try {
-      if (push && (!wasOpen || pushSection)) history.pushState(state, '');
+      if (push && !wasOpen) history.pushState(state, '');
       else history.replaceState(state, '');
     } catch (e) { /* history unavailable: the folder still opens */ }
     renderOutline();
     renderViewer();
-    if (!wasOpen || (openSection && !wasSection)) {
+    if (!wasOpen) {
       window.scrollTo(0, 0);
       var back = $('#folder-bar .back-link');
       if (back) back.focus({ preventScroll: true });
-    } else if (wasSection && !openSection && wasFolder === folderId) {
-      focusSection(wasSection);
     }
-  }
-
-  // From a type back to the folder's types: through the history when it was opened from them.
-  function closeSection() {
-    if (history.state && history.state.prepSectionPushed) {
-      history.back();
-      return;
-    }
-    showFolder(openId, false, null);
   }
 
   // Back to the cards: through the history when the folder was opened from them.
   function closeFolder() {
     var state = history.state;
     if (state && state.prepFolder) {
-      if (state.prepSectionPushed) history.go(-2);
+      if (state.prepSectionPushed) history.go(-2);   // an entry left by the old one-type-at-a-time view
       else history.back();
       return;
     }
@@ -709,7 +657,6 @@
   function showGrid() {
     var was = openId;
     openId = null;
-    openSection = null;
     renderOutline();
     renderViewer();
     var card = was && document.querySelector('#folder-grid .folder-card:nth-child(' + (ws.folders.findIndex(function (f) { return f.id === was; }) + 1) + ') .folder-open');
@@ -719,13 +666,10 @@
   window.addEventListener('popstate', function (e) {
     var id = e.state && e.state.prepFolder;
     if (id && findFolder(id)) {
-      var wasFolder = openId, wasSection = openSection;
       openId = id;
-      openSection = byType() && sectionOf(e.state.prepSection) ? e.state.prepSection : null;
       ensureSelection();
       renderOutline();
       renderViewer();
-      if (wasFolder === id && wasSection && !openSection) focusSection(wasSection);
     } else if (openId) {
       showGrid();
     }
@@ -747,25 +691,16 @@
     ensureSelection();
     var folder = openFolder();
     var items = shownItems();
-    if (!folder || !items) return;     // the folder cards, or a folder's types, are showing
-    var sec = byType() ? sectionOf(openSection) : null;
+    if (!folder || !items) return;     // the folder cards are showing
     var index = -1;
     for (var i = 0; i < items.length; i++) if (items[i].id === ui.selected) index = i;
 
     if (index === -1) {
-      box.append(el('div', { class: 'viewer-empty' }, sec
-        ? [
-          el('p', { text: 'No ' + sec.many + ' in “' + folder.name + '” yet.' }),
-          el('p', { class: 'quiet-note' }, isDev()
-            ? 'Add one with “' + sec.add + '”.'
-            : 'Switch to Developer mode to add one.')
-        ]
-        : [
-          el('p', { text: 'Nothing in this folder yet.' }),
-          el('p', { class: 'quiet-note' }, isDev()
-            ? 'Add a slide, a YouTube video, a recording, a web page, a Manim lecture or a problem with “Add to this folder”.'
-            : 'Switch to Developer mode to add slides and videos.')
-        ]
+      box.append(el('div', { class: 'viewer-empty' },
+        el('p', { text: 'Nothing in this folder yet.' }),
+        el('p', { class: 'quiet-note' }, isDev()
+          ? 'Add a slide, a YouTube video, a recording, a web page, a Manim lecture or a problem with “Add to this folder”.'
+          : 'Switch to Developer mode to add slides and videos.')
       ));
       return;
     }
@@ -815,8 +750,9 @@
 
   // What Previous (-1) and Next (1) say: where they go when it is another folder, or another type.
   function stepLabel(n, dir) {
+    var cur = findItem(ui.selected);
     var other = n && n.folder !== openFolder() ? 'folder'
-      : n && byType() && n.item.type !== openSection ? sectionOf(n.item.type).name : '';
+      : n && cur && byType() && n.item.type !== cur.item.type ? sectionOf(n.item.type).name : '';
     if (dir < 0) return other === 'folder' ? '← Previous folder' : other ? '← ' + other : '← Previous';
     return other === 'folder' ? 'Next folder →' : other ? other + ' →' : 'Next →';
   }
@@ -1040,8 +976,8 @@
     ui.selected = itemId;
     ui.last[at.folder.id] = itemId;
     saveUI();
-    if (openId !== at.folder.id || (byType() && openSection !== at.item.type)) {
-      showFolder(at.folder.id, true, at.item.type);
+    if (openId !== at.folder.id) {
+      showFolder(at.folder.id, true);
       return;
     }
     renderOutline();
@@ -1052,25 +988,14 @@
     }
   }
 
-  // Where Previous (-1) or Next (1) goes: the neighbouring item (by type, past the end of a type the
-  // nearest item of the next type that has any), or past either end of the folder, the nearest item of the
-  // next folder that has any.
+  // Where Previous (-1) or Next (1) goes: the neighbouring item in the order shown, or past either end of the
+  // folder, the nearest item of the next folder that has any.
   function neighbour(dir) {
     var f = openFolder();
     if (!f || !shownItems()) return null;
     var seq = sequence(f);
     var i = seq.findIndex(function (it) { return it.id === ui.selected; });
-    if (i !== -1) {
-      if (i + dir >= 0 && i + dir < seq.length) return { folder: f, item: seq[i + dir] };
-    } else if (byType() && openSection) {
-      // an empty type: the items of the types after it (or before it)
-      var at = SECTIONS.indexOf(sectionOf(openSection));
-      var rank = function (it) { return SECTIONS.indexOf(sectionOf(it.type)); };
-      var near = dir > 0
-        ? seq.filter(function (it) { return rank(it) > at; })[0]
-        : seq.filter(function (it) { return rank(it) < at; }).pop();
-      if (near) return { folder: f, item: near };
-    }
+    if (i !== -1 && i + dir >= 0 && i + dir < seq.length) return { folder: f, item: seq[i + dir] };
     var fi = ws.folders.indexOf(f) + dir;
     while (fi >= 0 && fi < ws.folders.length && !ws.folders[fi].items.length) fi += dir;
     if (fi < 0 || fi >= ws.folders.length) return null;
@@ -1081,11 +1006,11 @@
   function step(dir) {
     var n = neighbour(dir);
     if (!n) return;
-    if (n.folder.id !== openId || (byType() && n.item.type !== openSection)) {
+    if (n.folder.id !== openId) {
       ui.selected = n.item.id;
       ui.last[n.folder.id] = n.item.id;
       saveUI();
-      showFolder(n.folder.id, false, n.item.type);
+      showFolder(n.folder.id, false);
     } else {
       select(n.item.id, false);
     }
@@ -1109,11 +1034,11 @@
     renderViewer();
   }
 
-  // Up and down among the items shown: a type's, or the whole list. (To move an item to another folder, edit it.)
+  // Up and down within the item's type (by type), or the whole list. (To move an item to another folder, edit it.)
   function moveItem(itemId, dir) {
     var at = findItem(itemId);
     if (!at) return;
-    var ids = (shownItems() || at.folder.items).map(function (it) { return it.id; });
+    var ids = (byType() ? sectionItems(at.folder, at.item.type) : at.folder.items).map(function (it) { return it.id; });
     var i = ids.indexOf(itemId);
     var j = i + dir;
     if (i === -1 || j < 0 || j >= ids.length) return;
@@ -1279,20 +1204,11 @@
     renderMaterials();
   }
 
-  // By type or one list. Leaving an open type for the list goes back through the history entry the type
-  // added, so Back doesn't stay on the same folder.
+  // By type or one list: the same items, grouped under their types or in the teacher's order.
   function setLayout(layout) {
     if (ui.layout === layout) return;
     ui.layout = layout;
     saveUI();
-    var state = history.state;
-    if (state && state.prepSection) {
-      if (state.prepSectionPushed) { history.back(); return; }   // popstate shows the folder again
-      state = Object.assign({}, state);
-      delete state.prepSection;
-      try { history.replaceState(state, ''); } catch (e) { /* not important */ }
-    }
-    openSection = null;
     ensureSelection();
     renderOutline();
     renderViewer();
@@ -1385,7 +1301,7 @@
 
     var type = item ? item.type
       : TYPES.hasOwnProperty(presetType) ? presetType
-        : byType() && openSection ? openSection : 'slide';
+        : 'slide';
     itemForm.querySelectorAll('input[name=type]').forEach(function (r) { r.checked = r.value === type; });
 
     var chosenFolder = at ? at.folder.id
@@ -1714,7 +1630,7 @@
       saveUI();
       setBusy(itemForm, false);
       closeDialog(itemDialog);
-      if (openId !== folder.id || (byType() && openSection !== item.type)) showFolder(folder.id, true, item.type);
+      if (openId !== folder.id) showFolder(folder.id, true);
       else { renderOutline(); renderViewer(); }
       toast(oldItem ? 'Saved.' : 'Added to “' + folder.name + '”.');
     }, function (err) {
@@ -2051,7 +1967,6 @@
     ui.selected = null;
     ui.last = {};
     openId = null;
-    openSection = null;
     var kept = saveOrUndo(before);
     if (!kept) return;
     saveUI();
@@ -2101,10 +2016,9 @@
     if (!$('#tab-1').classList.contains('active')) return;
     if (!openFolder()) return;           // the folder cards: nothing to step through
     if (e.key === 'Escape' && !isFullscreen()) {
-      if (byType() && openSection) closeSection(); else closeFolder();
+      closeFolder();
       e.preventDefault();
     }
-    else if (!shownItems()) return;      // the folder's types: nothing to step through either
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') { step(1); e.preventDefault(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { step(-1); e.preventDefault(); }
     else if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); }
@@ -2131,7 +2045,6 @@
 
   if (history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) {
     openId = history.state.prepFolder;
-    if (byType() && sectionOf(history.state.prepSection)) openSection = history.state.prepSection;
   }
   sortable($('#folder-grid'), true, reorderFolders);
   renderAll();
