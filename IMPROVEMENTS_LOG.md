@@ -621,6 +621,20 @@ not be fixed. This file stays in the repository; the website build leaves it out
     Merge check (round 20): loop-improvements (16a7b4f) merge-trees cleanly onto main (f2214d9, unchanged
     since round 10), no conflicts. The first fetch from GitHub was cut off ("Connection reset by peer"); the
     second worked.
+81. **Lessons, Individual and Teaching, a folder picture that can't be one was only refused at Save (loop round
+    21):** choosing a file that isn't an image (or is over 25 MB) for a folder showed a broken preview, and the
+    reason came only when Save was pressed. It is now said when the file is chosen, in the dialog's own error
+    line, with the same words; the choice is cleared and the preview goes back to the folder's own picture (or
+    none), so Save keeps what was there. Choosing a second picture also let the first preview's address go
+    (it was kept until the page closed). The checks are one function, used at choosing and at Save. The
+    folder-picture Chrome suite has 10 checks now (fails on the old code, passes at 1280 and 390).
+    Test note: in round 18 a test loop that crashed left 12 headless browsers running, and later runs on their
+    ports joined those browsers, with their old cached files, instead of fresh ones. That is how this round's
+    suite first failed. They were stopped and their profiles (2.1 GB) removed; the test driver now refuses a
+    port that already has a browser. Every suite that could have joined one since round 18 was run again on
+    fresh browsers against the current code: folder pictures 10, folders 21, theme 6, progress storage 3, mock
+    test storage 2, lesson problems 12 and the page sweep (no sideways scroll, clean console), all passing at
+    1280 and 390. The "fails on the old code" checks of rounds 18 to 20 ran before then and stand.
 
 ## Ideas for bigger or visible changes (not made)
 

@@ -1992,12 +1992,24 @@
     openDialog(folderDialog);
   }
 
+  // A file that can't be a picture is refused when it is chosen, not only at Save: the preview goes back to the
+  // folder's own picture (or none), as the choice is cleared. A new preview lets the last one go.
   field(folderForm, 'image').addEventListener('change', function () {
     var file = this.files[0];
     if (!file) return;
+    var problem = imageProblem(file);
+    if (problem) {
+      this.value = '';
+      var own = !folderImageRemoved && editingFolderId ? findFolder(editingFolderId) : null;
+      showFolderImage(own && own.image);
+      showError(folderForm, problem);
+      return;
+    }
+    showError(folderForm, '');
     folderImageRemoved = false;
-    folderPreviewUrl = URL.createObjectURL(file);
-    showFolderImage(folderPreviewUrl);
+    var url = URL.createObjectURL(file);
+    showFolderImage(url);
+    folderPreviewUrl = url;
   });
 
   $('#folder-image-remove').addEventListener('click', function () {
@@ -2006,11 +2018,18 @@
     showFolderImage(null);
   });
 
+  // Why a chosen file can't be a folder's picture, or '' when it can.
+  function imageProblem(file) {
+    if (!/^image\//.test(file.type)) return 'Choose an image file (PNG, JPEG, WebP or GIF).';
+    if (file.size > MAX_IMPORT_BYTES) return 'That image is too large (' + formatBytes(file.size) + '). Choose one under 25 MB.';
+    return '';
+  }
+
   // An image file made small enough to keep with the lessons: at most 480 pixels on its longer side, as WebP
   // where the browser can write it (else PNG, or JPEG when PNG is too large). Resolves to a data: address.
   function shrinkImage(file) {
-    if (!/^image\//.test(file.type)) return Promise.reject(new Error('Choose an image file (PNG, JPEG, WebP or GIF).'));
-    if (file.size > MAX_IMPORT_BYTES) return Promise.reject(new Error('That image is too large (' + formatBytes(file.size) + '). Choose one under 25 MB.'));
+    var problem = imageProblem(file);
+    if (problem) return Promise.reject(new Error(problem));
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
       var img = new Image();
