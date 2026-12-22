@@ -4,3 +4,10 @@ out/
 .downloads/
 __pycache__/
 .DS_Store
+# The desktop app (app.py): its Python environment
+.venv
+.venv/
+.venv.nosync/
+*.pyc
+# lectures rendered on this computer (the website serves them from the GitHub release)
+manim/
