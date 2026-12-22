@@ -241,6 +241,19 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 
 .grid-note { padding: 24px 0; }
 
+/* The folder cards in two parts, Curated then Public, each under a title. */
+.folder-group + .folder-group { margin-top: 40px; }
+.folder-group-title {
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+.folder-group .grid-note { padding: 4px 0 0; }
+
 /* Folders as cards: about four to a row on a laptop, one on a phone. */
 .folder-grid {
   display: grid;

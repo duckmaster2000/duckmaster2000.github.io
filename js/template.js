@@ -5,7 +5,9 @@
   browser. From then on they edit their copy (in Developer mode) and this file
   is only used again if they choose "Reset to template".
 
-  Folders: { name, emoji?, items }               emoji: shown on the folder's card, e.g. '🧠'
+  Folders: { name, group?, emoji?, items }       group: 'curated' (the default) or 'public', the part
+                                                of the Lessons tab it shows in
+                                                emoji: shown on the folder's card, e.g. '🧠'
                                                 (an image for the card is uploaded in the app)
 
   Item types:
