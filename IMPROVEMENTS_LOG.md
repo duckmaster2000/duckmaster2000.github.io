@@ -997,6 +997,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     folder_pic_test changed for the 720 × 240 size. accounts_test and anon_test no longer pass on main: they put
     items in the Individual tab before signing in, which PR #21 changed on purpose (each account's own, starting
     empty). They fail the same way without this change, and need updating.
+116. **The whole picture first, then zoom and move (asked for):** a chosen picture now shows whole, with the part for
+    the card in a 3 : 1 box and the rest dimmed. Drag the box, press elsewhere to bring it there, or drag a corner
+    to make it bigger or smaller (the opposite corner stays; at most the widest part, at least a quarter of it).
+    Arrow keys move it and + and − resize it. “Use this part” then shows the part as the card will, to zoom in or
+    out and move around; “Whole picture” goes back. Save works from either view. A folder's own picture opens in
+    the card view. Dragging no longer scrolls the dialog, and the zoom slider has its own row so it isn't squeezed
+    on a phone. Tests: crop_test (9 steps, with the whole view), and a finger-drag check at 390.
 
 ## Ideas for bigger or visible changes (not made)
 
