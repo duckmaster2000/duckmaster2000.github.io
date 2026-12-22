@@ -581,6 +581,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     rest of the site is built. New build test (three kinds of damage) in test_site.py; it fails without the
     change. Checked: build tests (35), problem checks, and the player, lessons and Teacher page Chrome suites at
     1280 and 390.
+77. **Tests only: a new by-type suite for main's folder layout (loop round 17):** no site change. The old suite
+    tested the "squares" view that main removed (see 73); it is replaced by one for the layout main has now: each
+    type that has items under its name and count, in the fixed order (Manim, YouTube, Recordings, Web pages,
+    Problems, Slides); "One list" in the folder's own order; Next and Previous (arrow keys) following what is
+    shown and stopping at the end; the choice kept after a reload; an empty folder's message; and in Developer
+    mode a + per type that opens the item dialog with that type chosen. 6 checks, passing at 1280 and 390, 6 runs
+    clean. Also looked at this round and found sound: the Lectures page with a missing or garbled lecture name,
+    the build's handling of GitHub release errors (it stops with a clear message, on purpose), and the optional
+    moderator-email function in supabase/functions.
 
 ## Ideas for bigger or visible changes (not made)
 
