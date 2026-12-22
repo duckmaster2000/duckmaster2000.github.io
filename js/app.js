@@ -34,7 +34,7 @@
   function groupFolders(key) { return ws.folders.filter(function (f) { return groupOf(f) === key; }); }
 
   // Accounts (js/account.js). In the Lessons and Teaching tabs, Curated and Public also show the folders shared
-  // with everyone signed in (Supabase): read from there, after this browser's own, and never saved with them.
+  // with everyone (Supabase): read from there, after this browser's own, and never saved with them.
   var ACCOUNT = window.PREP_ACCOUNT || { configured: false };
   var SHARED_SPACE = SPACE.id === 'teaching' ? 'teaching' : SPACE.id === 'lessons' ? 'lessons' : null;
   var shared = [];
@@ -578,7 +578,7 @@
           )
         ));
       });
-      // shared with everyone signed in: by whom; its owner and the moderators can take it down
+      // shared with everyone: by whom; its owner and the moderators can take it down
       others.forEach(function (folder) {
         var count = itemCount(folder) + (folder.shared.author ? ' · @' + folder.shared.author : '');
         grid.append(el('div', { class: 'folder-card is-shared', 'data-id': folder.id },
@@ -687,7 +687,13 @@
   // kind: 'publish' (into Public), 'curated' or 'public' (a suggestion for that part), 'change' (to Curated).
   function openShareDialog(kind, group) {
     if (!ACCOUNT.configured) { toast('Accounts aren’t set up on this site yet, so nothing can be shared or suggested.'); return; }
-    if (!ACCOUNT.user) { toast('Sign in first.'); return; }
+    // Public shows who added a folder, so that needs an account; a suggestion can go without one, anonymously
+    if (kind === 'publish' && !ACCOUNT.user) {
+      if (ACCOUNT.signIn) ACCOUNT.signIn('Sign in to add a folder to Public: it shows there with your username.');
+      else toast('Sign in first.');
+      return;
+    }
+    var signed = !!ACCOUNT.user;
     var space = targetSpace(group);
     var where = SPACE_NAMES[space];
     var noun = space === 'teaching' ? 'teaching material' : 'lesson';
@@ -699,18 +705,21 @@
       none = 'Curated as a whole';
       needMessage = true;
       title = 'Suggest a change to Curated';
-      lead = 'Tell the moderators what to fix, add or take out. They see your name and email, so they can reply.';
+      lead = 'Tell the moderators what to fix, add or take out. ' + (signed
+        ? 'They see your name and email, so they can reply.'
+        : 'You aren’t signed in, so it is sent anonymously and they can’t reply.');
       submitLabel = 'Send to moderators';
       folderLabel = 'Which folder';
     } else {
       choices = individualFolders(space).filter(function (f) { return f.items.length; });
       if (kind === 'publish') {
         title = 'Add to Public in ' + where;
-        lead = 'Everyone signed in will see a copy of the folder in ' + where + ' → Public, with your username. Your own folder stays here; changes to it later aren’t copied.';
+        lead = 'Everyone will see a copy of the folder in ' + where + ' → Public, with your username. Your own folder stays here; changes to it later aren’t copied.';
         submitLabel = 'Add to Public';
       } else {
         title = 'Suggest ' + (noun === 'lesson' ? 'a lesson' : 'teaching material') + ' for ' + (kind === 'public' ? 'Public' : 'Curated');
-        lead = 'It goes to the moderators, who can add it to ' + where + ' → ' + (kind === 'public' ? 'Public' : 'Curated') + '. They see your name and email.';
+        lead = 'It goes to the moderators, who can add it to ' + where + ' → ' + (kind === 'public' ? 'Public' : 'Curated') + '. ' +
+          (signed ? 'They see your name and email.' : 'You aren’t signed in, so it is sent anonymously.');
         submitLabel = 'Send to moderators';
         if (!inIndividual) none = 'None: I’ll describe it below';
       }
@@ -778,7 +787,8 @@
       done.then(function () {
         dialog.close();
         var note = copy && copy.dropped ? ' (' + copy.dropped + (copy.dropped === 1 ? ' recording' : ' recordings') + ' saved in this browser stayed out.)' : '';
-        toast(kind === 'publish' ? '“' + chosen.name + '” is in ' + where + ' → Public.' + note : 'Sent to the moderators. Thank you!' + note);
+        toast(kind === 'publish' ? '“' + chosen.name + '” is in ' + where + ' → Public.' + note
+          : (signed ? 'Sent to the moderators. Thank you!' : 'Sent to the moderators, anonymously. Thank you!') + note);
       }, function (err) { fail(err.message); });
     });
   }
@@ -788,7 +798,7 @@
   var loading = null, loadAgain = false, loadFailed = false;
   function loadShared() {
     if (loading) { loadAgain = true; return loading; }      // one at a time; asked again meanwhile: once more after
-    if (!SHARED_SPACE || !ACCOUNT.configured || !ACCOUNT.user) {
+    if (!SHARED_SPACE || !ACCOUNT.configured) {
       if (shared.length) { shared = []; afterShared(); }
       return Promise.resolve();
     }

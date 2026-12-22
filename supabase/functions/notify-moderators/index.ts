@@ -16,8 +16,10 @@ Deno.serve(async (req) => {
   if (error || !mods?.length) return new Response('no moderators', { status: 200 });
 
   const space = s.space === 'teaching' ? 'Teaching' : 'Lessons';
+  // sent without an account: no name, username or email
+  const who = s.author ? `${s.author_name} (@${s.author_username}, ${s.author_email})` : 'Someone without an account';
   const lines = [
-    `${s.author_name} (@${s.author_username}, ${s.author_email}) suggested ${KIND[s.kind] ?? s.kind} in ${space}.`,
+    `${who} suggested ${KIND[s.kind] ?? s.kind} in ${space}.`,
     s.target ? `Folder: ${s.target}` : '',
     s.folder ? `Their folder: ${s.folder.name} (${(s.folder.items ?? []).length} items)` : '',
     s.message ? `\n${s.message}` : '',
@@ -31,7 +33,7 @@ Deno.serve(async (req) => {
       from: Deno.env.get('MAIL_FROM'),
       to: mods.map((m) => m.email),
       reply_to: s.author_email || undefined,
-      subject: `USAAIO Prep: a suggestion ${KIND[s.kind] ?? ''} from @${s.author_username}`,
+      subject: `USAAIO Prep: a suggestion ${KIND[s.kind] ?? ''} ${s.author ? `from @${s.author_username}` : '(anonymous)'}`,
       text: lines.join('\n')
     })
   });

@@ -5,11 +5,13 @@
 -- Then add the moderators (see supabase/README.md); their addresses are not kept in this public repository.
 --
 -- Who can do what (row level security, at the bottom):
---   profiles        everyone has one, made when they sign up; each person reads and edits their own,
---                   moderators read all (to see who sent a suggestion)
---   shared_folders  folders everyone signed in can see, in Curated or Public of the Lessons or Teaching tab;
---                   anyone adds their own to Public, only moderators add to Curated; owners and moderators remove
---   suggestions     sent by anyone signed in; read by the sender and the moderators; moderators close them
+--   profiles        an account is optional; everyone with one has a profile, made when they sign up; each person
+--                   reads and edits their own, moderators read all (to see who sent a suggestion)
+--   shared_folders  folders everyone can see, with or without an account, in Curated or Public of the Lessons or
+--                   Teaching tab; anyone signed in adds their own to Public, only moderators add to Curated;
+--                   owners and moderators remove
+--   suggestions     sent by anyone; without an account anonymously (no author), and at most 30 of those an hour
+--                   in all; read by the sender and the moderators; moderators close them
 --   moderators      a list of email addresses, read only inside the database
 
 -- ------------------------------------------------------------------ tables
@@ -44,7 +46,7 @@ create table if not exists public.suggestions (
   target          text not null default '' check (char_length(target) <= 200),
   folder          jsonb check (folder is null or (jsonb_typeof(folder) = 'object' and octet_length(folder::text) < 2000000)),
   message         text not null default '' check (char_length(message) <= 4000),
-  author          uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  author          uuid default auth.uid() references public.profiles (id) on delete cascade,   -- null: anonymous
   author_name     text not null default '',
   author_username text not null default '',
   author_email    text not null default '',
@@ -53,6 +55,8 @@ create table if not exists public.suggestions (
   check (folder is not null or char_length(trim(message)) > 0)
 );
 create index if not exists suggestions_open on public.suggestions (status, created_at);
+-- made before accounts were optional: a suggestion without an account has no author
+alter table public.suggestions alter column author drop not null;
 
 -- ------------------------------------------------------------------ functions
 
@@ -106,11 +110,17 @@ drop trigger if exists shared_folder_author on public.shared_folders;
 create trigger shared_folder_author before insert on public.shared_folders
   for each row execute function public.shared_folder_author();
 
--- A suggestion carries its sender's name, username and email for the moderators, and always starts open.
+-- A suggestion carries its sender's name, username and email for the moderators, and always starts open. One
+-- sent without an account has none of them; so that nobody can flood the moderators, at most 30 of those come in
+-- an hour, from everyone together.
 create or replace function public.suggestion_author() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   new.author := auth.uid();
+  if new.author is null and (select count(*) from public.suggestions
+                             where author is null and created_at > now() - interval '1 hour') >= 30 then
+    raise exception 'too many anonymous suggestions; try again later';
+  end if;
   new.status := 'open';
   new.created_at := now();
   select p.full_name, p.username, coalesce(u.email, '')
@@ -126,6 +136,18 @@ $$;
 drop trigger if exists suggestion_author on public.suggestions;
 create trigger suggestion_author before insert on public.suggestions
   for each row execute function public.suggestion_author();
+
+-- A new username (Settings on the site) shows on the folders that person shared before.
+create or replace function public.profile_renamed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.shared_folders set author = new.username where owner = new.id;
+  return new;
+end;
+$$;
+drop trigger if exists profile_renamed on public.profiles;
+create trigger profile_renamed after update of username on public.profiles
+  for each row when (new.username is distinct from old.username) execute function public.profile_renamed();
 
 -- Moderators change only a suggestion's status.
 create or replace function public.suggestion_status_only() returns trigger
@@ -161,8 +183,9 @@ create policy "edit own profile" on public.profiles
   for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 
 drop policy if exists "signed in people see shared folders" on public.shared_folders;
-create policy "signed in people see shared folders" on public.shared_folders
-  for select to authenticated using (true);
+drop policy if exists "everyone sees shared folders" on public.shared_folders;
+create policy "everyone sees shared folders" on public.shared_folders
+  for select to anon, authenticated using (true);
 drop policy if exists "add own to Public, moderators to either" on public.shared_folders;
 create policy "add own to Public, moderators to either" on public.shared_folders
   for insert to authenticated with check ((shelf = 'public' and owner = auth.uid()) or public.is_moderator());
@@ -172,7 +195,7 @@ create policy "owners and moderators remove" on public.shared_folders
 
 drop policy if exists "send suggestions" on public.suggestions;
 create policy "send suggestions" on public.suggestions
-  for insert to authenticated with check (author = auth.uid());
+  for insert to anon, authenticated with check (author is not distinct from auth.uid());   -- anonymous: both null
 drop policy if exists "senders and moderators read" on public.suggestions;
 create policy "senders and moderators read" on public.suggestions
   for select to authenticated using (author = auth.uid() or public.is_moderator());
@@ -183,9 +206,13 @@ create policy "moderators close" on public.suggestions
 -- Newer Supabase projects don't let the site's roles use new tables until told to. Which rows each person
 -- may read or change is still decided by the policies above.
 grant usage on schema public to anon, authenticated;
-grant select, insert, update on public.profiles to authenticated;
+grant select, insert on public.profiles to authenticated;
+revoke update on public.profiles from authenticated;
+grant update (full_name, username, role) on public.profiles to authenticated;   -- Settings: nothing else
 grant select, insert, delete on public.shared_folders to authenticated;
+grant select on public.shared_folders to anon;
 grant select, insert, update on public.suggestions to authenticated;
+grant insert on public.suggestions to anon;
 revoke all on public.moderators from anon, authenticated;
 
 grant execute on function public.username_taken(text) to anon, authenticated;

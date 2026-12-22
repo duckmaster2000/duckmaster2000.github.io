@@ -9,7 +9,8 @@ This folder is not published with the site.
 ## Set up (once)
 
 1. **Database.** Supabase → SQL Editor → New query → paste all of `schema.sql` → Run. It can be run again
-   after a change; data is kept.
+   after a change; data is kept. (Run it again after updating to optional accounts: that is what lets people
+   without an account see the shared folders and send suggestions.)
 2. **Moderators.** In a new query, with the moderators' email addresses (lowercase), run:
 
    ```sql
@@ -29,8 +30,13 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
 
 ## What people can do
 
-- Everyone signs up with their real name, a username, their email and a password, and confirms the email.
-  Only moderators see names and emails; shared folders show the username.
+- An account is optional: without one, people use the site as before, see the shared folders, and can send
+  suggestions, which go anonymously (the moderators see "Anonymous (no account)" and can't reply). At most 30
+  anonymous suggestions come in an hour, from everyone together. Adding a folder to Public needs an account.
+- An account takes a real name, a username, an email and a password, and the email is confirmed. Only
+  moderators see names and emails; shared folders show the username. *Sign in* is the round button at the top
+  right. Signed in, its menu has *Settings*: name, username and role; email (a link goes to the new address);
+  password. Email and password changes ask for the current password.
 - **Individual** → *My lessons* / *My teaching materials*: **+ Public** puts a copy of one of your folders in
   Public of the Lessons / Teaching tab at once; **Suggest to Curated** sends it to the moderators.
 - **Lessons** and **Teaching**: *Suggest a change* (to Curated) and *Suggest a lesson* / *Suggest teaching
