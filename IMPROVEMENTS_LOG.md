@@ -487,6 +487,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     button when it opens, so turning a phone or resizing the window left it floating in the old place (on a
     laptop, partly off the screen). It now closes when the window changes size, like other menus. New Chrome test
     at 1280 and 390.
+64. **Lessons and Teaching, shared folders missing after a dropped connection (loop round 4):** if the Curated and
+    Public folders could not be loaded (no connection), the page said so but never tried again, so they stayed
+    missing until a reload. They are now loaded again by themselves when the browser is back online (only after a
+    failed load). New Chrome test at 1280 and 390; it fails without the change.
 
 ## Ideas for bigger or visible changes (not made)
 

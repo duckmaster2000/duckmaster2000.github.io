@@ -767,7 +767,7 @@
 
   // The shared folders of this tab, as folders of this page (normalize() cleans them like any other). Their ids
   // start with s, so they never meet this browser's own.
-  var loading = null, loadAgain = false;
+  var loading = null, loadAgain = false, loadFailed = false;
   function loadShared() {
     if (loading) { loadAgain = true; return loading; }      // one at a time; asked again meanwhile: once more after
     if (!SHARED_SPACE || !ACCOUNT.configured || !ACCOUNT.user) {
@@ -775,6 +775,7 @@
       return Promise.resolve();
     }
     loading = ACCOUNT.listShared(SHARED_SPACE).then(function (rows) {
+      loadFailed = false;
       shared = [];
       rows.forEach(function (row) {
         if (!row || !row.folder || typeof row.id !== 'string') return;
@@ -788,6 +789,7 @@
       });
       afterShared();
     }, function (err) {
+      loadFailed = true;         // tried again when the connection comes back
       toast('Couldn’t load the shared folders: ' + err.message);
     }).then(function () {
       loading = null;
@@ -2341,5 +2343,6 @@
   if (ACCOUNT.configured && ACCOUNT.on) {
     ACCOUNT.on(function (what) { if (what === 'auth' || what === 'shared') { renderOutline(); loadShared(); } });
     ACCOUNT.ready.then(loadShared);
+    window.addEventListener('online', function () { if (loadFailed) loadShared(); });
   }
 })();
