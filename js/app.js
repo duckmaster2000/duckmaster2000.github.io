@@ -47,6 +47,15 @@
   var ACCOUNT = window.PREP_ACCOUNT || { configured: false };
   var SHARED_SPACE = SPACE.id === 'teaching' ? 'teaching' : SPACE.id === 'lessons' ? 'lessons' : null;
   var shared = [];
+  // Curated folders' pictures that moderators set for everyone (Lessons and Teaching), by the folder's name in
+  // the template it came from, so renaming a copy keeps it (or by its name, for a folder made here).
+  var sharedPictures = {};
+  function pictureKey(folder) { return folder.origin || folder.name; }
+  // What a folder's card shows: a picture set for everyone wins over this copy's own.
+  function pictureOf(folder) {
+    if (SHARED_SPACE && !folder.shared && Object.prototype.hasOwnProperty.call(sharedPictures, pictureKey(folder))) return sharedPictures[pictureKey(folder)];
+    return { emoji: folder.emoji, image: folder.image };
+  }
   function sharedIn(key) { return shared.filter(function (f) { return groupOf(f) === key; }); }
   // Every folder in the order shown: each part's own folders, then its shared ones.
   function allFolders() {
@@ -308,6 +317,13 @@
         image: typeof f.image === 'string' && f.image.length <= MAX_FOLDER_IMAGE && FOLDER_IMAGE.test(f.image) ? f.image : '',
         items: []
       };
+      // Individual: the copies of this folder put in Public (+ Public), so a new picture reaches them too
+      var published = list(f.published).filter(function (p) {
+        return p && (p.space === 'lessons' || p.space === 'teaching') && typeof p.id === 'string' && /^[0-9a-f-]{36}$/i.test(p.id);
+      }).slice(0, 20).map(function (p) { return { space: p.space, id: p.id }; });
+      if (published.length) folder.published = published;
+      // the template folder this one was copied from (its name there), which a picture set for everyone follows
+      if (typeof f.origin === 'string' && f.origin.trim()) folder.origin = str(f.origin, 80);
       var source = folder.image && typeof f.imageSource === 'string' && f.imageSource.length <= MAX_IMAGE_SOURCE &&
         FOLDER_IMAGE.test(f.imageSource) ? f.imageSource : '';
       if (source) {
@@ -396,6 +412,7 @@
   function fromTemplate() {
     var out = normalize(JSON.parse(JSON.stringify(window.PREP_TEMPLATE || {})));
     out.additions = templateKeys();       // it has every folder of the template already
+    out.folders.forEach(function (f) { f.origin = f.name; });
     return out;
   }
   function templateKeys() {
@@ -406,13 +423,18 @@
   // copy that deleted one doesn't get it back. Returns whether anything changed.
   function addTemplateFolders(w) {
     var changed = false;
+    // a copy made before folders knew where they came from: those still named as in the template
+    var names = ((window.PREP_TEMPLATE || {}).folders || []).map(function (f) { return f.name; });
+    w.folders.forEach(function (f) {
+      if (!f.origin && names.indexOf(f.name) !== -1) { f.origin = f.name; changed = true; }
+    });
     ((window.PREP_TEMPLATE || {}).folders || []).forEach(function (f) {
       if (!f.key || w.additions.indexOf(f.key) !== -1) return;
       w.additions.push(f.key);
       changed = true;
       if (w.folders.some(function (x) { return x.name === f.name; })) return;
       var copy = normalize({ folders: [JSON.parse(JSON.stringify(f))] }).folders[0];
-      if (copy) w.folders.push(copy);
+      if (copy) { copy.origin = copy.name; w.folders.push(copy); }
     });
     return changed;
   }
@@ -643,10 +665,10 @@
       },
         // every card has the same picture band: the image, else the emoji, else the name's first letter
         el('span', { class: 'folder-card-pic', 'aria-hidden': 'true' },
-          folder.image
-            ? el('img', { class: 'folder-card-image', src: folder.image, alt: '', draggable: 'false' })
-            : folder.emoji
-              ? el('span', { class: 'folder-card-emoji', text: folder.emoji })
+          pictureOf(folder).image
+            ? el('img', { class: 'folder-card-image', src: pictureOf(folder).image, alt: '', draggable: 'false' })
+            : pictureOf(folder).emoji
+              ? el('span', { class: 'folder-card-emoji', text: pictureOf(folder).emoji })
               : el('span', { class: 'folder-card-initial', text: (Array.from(folder.name)[0] || '·').toUpperCase() })),
         el('span', { class: 'folder-card-name', text: folder.name }),
         el('span', { class: 'folder-card-count', text: count })
@@ -675,6 +697,7 @@
         grid.append(el('div', { class: 'folder-card is-shared', 'data-id': folder.id },
           cardFace(folder, count),
           dev && canRemove(folder) && el('span', { class: 'tools' },
+            toolButton('Picture', 'Change the picture of “' + folder.name + '” for everyone', function () { openFolderDialog(folder.id); }),
             toolButton('Remove', 'Take “' + folder.name + '” down from ' + group.name, function () { removeShared(folder); })
           )
         ));
@@ -749,7 +772,8 @@
       delete copy.fileId; delete copy.fileName; delete copy.fileSize;
       return copy;
     });
-    return { folder: { name: folder.name, emoji: folder.emoji, image: folder.image, items: items }, dropped: dropped };
+    var pic = pictureOf(folder);
+    return { folder: { name: folder.name, emoji: pic.emoji, image: pic.image, items: items }, dropped: dropped };
   }
 
   // How many bytes the database counts for a folder (its JSON as Postgres writes it back: a space after each : and
@@ -883,7 +907,12 @@
       var done = kind === 'publish'
         ? ACCOUNT.publish(space, copy.folder)
         : ACCOUNT.suggest({ kind: kind, space: space, target: kind === 'change' && chosen ? chosen.name : '', folder: copy ? copy.folder : null, message: text });
-      done.then(function () {
+      done.then(function (newId) {
+        if (kind === 'publish' && inIndividual && newId) {
+          // so a new picture of this folder reaches the copy in Public too
+          chosen.published = (chosen.published || []).concat({ space: space, id: String(newId) }).slice(-20);
+          save();
+        }
         dialog.close();
         var note = copy && copy.dropped ? ' (' + copy.dropped + (copy.dropped === 1 ? ' recording' : ' recordings') + ' saved in this browser stayed out.)' : '';
         toast(kind === 'publish' ? '“' + chosen.name + '” is in ' + where + ' → Public.' + note
@@ -900,6 +929,19 @@
     if (!SHARED_SPACE || !ACCOUNT.configured) {
       if (shared.length) { shared = []; afterShared(); }
       return Promise.resolve();
+    }
+    if (ACCOUNT.listFolderPictures) {
+      ACCOUNT.listFolderPictures(SHARED_SPACE).then(function (rows) {
+        var next = {};
+        rows.forEach(function (r) {
+          if (!r || typeof r.folder !== 'string') return;
+          var image = typeof r.image === 'string' && r.image.length <= MAX_FOLDER_IMAGE && FOLDER_IMAGE.test(r.image) ? r.image : '';
+          next[r.folder] = { emoji: shortText(r.emoji, 16), image: image };
+        });
+        sharedPictures = next;
+        renderOutline();
+        renderViewer();
+      }, function () { /* the folders' own pictures show; nothing else depends on these */ });
     }
     loading = ACCOUNT.listShared(SHARED_SPACE).then(function (rows) {
       loadFailed = false;
@@ -943,7 +985,7 @@
     bar.replaceChildren(
       el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
       el('div', { class: 'folder-title-row' },
-        !folder.image && folder.emoji && el('span', { class: 'folder-title-emoji', 'aria-hidden': 'true', text: folder.emoji }),
+        !pictureOf(folder).image && pictureOf(folder).emoji && el('span', { class: 'folder-title-emoji', 'aria-hidden': 'true', text: pictureOf(folder).emoji }),
         el('h2', { class: 'folder-title', text: folder.name, tabindex: '-1' }),
         el('span', { class: 'folder-title-count', text: itemCount(folder) + (folder.shared && folder.shared.author ? ' · shared by @' + folder.shared.author : '') }),
         el('span', { class: 'folder-actions' },
@@ -2362,23 +2404,43 @@
   }
 
   // group: for a new folder, the part it goes in ('curated' or 'public'); an existing folder keeps its own.
+  // How the folder dialog treats the picture: 'own' (this copy's), 'everyone' (a shared folder, or a Curated
+  // folder of Lessons or Teaching changed by a moderator: it changes for everyone), or 'locked' (Lessons and
+  // Teaching for everyone else: only moderators change those pictures).
+  var pictureMode = 'own';
   function openFolderDialog(folderId, group) {
     var folder = folderId ? findFolder(folderId) : null;
-    if (folder && folder.shared) return;
+    if (folder && folder.shared && !canRemove(folder)) return;   // its owner and moderators change its picture
     editingFolderId = folder ? folder.id : null;
     folderImageRemoved = false;
     folderForm.reset();
     setBusy(folderForm, false);
-    $('#folder-dialog-title').textContent = folder ? 'Edit folder' : 'New folder';
-    $('#folder-delete').hidden = !folder;
+    pictureMode = folder && folder.shared ? 'everyone'
+      : folder && SHARED_SPACE && ACCOUNTS_ON ? (ACCOUNT.moderator ? 'everyone' : 'locked') : 'own';
+    var onlyPicture = !!(folder && folder.shared);
+    $('#folder-dialog-title').textContent = onlyPicture ? 'Change the picture' : folder ? 'Edit folder' : 'New folder';
+    $('#folder-delete').hidden = !folder || onlyPicture;
     field(folderForm, 'name').value = folder ? folder.name : '';
-    field(folderForm, 'emoji').value = folder ? folder.emoji : '';
+    field(folderForm, 'name').disabled = onlyPicture;
+    folderForm.querySelector('fieldset.type-picker').hidden = onlyPicture;
+    var pic = folder ? pictureOf(folder) : { emoji: '', image: '' };
+    field(folderForm, 'emoji').value = pic.emoji;
+    field(folderForm, 'emoji').disabled = pictureMode === 'locked';
+    field(folderForm, 'image').disabled = pictureMode === 'locked';
+    $('#folder-image-hint').textContent = pictureMode === 'locked'
+      ? 'Only moderators change the pictures in ' + SPACE.name + '. When they do, it changes for everyone.'
+      : pictureMode === 'everyone'
+        ? 'Shown on the folder’s card instead of the emoji. It changes for everyone.'
+        : 'Shown on the folder’s card instead of the emoji. It’s made smaller and kept with your lessons.';
     var chosen = folder ? groupOf(folder) : (group === 'public' ? 'public' : 'curated');
     folderForm.querySelectorAll('input[name=group]').forEach(function (r) {
       r.nextElementSibling.textContent = SPACE.groups[r.value];
     });
     folderForm.querySelectorAll('input[name=group]').forEach(function (r) { r.checked = r.value === chosen; });
-    showOwnImage(folder);
+    // a picture set for everyone is shown as it is (its whole picture stays with whoever chose it)
+    if (folder && pic.image !== folder.image) showFolderImage(pic.image || null);
+    else showOwnImage(folder);
+    $('#folder-image-remove').hidden = pictureMode === 'locked';
     openDialog(folderDialog);
   }
 
@@ -2437,11 +2499,15 @@
     if (file && imageProblem(file)) { showError(folderForm, imageProblem(file)); return; }
     showError(folderForm, '');
     setBusy(folderForm, true);
+    var mode = pictureMode;
     (recut ? c.ready.then(keptPicture) : Promise.resolve(null)).then(function (pic) {
       var image = pic && pic.image;
       setBusy(folderForm, false);
       var backup = JSON.stringify(ws);
       var folder = editing ? findFolder(editing) : null;
+      if (folder && folder.shared) { saveSharedPicture(folder, emoji, pic); return; }
+      var was = folder ? pictureOf(folder) : { emoji: '', image: '' };
+      if (mode === 'locked') { emoji = folder.emoji; pic = null; folderImageRemoved = false; }   // only the name and section change
       if (!folder) {
         folder = { id: uid(), name: '', group: group, emoji: '', image: '', items: [] };
         ws.folders.push(folder);
@@ -2476,6 +2542,16 @@
         return;
       }
       if (wholeLeftOut) toast('Saved. There wasn’t room to keep the whole picture too, so only the part on the card was kept.');
+      var now = { emoji: folder.emoji, image: folder.image };
+      var changed = now.emoji !== was.emoji || now.image !== was.image;
+      if (mode === 'everyone' && changed) {
+        // a moderator in Lessons or Teaching: for everyone's copy of this folder
+        sharedPictures[pictureKey(folder)] = now;
+        ACCOUNT.setFolderPicture(SHARED_SPACE, pictureKey(folder), now.emoji, now.image).then(function () {
+          toast('The picture of “' + folder.name + '” changed for everyone.');
+        }, function (err) { toast('Saved here, but not for everyone: ' + err.message); });
+      }
+      if (INDIVIDUAL && changed && folder.published && folder.published.length) updatePublishedPictures(folder);
       showFolderImage(null);
       closeDialog(folderDialog);
       renderOutline();
@@ -2485,6 +2561,45 @@
       showError(folderForm, err.message);
     });
   });
+
+  // A shared folder's new picture (its owner or a moderator): for everyone at once.
+  function saveSharedPicture(folder, emoji, pic) {
+    var image = pic ? pic.image : folderImageRemoved ? '' : folder.image;
+    setBusy(folderForm, true);
+    ACCOUNT.setSharedPicture(folder.shared.id, emoji, image).then(function () {
+      setBusy(folderForm, false);
+      folder.emoji = emoji;
+      folder.image = image;
+      showFolderImage(null);
+      closeDialog(folderDialog);
+      renderOutline();
+      renderViewer();
+      toast('The picture of “' + folder.name + '” changed for everyone.');
+    }, function (err) {
+      setBusy(folderForm, false);
+      showError(folderForm, err.message);
+    });
+  }
+
+  // Individual: a folder's new picture goes to its copies in Public too. A copy that was taken down is forgotten.
+  function updatePublishedPictures(folder) {
+    var copies = folder.published.slice();
+    Promise.all(copies.map(function (p) {
+      return ACCOUNT.setSharedPicture(p.id, folder.emoji, folder.image).then(function () { return null; }, function (err) {
+        return /only the person who shared it|allowed/i.test(err.message) ? p : err;
+      });
+    })).then(function (results) {
+      var gone = results.filter(function (r) { return r && r.id; });
+      var failed = results.filter(function (r) { return r instanceof Error; })[0];
+      if (gone.length) {
+        folder.published = folder.published.filter(function (p) { return gone.indexOf(p) === -1; });
+        if (!folder.published.length) delete folder.published;
+        save();
+      }
+      if (failed) toast('The copy in Public didn’t get the new picture: ' + failed.message);
+      else if (copies.length > gone.length) toast('The copy in Public has the new picture too.');
+    });
+  }
 
   $('#folder-delete').addEventListener('click', function () {
     var folder = editingFolderId ? findFolder(editingFolderId) : null;

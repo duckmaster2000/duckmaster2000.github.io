@@ -58,6 +58,11 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
   Accepting a suggested folder copies it into Curated (or Public) under its author's username; a suggested
   change is marked done (make the change yourself). Owners and moderators can take a shared folder down
   (Developer mode → *Remove* on its card).
+- **Folder pictures** (emoji or image) change for everyone: a moderator changing a Curated folder's picture in
+  Lessons or Teaching (table `folder_pictures`, by the folder's name in the template); a shared folder's owner or
+  a moderator using **Picture** on its card; and changing the picture of an Individual folder you put in Public,
+  which updates that copy. Others can't change the pictures in Lessons and Teaching. (After updating to this,
+  run `schema.sql` again: that adds the table and the `set_shared_picture` function.)
 - Recordings uploaded into a browser stay in that browser: they are left out of anything shared.
 
 ## Optional: email the moderators about each suggestion
