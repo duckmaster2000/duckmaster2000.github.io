@@ -867,6 +867,20 @@ not be fixed. This file stays in the repository; the website build leaves it out
     suites pass at 1280 and 390. Not fixed: once in the full run, the progress suite at 390 stopped at its last
     check with a console line it didn't print; it then passed ten times in a row (three of them beside the
     Problemset suite), and now prints that line if it happens again.
+103. **A damaged list of lectures no longer stops the Lectures page or the player (loop round 43):** the same list
+    as round 42 (lectures/rendered/index.json) is read by the Lectures page for its cards and by the player for a
+    lecture's practice problems and its link to the code. Used as it came, a list that wasn't one stopped every
+    lecture's player ("index.find is not a function"; the page stayed on its header), and an entry that wasn't an
+    object stopped the cards. Both now tidy it as the other tabs do: anything but a list counts as no lectures, an
+    entry needs a proper folder name, and on a card a missing title becomes the folder name while a wrong author,
+    slide count, length, description or picture is left out instead of showing "undefined". In the player, a
+    practice problem must name a problem, and the code link must be a web address (a "javascript:" one is not
+    linked). A good list shows as before. New Chrome check (4 checks: a list that is an object, a text, odd entries,
+    and a good list), failing on the old code. The build tests, the lecture-file, GitHub and problem checks, and the
+    player (17), file-pick, Lessons, damaged-list (round 42), theme, header-tab, blocked-storage and sideways-scroll
+    and console suites pass at 1280 and 390. Seen once while testing the old code: the Google Fonts stylesheet timed
+    out on this machine's connection and was logged in the console; that is outside the site and is likely what
+    round 42's one unexplained console line was.
 
 ## Ideas for bigger or visible changes (not made)
 

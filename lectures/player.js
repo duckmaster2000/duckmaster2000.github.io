@@ -44,16 +44,22 @@ function notice(html) {
   $('notice').hidden = false;
 }
 
+// rendered/index.json as a list of lectures: a damaged one (not a list, or entries without a proper folder name)
+// is tidied, so it can't stop the page.
+function lectureList(raw) {
+  return (Array.isArray(raw) ? raw : []).filter(l => l && typeof l === 'object' && typeof l.slug === 'string' && SLUG_RE.test(l.slug));
+}
+
 function facts(l) {
-  const parts = [l.author, `${l.slides} slide${l.slides === 1 ? '' : 's'}`];
-  if (l.minutes) parts.push(l.minutes < 1 ? 'under 1 min' : `${Math.round(l.minutes)} min`);
+  const parts = [typeof l.author === 'string' ? l.author : '', Number.isInteger(l.slides) ? `${l.slides} slide${l.slides === 1 ? '' : 's'}` : ''];
+  if (Number.isFinite(l.minutes) && l.minutes > 0) parts.push(l.minutes < 1 ? 'under 1 min' : `${Math.round(l.minutes)} min`);
   return parts.filter(Boolean).map(esc).join(' · ');
 }
 
 async function catalogue() {
   let list = [];
   try {
-    list = await getJSON('rendered/index.json');
+    list = lectureList(await getJSON('rendered/index.json'));
   } catch (e) {
     if (e.status !== 404) {   // 404: nothing published yet
       notice(esc(loadProblem(e, 'The list of lectures')));
@@ -67,10 +73,10 @@ async function catalogue() {
   }
   $('grid').innerHTML = list.map(l => `
     <a class="lecture-card" href="?lecture=${encodeURIComponent(l.slug)}">
-      <div class="thumb"><img src="${esc(l.thumb)}" alt="" loading="lazy"></div>
-      <h2>${esc(l.title)}</h2>
+      <div class="thumb"><img src="${esc(typeof l.thumb === 'string' ? l.thumb : '')}" alt="" loading="lazy"></div>
+      <h2>${esc(typeof l.title === 'string' && l.title ? l.title : l.slug)}</h2>
       <div class="facts">${facts(l)}</div>
-      ${l.description ? `<p class="about">${esc(l.description)}</p>` : ''}
+      ${typeof l.description === 'string' && l.description ? `<p class="about">${esc(l.description)}</p>` : ''}
     </a>`).join('');
 }
 
@@ -339,7 +345,7 @@ async function player() {
   }
   let index = [];
   try {
-    [M, index] = await Promise.all([getJSON(`rendered/${slug}/manifest.json`), getJSON('rendered/index.json').catch(() => [])]);
+    [M, index] = await Promise.all([getJSON(`rendered/${slug}/manifest.json`), getJSON('rendered/index.json').then(lectureList, () => [])]);
   } catch (e) {
     notice(`${e.status === 404 ? 'This lecture is not on the website yet.' : esc(loadProblem(e, 'This lecture'))} <a href="./">See all lectures</a>.`);
     return;
@@ -352,7 +358,7 @@ async function player() {
   $('title').textContent = M.title;
   $('by').textContent = M.author || '';
   if (/^#?[0-9a-zA-Z]+$/.test(M.background || '')) $('player').style.setProperty('--stage-bg', M.background);
-  const problems = Array.isArray(entry.problems) ? entry.problems : [];
+  const problems = (Array.isArray(entry.problems) ? entry.problems : []).filter(p => p && typeof p.id === 'string');
   for (const p of problems) if (Number.isInteger(p.section)) pinned.set(p.section, (pinned.get(p.section) || 0) + 1);
   if (problems.length) {
     $('practice').href = `../problemset/?lecture=${encodeURIComponent(slug)}`;
@@ -360,7 +366,7 @@ async function player() {
     $('practice').hidden = false;
   }
   if (embed) $('practice-chip').target = '_blank';   // inside a lesson: keep the lesson open
-  if (entry.source) {
+  if (typeof entry.source === 'string' && /^https?:\/\//.test(entry.source)) {   // a link to the code on GitHub
     $('code').href = entry.source;
     $('code').hidden = false;
   }
