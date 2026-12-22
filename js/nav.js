@@ -10,16 +10,21 @@
     nav.classList.toggle('more-right', more > 1 && nav.scrollLeft < more - 1);
   }
 
-  // Bring the current tab out from under the 32px fade. Again once the web fonts are in, as they change the tabs' widths.
+  // Bring the current tab out from under the 32px fade. Again once the web fonts are in, as they change the tabs' widths,
+  // and when the window gets narrower or wider (a phone turned): not when only its height changes, as a phone's
+  // browser does while its address bar slides away, so tabs scrolled by hand stay where they are.
+  var width = nav.clientWidth;
   function reveal() {
     var current = nav.querySelector('[aria-current="page"]');
-    if (!current || nav.scrollWidth <= nav.clientWidth) return;
-    var over = current.getBoundingClientRect().right - nav.getBoundingClientRect().right;
-    if (over > -36) nav.scrollLeft += over + 36;
+    width = nav.clientWidth;
+    if (current && nav.scrollWidth > nav.clientWidth) {
+      var over = current.getBoundingClientRect().right - nav.getBoundingClientRect().right;
+      if (over > -36) nav.scrollLeft += over + 36;
+    }
     edges();
   }
   nav.addEventListener('scroll', edges, { passive: true });
-  window.addEventListener('resize', edges);
+  window.addEventListener('resize', function () { if (nav.clientWidth !== width) reveal(); else edges(); });
   reveal();
   edges();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(reveal);

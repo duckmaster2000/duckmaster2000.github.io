@@ -705,6 +705,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     problemset/folders.json. Noted, not changed: on the Problemset, a folder change the browser won't keep is
     said plainly ("This browser would not save the change") but stays on screen until a reload, where the
     Lessons tab now puts it back (83 to 85); doing the same there touches every Problemset change.
+90. **The current tab comes back into view when the window changes width (loop round 30):** on a narrow window
+    the header tabs scroll sideways, and on load the page scrolls them so the current tab isn't under the fade
+    at the right. Turning a phone or narrowing a desktop window after the page had loaded left it there (on the
+    Problemset at 390 wide the tabs stayed at the start, the current tab hidden). js/nav.js now does the same
+    scrolling again when the header gets narrower or wider; a change of height only (a phone's address bar
+    sliding away) still just updates the fades, so tabs scrolled by hand stay where they are. New Chrome check
+    (6 checks: narrowing from 1280 to 390 on several pages, a height-only change, the fades), failing on the old
+    code. The build tests, the lecture-file and GitHub checks, and the theme, accounts, account menu, race,
+    Model builder, Lessons, Problemset rounds, Teacher page and sideways-scroll and console suites pass at 1280
+    and 390. Every-10-rounds merge check: loop-improvements (674d69f) still merge-trees cleanly onto main
+    (f2214d9, unchanged since round 20); no conflicts.
 
 ## Ideas for bigger or visible changes (not made)
 
