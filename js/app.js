@@ -2040,43 +2040,93 @@
   var PIC_ASPECT = 3;
   var PIC_WIDTH = 720;              // pixels across, at most: sharp on a card twice over
   var cropFrame = $('#folder-crop'), cropView = $('#folder-crop img'), cropZoom = $('#folder-crop-zoom');
+  var cropWhole = $('#folder-crop-whole'), cropPicture = $('#folder-crop-whole .folder-crop-picture');
+  var cropWholeView = $('#folder-crop-whole img'), cropBox = $('#folder-crop-box');
   // img: the picture, loaded; w, h: its size; cx, cy: the middle of what shows, in its pixels; zoom: 1 is all of
   // it that fits; moved: dragged or zoomed since it was shown; ready: resolves once it is loaded.
   var crop = { img: null };
+  // 'whole': all of the picture, the part for the card in a box; 'band': only that part, as the card shows it
+  var cropMode = 'band';
+  var CROP_HINTS = {
+    whole: 'Drag the box over the part to show on the card. Drag a corner to make it bigger or smaller.',
+    band: 'This is what the card shows. Drag to move the picture, and zoom in or out.'
+  };
 
+  // The widest part that can show (zoom 1), in the picture's pixels.
+  function cropWidest(c) { return c.w / c.h > PIC_ASPECT ? c.h * PIC_ASPECT : c.w; }
   // What shows of the picture, in its own pixels, with the middle kept where the band stays covered.
   function cropRegion(c) {
-    var rw, rh;
-    if (c.w / c.h > PIC_ASPECT) { rh = c.h / c.zoom; rw = rh * PIC_ASPECT; }
-    else { rw = c.w / c.zoom; rh = rw / PIC_ASPECT; }
+    var rw = cropWidest(c) / c.zoom, rh = rw / PIC_ASPECT;
     c.cx = Math.min(Math.max(c.cx, rw / 2), c.w - rw / 2);
     c.cy = Math.min(Math.max(c.cy, rh / 2), c.h - rh / 2);
     return { x: c.cx - rw / 2, y: c.cy - rh / 2, w: rw, h: rh };
   }
-  function drawCrop() {
-    var c = crop, W = cropFrame.clientWidth;
-    if (!c.img || !W) return;
-    var r = cropRegion(c), scale = W / r.w;
-    cropView.style.width = c.w * scale + 'px';
-    cropView.style.height = c.h * scale + 'px';
-    cropView.style.transform = 'translate(' + (-r.x * scale) + 'px, ' + (-r.y * scale) + 'px)';
+  // How many screen pixels a pixel of the picture is, in the whole view (0 while it isn't showing).
+  function wholeScale(c) {
+    var W = cropWhole.clientWidth;
+    if (!c.img || !W) return 0;
+    var maxH = Math.max(160, Math.min(300, Math.round(window.innerHeight * 0.4)));
+    return Math.min(W / c.w, maxH / c.h);
   }
-  if (window.ResizeObserver) new ResizeObserver(drawCrop).observe(cropFrame);
+  function drawCrop() {
+    var c = crop;
+    if (!c.img) return;
+    var r = cropRegion(c);
+    var W = cropFrame.clientWidth;
+    if (W) {
+      var scale = W / r.w;
+      cropView.style.width = c.w * scale + 'px';
+      cropView.style.height = c.h * scale + 'px';
+      cropView.style.transform = 'translate(' + (-r.x * scale) + 'px, ' + (-r.y * scale) + 'px)';
+    }
+    var s = wholeScale(c);
+    if (s) {
+      cropPicture.style.width = c.w * s + 'px';
+      cropPicture.style.height = c.h * s + 'px';
+      cropBox.style.width = r.w * s + 'px';
+      cropBox.style.height = r.h * s + 'px';
+      cropBox.style.transform = 'translate(' + r.x * s + 'px, ' + r.y * s + 'px)';
+    }
+  }
+  if (window.ResizeObserver) {
+    var cropResized = new ResizeObserver(drawCrop);
+    cropResized.observe(cropFrame);
+    cropResized.observe(cropWhole);
+  }
+  window.addEventListener('resize', drawCrop);
 
-  // The image shown in the dialog: the folder's, the one just chosen (src), or none.
-  function showFolderImage(src) {
+  function setCropMode(mode) {
+    cropMode = mode;
+    cropWhole.hidden = mode !== 'whole';
+    cropFrame.hidden = mode !== 'band';
+    $('#folder-crop-zoom-label').hidden = mode !== 'band';
+    $('#folder-crop-switch').textContent = mode === 'whole' ? 'Use this part' : 'Whole picture';
+    $('#folder-crop-switch').classList.toggle('bordered', mode === 'whole');
+    $('#folder-crop-hint').textContent = CROP_HINTS[mode];
+    drawCrop();
+  }
+  $('#folder-crop-switch').addEventListener('click', function () {
+    setCropMode(cropMode === 'whole' ? 'band' : 'whole');
+  });
+
+  // The image shown in the dialog: the folder's, the one just chosen (src), or none. A picture just chosen
+  // shows whole first, to choose the part; the folder's own shows as its card does.
+  function showFolderImage(src, chosen) {
     if (folderPreviewUrl && src !== folderPreviewUrl) { URL.revokeObjectURL(folderPreviewUrl); folderPreviewUrl = null; }
     $('#folder-image-current').hidden = !src;
     cropZoom.value = '1';
     var c = crop = { img: null, w: 0, h: 0, cx: 0, cy: 0, zoom: 1, moved: false, ready: null };
     cropView.removeAttribute('style');
-    if (!src) { cropView.removeAttribute('src'); return; }
+    cropPicture.removeAttribute('style');
+    cropBox.removeAttribute('style');
+    if (!src) { cropView.removeAttribute('src'); cropWholeView.removeAttribute('src'); return; }
+    setCropMode(chosen ? 'whole' : 'band');
     c.ready = new Promise(function (resolve, reject) {
       var img = new Image();
       img.onload = function () {
         if (!img.naturalWidth || !img.naturalHeight) { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); return; }
         c.img = img; c.w = img.naturalWidth; c.h = img.naturalHeight; c.cx = c.w / 2; c.cy = c.h / 2;
-        if (crop === c) { cropView.src = src; drawCrop(); }
+        if (crop === c) { cropView.src = src; cropWholeView.src = src; drawCrop(); }
         resolve(c);
       };
       img.onerror = function () { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); };
@@ -2092,21 +2142,50 @@
     cropZoom.value = String(crop.zoom);
     drawCrop();
   }
-  function nudgeCrop(dx, dy) {           // screen pixels
+  // Moves what shows by dx, dy picture pixels.
+  function moveCrop(dx, dy) {
     if (!crop.img) return;
-    var per = cropRegion(crop).w / cropFrame.clientWidth;
-    crop.cx -= dx * per;
-    crop.cy -= dy * per;
+    crop.cx += dx;
+    crop.cy += dy;
     crop.moved = true;
     drawCrop();
   }
+  function nudgeCrop(dx, dy) {           // the picture, by screen pixels in the band
+    if (!crop.img || !cropFrame.clientWidth) return;
+    var per = cropRegion(crop).w / cropFrame.clientWidth;
+    moveCrop(-dx * per, -dy * per);
+  }
+  function cropKeys(e, move) {
+    if (!crop.img) return;
+    var step = e.shiftKey ? 40 : 10;
+    var moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (moves[e.key]) move(moves[e.key][0], moves[e.key][1]);
+    else if (e.key === '+' || e.key === '=') zoomCrop(crop.zoom + 0.1);
+    else if (e.key === '-' || e.key === '_') zoomCrop(crop.zoom - 0.1);
+    else return;
+    e.preventDefault();
+  }
   var cropDrag = null;
+  function startCropDrag(target, e, how) {
+    // focused, as a click would, but without the dialog scrolling under the pointer
+    var focused = how === 'band' ? cropFrame : cropBox;
+    focused.classList.add('by-pointer');            // no focus ring for a drag: it is for the keyboard
+    focused.focus({ preventScroll: true });
+    cropDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, how: how, target: target };
+    target.setPointerCapture(e.pointerId);
+    target.classList.add('is-dragging');
+    e.preventDefault();
+  }
+  function endCropDrag(e) {
+    if (!cropDrag || e.pointerId !== cropDrag.id) return;
+    cropDrag.target.classList.remove('is-dragging');
+    cropDrag = null;
+  }
+
+  // the band: the picture moves under it
   cropFrame.addEventListener('pointerdown', function (e) {
     if (!crop.img || e.button > 0) return;
-    cropDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    cropFrame.setPointerCapture(e.pointerId);
-    cropFrame.classList.add('is-dragging');
-    e.preventDefault();
+    startCropDrag(cropFrame, e, 'band');
   });
   cropFrame.addEventListener('pointermove', function (e) {
     if (!cropDrag || e.pointerId !== cropDrag.id) return;
@@ -2114,11 +2193,13 @@
     cropDrag.x = e.clientX;
     cropDrag.y = e.clientY;
   });
-  function endCropDrag(e) {
-    if (!cropDrag || e.pointerId !== cropDrag.id) return;
-    cropDrag = null;
-    cropFrame.classList.remove('is-dragging');
-  }
+  [cropFrame, cropPicture].forEach(function (el) {
+    el.addEventListener('mousedown', function (e) { e.preventDefault(); });   // its focus is given in startCropDrag
+  });
+  [cropFrame, cropBox].forEach(function (el) {
+    el.addEventListener('blur', function () { el.classList.remove('by-pointer'); });
+    el.addEventListener('keydown', function () { el.classList.remove('by-pointer'); });
+  });
   cropFrame.addEventListener('pointerup', endCropDrag);
   cropFrame.addEventListener('pointercancel', endCropDrag);
   cropFrame.addEventListener('wheel', function (e) {
@@ -2126,17 +2207,59 @@
     e.preventDefault();
     zoomCrop(crop.zoom * Math.exp(-e.deltaY * 0.002));
   }, { passive: false });
-  cropFrame.addEventListener('keydown', function (e) {
-    if (!crop.img) return;
-    var step = e.shiftKey ? 40 : 10;
-    var moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };   // moves the picture, as a drag does
-    if (moves[e.key]) nudgeCrop(moves[e.key][0], moves[e.key][1]);
-    else if (e.key === '+' || e.key === '=') zoomCrop(crop.zoom + 0.1);
-    else if (e.key === '-' || e.key === '_') zoomCrop(crop.zoom - 0.1);
-    else return;
-    e.preventDefault();
-  });
+  cropFrame.addEventListener('keydown', function (e) { cropKeys(e, function (x, y) { nudgeCrop(x, y); }); });
   cropZoom.addEventListener('input', function () { if (crop.img) zoomCrop(Number(cropZoom.value)); });
+
+  // the whole picture: the box moves over it, a corner makes it bigger or smaller (the opposite corner stays),
+  // and a press outside it brings it there
+  function wholePoint(e) {             // the pointer, in the picture's pixels
+    var r = cropPicture.getBoundingClientRect(), s = wholeScale(crop);
+    return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s };
+  }
+  cropPicture.addEventListener('pointerdown', function (e) {
+    if (!crop.img || e.button > 0 || !wholeScale(crop)) return;
+    var corner = e.target.getAttribute && e.target.getAttribute('data-corner');
+    if (corner) {
+      var r = cropRegion(crop);
+      startCropDrag(cropPicture, e, 'corner');
+      cropDrag.sx = /e/.test(corner) ? 1 : -1;
+      cropDrag.sy = /s/.test(corner) ? 1 : -1;
+      cropDrag.ax = cropDrag.sx > 0 ? r.x : r.x + r.w;      // the corner that stays
+      cropDrag.ay = cropDrag.sy > 0 ? r.y : r.y + r.h;
+      return;
+    }
+    if (!cropBox.contains(e.target)) {
+      var p = wholePoint(e);
+      moveCrop(p.x - crop.cx, p.y - crop.cy);
+    }
+    startCropDrag(cropPicture, e, 'box');
+  });
+  cropPicture.addEventListener('pointermove', function (e) {
+    if (!cropDrag || e.pointerId !== cropDrag.id) return;
+    var d = cropDrag;
+    if (d.how === 'box') {
+      var s = wholeScale(crop);
+      moveCrop((e.clientX - d.x) / s, (e.clientY - d.y) / s);
+      d.x = e.clientX;
+      d.y = e.clientY;
+      return;
+    }
+    var c = crop, p = wholePoint(e), widest = cropWidest(c);
+    var w = Math.max(d.sx * (p.x - d.ax), d.sy * (p.y - d.ay) * PIC_ASPECT);
+    var room = Math.min(d.sx > 0 ? c.w - d.ax : d.ax, (d.sy > 0 ? c.h - d.ay : d.ay) * PIC_ASPECT);
+    w = Math.max(widest / 4, Math.min(w, widest, room));
+    c.zoom = widest / w;
+    c.cx = d.ax + d.sx * w / 2;
+    c.cy = d.ay + d.sy * w / PIC_ASPECT / 2;
+    c.moved = true;
+    cropZoom.value = String(c.zoom);
+    drawCrop();
+  });
+  cropPicture.addEventListener('pointerup', endCropDrag);
+  cropPicture.addEventListener('pointercancel', endCropDrag);
+  cropBox.addEventListener('keydown', function (e) {
+    cropKeys(e, function (x, y) { var s = wholeScale(crop); if (s) moveCrop(x / s, y / s); });
+  });
 
   // The part that shows, as a picture to keep: at most PIC_WIDTH pixels across (never larger than it was), as
   // WebP where the browser can write it (else PNG, or JPEG when PNG is too large). Resolves to a data: address.
@@ -2195,7 +2318,7 @@
     folderImageRemoved = false;
     var url = URL.createObjectURL(file);
     var input = this;
-    showFolderImage(url);
+    showFolderImage(url, true);
     folderPreviewUrl = url;
     var shown = crop;
     shown.ready.catch(function (err) {

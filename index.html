@@ -347,14 +347,23 @@
                 <label for="folder-image" class="field-label">Image <em>optional</em></label>
                 <input id="folder-image" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/*">
                 <div id="folder-image-current" class="folder-image-current" hidden>
-                    <div id="folder-crop" class="folder-crop" tabindex="0" role="group" aria-label="What shows on the card: drag the picture, or use the arrow keys; + and − zoom">
+                    <div id="folder-crop-whole" class="folder-crop-stage" hidden>
+                        <div class="folder-crop-picture">
+                            <img alt="" draggable="false">
+                            <div id="folder-crop-box" class="folder-crop-box" tabindex="0" role="group" aria-label="The part for the card: drag it, or use the arrow keys; drag a corner, or press + and −, to make it smaller or bigger">
+                                <span class="folder-crop-handle" data-corner="nw"></span><span class="folder-crop-handle" data-corner="ne"></span><span class="folder-crop-handle" data-corner="sw"></span><span class="folder-crop-handle" data-corner="se"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="folder-crop" class="folder-crop" tabindex="0" role="group" aria-label="What shows on the card: drag the picture, or use the arrow keys; + and − zoom" hidden>
                         <img alt="" draggable="false">
                     </div>
                     <div class="folder-crop-controls">
-                        <label class="folder-crop-zoom"><span>Zoom</span><input id="folder-crop-zoom" type="range" min="1" max="4" step="0.01" value="1"></label>
+                        <label class="folder-crop-zoom" id="folder-crop-zoom-label"><span>Zoom</span><input id="folder-crop-zoom" type="range" min="1" max="4" step="0.01" value="1"></label>
+                        <button type="button" id="folder-crop-switch" class="btn-quiet bordered">Use this part</button>
                         <button type="button" id="folder-image-remove" class="btn-quiet">Remove image</button>
                     </div>
-                    <small class="field-hint">Drag the picture to choose what shows on the card.</small>
+                    <small class="field-hint" id="folder-crop-hint"></small>
                 </div>
                 <small class="field-hint">Shown on the folder’s card instead of the emoji. It’s made smaller and kept in this browser with your lessons.</small>
             </div>
