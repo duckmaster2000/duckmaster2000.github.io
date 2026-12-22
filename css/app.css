@@ -252,7 +252,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 172px;
+  min-height: 128px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--bg-raised);
@@ -284,6 +284,8 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 }
 
 .folder-card-count {
+  margin-top: auto;         /* the count sits at the bottom, so a row of cards lines up */
+  padding-top: 10px;
   font-size: 0.76rem;
   color: var(--muted);
 }
@@ -312,7 +314,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 172px;
+  min-height: 128px;
   border: 1px dashed var(--line-strong);
   border-radius: 14px;
   font-size: 0.88rem;
@@ -327,6 +329,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   .folder-card,
   .folder-new { min-height: 0; }
   .folder-new { padding: 18px; }
+  .folder-card-count { padding-top: 4px; }
 }
 
 /* An open folder's six types, as a list: one row each, its name, its first titles and how many. */
@@ -369,7 +372,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   font-weight: 500;
   color: var(--ink);
 }
-.section.is-empty .section-name { color: var(--muted); }
+.section.is-empty .section-name { color: var(--muted); font-weight: 400; }
 
 .section-items {
   flex: 1;
@@ -384,8 +387,21 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 .section-count {
   flex: none;
   font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+.section.is-empty .section-count { color: var(--faint); }
+
+.section-arrow {
+  flex: none;
+  width: 0.6rem;
+  margin-left: -6px;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--faint);
+  transition: color 0.15s, transform 0.15s;
+}
+.section:hover .section-arrow { color: var(--ink-2); transform: translateX(2px); }
 
 /* the + to add an item of a type: always shown in its row, not floating */
 .section .tools {
@@ -401,9 +417,20 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   pointer-events: auto;
 }
 
+/* on a phone the titles go under the type's name, not squeezed beside it */
 @media (max-width: 639px) {
-  .section-open { gap: 12px; padding: 12px 14px; }
-  .section-name { width: 6.2rem; }
+  .section-open {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 12px 14px;
+  }
+  .section-name { width: auto; grid-column: 1; grid-row: 1; }
+  .section-count { grid-column: 2; grid-row: 1; }
+  .section-arrow { grid-column: 3; grid-row: 1 / span 2; margin-left: 0; }
+  .section-items { grid-column: 1 / span 2; grid-row: 2; }
+  .section-items:empty { display: none; }
 }
 
 /* Developer mode: folders and items are dragged into a new order (js/app.js, sortable). */
@@ -442,6 +469,21 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   color: var(--muted);
 }
 .back-link:hover { color: var(--ink); background: var(--bg-raised); }
+
+/* inside a type: All folders / the folder's name */
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.crumb {
+  margin-left: -8px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.crumb:hover { color: var(--ink); background: var(--bg-raised); }
+.crumb-sep { padding: 0 2px; font-size: 0.82rem; color: var(--faint); }
+.crumbs .back-link { margin-left: 0; color: var(--ink-2); overflow-wrap: anywhere; text-align: left; }
+
+.folder-title-emoji { font-size: 1.5rem; line-height: 1; margin-right: -4px; }
 
 .folder-title-row {
   display: flex;

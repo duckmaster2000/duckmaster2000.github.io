@@ -442,6 +442,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
     images, broken images, images too detailed to keep, and a full storage are refused with a reason and change
     nothing. Saved copies with any other kind of picture address are cleaned up. New Chrome suite (9 steps, 1280 and
     390).
+58. **Lessons, a tidier look (asked for):** folder cards are shorter now that they list no titles, with the count at
+    the bottom so a row of cards lines up. An open folder shows its emoji beside its name. In the type list, types
+    with items have a › and empty ones are quieter; on a phone a type's titles go on a line under its name instead
+    of being cut off beside it. Inside a type, the line above the title reads "All folders / the folder", and each
+    part goes back there. Chrome suites updated (the back link's text), all passing at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

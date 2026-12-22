@@ -561,9 +561,13 @@
     var bar = $('#folder-bar');
     bar.replaceChildren(
       sec
-        ? el('button', { type: 'button', class: 'back-link', onclick: closeSection, title: 'Back to the types (Esc)' }, '← ' + folder.name)
+        ? el('nav', { class: 'crumbs', 'aria-label': 'Where you are' },
+            el('button', { type: 'button', class: 'crumb', onclick: closeFolder, title: 'All folders' }, 'All folders'),
+            el('span', { class: 'crumb-sep', 'aria-hidden': 'true', text: '/' }),
+            el('button', { type: 'button', class: 'back-link', onclick: closeSection, title: 'Back to the types (Esc)' }, folder.name))
         : el('button', { type: 'button', class: 'back-link', onclick: closeFolder, title: 'All folders (Esc)' }, '← All folders'),
       el('div', { class: 'folder-title-row' },
+        !sec && !folder.image && folder.emoji && el('span', { class: 'folder-title-emoji', 'aria-hidden': 'true', text: folder.emoji }),
         el('h2', { class: 'folder-title', text: sec ? sec.name : folder.name, tabindex: '-1' }),
         el('span', { class: 'folder-title-count', text: sec ? sectionCount(sec, shown.length) : itemCount(folder) }),
         el('span', { class: 'folder-actions' },
@@ -637,7 +641,8 @@
         },
           el('span', { class: 'section-name', text: sec.name }),
           el('span', { class: 'section-items', 'aria-hidden': 'true', text: items.slice(0, 3).map(function (it) { return it.title; }).join(' · ') }),
-          el('span', { class: 'section-count', text: count })
+          el('span', { class: 'section-count', text: count }),
+          el('span', { class: 'section-arrow', 'aria-hidden': 'true', text: n ? '›' : '' })
         ),
         dev && el('span', { class: 'tools' },
           toolButton('+', sec.add + ' to “' + folder.name + '”', function () { openItemDialog(null, folder.id, sec.type); })
