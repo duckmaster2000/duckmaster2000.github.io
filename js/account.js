@@ -386,7 +386,11 @@
   function addHeaderButton() {
     if (button || !state.profile) return;
     var after = document.querySelector('.theme-toggle') || document.querySelector('.site-nav, .site-tabs, .bh-nav');
-    if (!after) return;
+    if (!after) {
+      // signed in before the header was parsed (a slow script above it): once the page is all there
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addHeaderButton);
+      return;
+    }
     button = el('button', {
       type: 'button', class: 'acct-button', 'aria-haspopup': 'true', 'aria-expanded': 'false',
       'aria-label': 'Account: ' + state.profile.full_name, title: state.profile.full_name,

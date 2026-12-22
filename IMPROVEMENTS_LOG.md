@@ -475,8 +475,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     being reworked elsewhere, so its files are as on main apart from the three account lines in its head (the
     header tidy of change 59 is not applied there). New Chrome suite against a stand-in Supabase (18 steps, 1280
     and 390). Couldn't test against the real project: that would make a real account and send real email.
+61. **Every page, the account button could be missing (loop round 1):** when signing in finished after the page's
+    body had started but before its header was parsed (a slow script above the header, on a slow connection),
+    the account button was never added, so there was no way to see who was signed in or to sign out. It is now
+    added once the page is all there. New Chrome test: a script held back 1.5 s inside the body, at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
+
+- Individual and Teaching start from a copy of the Lessons template (Start here, Neural networks, …), so a new
+  visitor's "My lessons" is the site's own lessons, and + Public could republish them under their username.
+  Starting Individual empty (and Teaching with its own template) would be clearer, but it changes what a first
+  visit shows, so it is left for a decision.
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
   the fixed file into `manim-teaching/`.
