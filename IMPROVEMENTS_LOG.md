@@ -825,6 +825,22 @@ not be fixed. This file stays in the repository; the website build leaves it out
     The build tests, the lecture-file, GitHub and problem checks, and the Problemset and mock-test suite (42), the
     manifest, lecture-page, list-from-a-link, storage, progress, rounds, lesson-problem, practice-list, Lessons,
     theme, header-tab and sideways-scroll and console suites pass at 1280 and 390.
+100. **A new version of a lecture keeps its practice problems (loop round 40):** uploading a lecture over one
+    already on the site (Teacher page, "Replace and render") wrote a new meta.json from the file and the form, so
+    the practice problems attached to it from the Teacher page, the Problemset or Lessons were dropped without a
+    word, from the player's "Practise this part" and the Problemset's list for the lecture. The page now reads the
+    lecture's meta.json on GitHub just before such an upload (so problems attached since the page was opened count
+    too) and keeps its "problems" list; everything else comes from the new version, as before. An exported lecture
+    that brings its own list keeps it only for a new lecture, or over one with no list. The question before
+    replacing now ends "its practice problems stay." If GitHub can't be reached for that read, the upload stops with
+    "Could not reach GitHub. Check the internet connection." and nothing is committed. New lecture-file checks (in
+    test_lecture_file.mjs) and a new Chrome check (2 checks: a replacing upload after a problem was attached on
+    GitHub, a new lecture, and a dropped connection), each failing on the old code. The build tests, the
+    lecture-file, GitHub and problem checks, and the Teacher page (29), file-pick, player, Lessons, sideways-scroll
+    and console and blocked-storage suites pass at 1280 and 390. Not changed: a problem pinned to a section keeps
+    its section number, so if the new version has different sections it may sit after another one; the Teacher
+    page's Problems shows that and lets it be moved. Every-10-rounds merge check: loop-improvements still
+    merge-trees cleanly onto main (f2214d9, unchanged since round 30), with no conflicts.
 
 ## Ideas for bigger or visible changes (not made)
 

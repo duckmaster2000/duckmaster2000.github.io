@@ -993,6 +993,20 @@ function cancelUpload() {
   say('add-msg', '');
 }
 
+// The meta.json of the lecture an upload replaces, as it is on GitHub now: {} when it is gone or can't be read.
+async function replacedMeta(slug) {
+  const path = `${LECTURES_DIR}/${slug}/meta.json`;
+  const f = (await gh.files(BRANCH)).find(x => x.path === path);
+  if (!f) return {};
+  try {
+    const meta = JSON.parse(await gh.text(f.sha));
+    return meta && typeof meta === 'object' && !Array.isArray(meta) ? meta : {};
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;   // GitHub's own errors say what happened
+    return {};
+  }
+}
+
 async function upload() {
   if (!picked) return;
   const form = {
@@ -1009,13 +1023,15 @@ async function upload() {
       ? { kind: 'single', scenes: [lectureClass(form.slug)], text: fillTemplate(picked.template, form) }
       : picked.info;
     const fresh = Boolean(picked.template);
-    const plan = planUpload(info, picked.files, form, new Set(repoFiles.map(f => f.path)));
+    const existing = new Set(repoFiles.map(f => f.path));
+    let plan = planUpload(info, picked.files, form, existing);
     const replacing = plan.replace.length > 0;
-    if (replacing && !confirm(`Replace the lecture in ${LECTURES_DIR}/${form.slug}?\n\nIts files are replaced by this upload. The repository's history keeps the old ones.`)) {
+    if (replacing && !confirm(`Replace the lecture in ${LECTURES_DIR}/${form.slug}?\n\nIts files are replaced by this upload; its practice problems stay. The repository's history keeps the old ones.`)) {
       $('upload').disabled = false;
       return;
     }
     say('add-msg', 'Uploading…');
+    if (replacing) plan = planUpload(info, picked.files, form, existing, await replacedMeta(form.slug));
     const made = await gh.commit(BRANCH, plan.changes, `${replacing ? 'Update' : 'Add'} lecture: ${form.title}`, {
       replace: plan.replace,
       onProgress: (k, total) => { if (total > 3) say('add-msg', `Uploading file ${k} of ${total}…`); },
