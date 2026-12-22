@@ -1130,7 +1130,10 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 .folder-crop-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
 .folder-crop-zoom { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.8rem; color: var(--muted); }
 .folder-crop-zoom input { flex: 1; min-width: 0; accent-color: var(--accent); }
-#folder-crop-switch { margin-left: auto; }
+.folder-crop-tools { display: flex; gap: 2px; }
+.folder-crop-tool { padding: 6px; }
+.folder-crop-tool svg { display: block; }
+.folder-crop-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .folder-image-current .field-hint { margin-top: 6px; }
 .field input[type="file"]::file-selector-button {
   margin-right: 10px;

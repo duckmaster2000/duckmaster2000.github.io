@@ -68,6 +68,11 @@
   // saved and exported with the lessons.
   var FOLDER_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/;
   var MAX_FOLDER_IMAGE = 600000;                 // characters of the data: address, about 450 KB
+  // The whole picture it was cut from is kept beside it (imageSource, made smaller), with the part chosen
+  // (imageCrop: the middle of that part as fractions of the picture, and its zoom), so the part can be chosen
+  // again later. Only in this browser's (or the account's) own folders: a shared copy has the card's picture.
+  var MAX_IMAGE_SOURCE = 900000;                 // characters, about 650 KB
+  var SOURCE_SIZES = [1600, 1200, 900];          // the longest side tried for it, largest first
   var MAX_IMPORT_BYTES = 25 * 1024 * 1024;       // the largest picture file accepted for a folder card
   function lecturePage(slug, embed) {
     return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
@@ -303,6 +308,18 @@
         image: typeof f.image === 'string' && f.image.length <= MAX_FOLDER_IMAGE && FOLDER_IMAGE.test(f.image) ? f.image : '',
         items: []
       };
+      var source = folder.image && typeof f.imageSource === 'string' && f.imageSource.length <= MAX_IMAGE_SOURCE &&
+        FOLDER_IMAGE.test(f.imageSource) ? f.imageSource : '';
+      if (source) {
+        var cut = f.imageCrop && typeof f.imageCrop === 'object' ? f.imageCrop : {};
+        var frac = function (v) { return typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5; };
+        folder.imageSource = source;
+        folder.imageCrop = {
+          cx: frac(cut.cx),
+          cy: frac(cut.cy),
+          zoom: typeof cut.zoom === 'number' && isFinite(cut.zoom) ? Math.min(4, Math.max(1, cut.zoom)) : 1
+        };
+      }
       list(f.items).forEach(function (raw) {
         if (!raw || typeof raw !== 'object' || !TYPES.hasOwnProperty(raw.type)) return;
         var item = {
@@ -2089,13 +2106,18 @@
     setCropMode(cropMode === 'whole' ? 'band' : 'whole');
   });
 
-  // The image shown in the dialog: the folder's, the one just chosen (src), or none. A picture just chosen
-  // shows whole first, to choose the part; the folder's own shows as its card does.
-  function showFolderImage(src, chosen) {
+  // The image shown in the dialog: one just chosen (src, with chosen true), or none. A picture just chosen
+  // shows whole first, to choose the part.
+  function showFolderImage(src, chosen, part) {
     if (folderPreviewUrl && src !== folderPreviewUrl) { URL.revokeObjectURL(folderPreviewUrl); folderPreviewUrl = null; }
     $('#folder-image-current').hidden = !src;
     cropZoom.value = '1';
-    var c = crop = { img: null, w: 0, h: 0, cx: 0, cy: 0, zoom: 1, moved: false, ready: null };
+    // src: the picture's address (a data: address for a folder's own, kept as its whole picture if it is cut again)
+    // turned: rotated or flipped since (its whole picture is then made again at Save); view: the address that
+    // shows it turned
+    if (crop.view) URL.revokeObjectURL(crop.view);
+    var c = crop = { img: null, src: src || '', chosen: !!chosen, w: 0, h: 0, cx: 0, cy: 0, zoom: 1, moved: false,
+      turned: false, view: null, turns: 0, ready: null };
     cropView.removeAttribute('style');
     cropPicture.removeAttribute('style');
     cropBox.removeAttribute('style');
@@ -2106,6 +2128,13 @@
       img.onload = function () {
         if (!img.naturalWidth || !img.naturalHeight) { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); return; }
         c.img = img; c.w = img.naturalWidth; c.h = img.naturalHeight; c.cx = c.w / 2; c.cy = c.h / 2;
+        if (part) {                     // the part chosen before
+          c.cx = part.cx * c.w;
+          c.cy = part.cy * c.h;
+          c.zoom = part.zoom;
+          cropRegion(c);
+          if (crop === c) cropZoom.value = String(c.zoom);
+        }
         if (crop === c) { cropView.src = src; cropWholeView.src = src; drawCrop(); }
         resolve(c);
       };
@@ -2113,6 +2142,13 @@
       img.src = src;
     });
     c.ready.catch(function () { /* said when it is chosen, or at Save */ });
+  }
+  // A folder's own picture: the whole picture it was cut from, with the part chosen in its box, else (a picture
+  // kept before the whole one was) the card's picture as the card shows it.
+  function showOwnImage(folder) {
+    if (folder && folder.image && folder.imageSource) showFolderImage(folder.imageSource, false, folder.imageCrop);
+    else showFolderImage(folder && folder.image);
+    if (folder && folder.imageSource) setCropMode('whole');
   }
 
   // drag (mouse, pen or finger), the wheel or the slider to zoom, and from the keyboard: arrows move, + and − zoom
@@ -2260,6 +2296,71 @@
     return out;
   }
 
+  // The whole picture, to keep beside the part: made smaller (SOURCE_SIZES), as WebP (else JPEG). '' when even
+  // the smallest is too large to keep, and then only the part is.
+  function wholeImage(c) {
+    for (var i = 0; i < SOURCE_SIZES.length; i++) {
+      var k = Math.min(1, SOURCE_SIZES[i] / Math.max(c.w, c.h));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(c.w * k));
+      canvas.height = Math.max(1, Math.round(c.h * k));
+      canvas.getContext('2d').drawImage(c.img, 0, 0, canvas.width, canvas.height);
+      var out = canvas.toDataURL('image/webp', 0.85);
+      if (out.indexOf('data:image/webp') !== 0) out = canvas.toDataURL('image/jpeg', 0.85);
+      if (out.length <= MAX_IMAGE_SOURCE && FOLDER_IMAGE.test(out)) return out;
+    }
+    return '';
+  }
+  // A quarter turn clockwise, or a flip, of the picture in the dialog. Exact: whole pixels move, none are made
+  // up. The part chosen goes with the picture, and the views show it once it is drawn.
+  function turnCrop(how) {
+    var c = crop;
+    if (!c.img) return;
+    var rotate = how === 'rotate';
+    var canvas = document.createElement('canvas');
+    canvas.width = rotate ? c.h : c.w;
+    canvas.height = rotate ? c.w : c.h;
+    var x = canvas.getContext('2d');
+    if (rotate) { x.translate(c.h, 0); x.rotate(Math.PI / 2); }
+    else if (how === 'flip-x') { x.translate(c.w, 0); x.scale(-1, 1); }
+    else { x.translate(0, c.h); x.scale(1, -1); }
+    x.drawImage(c.img, 0, 0);
+    var cx = c.cx, cy = c.cy, part = cropRegion(c).w;
+    if (rotate) { c.cx = c.h - cy; c.cy = cx; }
+    else if (how === 'flip-x') c.cx = c.w - cx;
+    else c.cy = c.h - cy;
+    c.img = canvas;
+    c.w = canvas.width;
+    c.h = canvas.height;
+    c.zoom = Math.min(4, Math.max(1, cropWidest(c) / part));     // the part as large as it was, where it fits
+    cropZoom.value = String(c.zoom);
+    c.moved = c.turned = true;
+    // what Save cuts is turned now; the views show it once it is drawn (the last turn, when several are quick)
+    var turn = ++c.turns;
+    canvas.toBlob(function (blob) {
+      if (crop !== c || turn !== c.turns || !blob) return;
+      if (c.view) URL.revokeObjectURL(c.view);
+      c.view = URL.createObjectURL(blob);
+      cropView.src = c.view;
+      cropWholeView.src = c.view;
+      drawCrop();
+    }, 'image/webp', 0.9);
+  }
+  document.querySelectorAll('.folder-crop-tool').forEach(function (b) {
+    b.addEventListener('click', function () { turnCrop(b.getAttribute('data-turn')); });
+  });
+
+  // What Save keeps of the picture in the dialog: the part, the whole picture and where the part is in it.
+  function keptPicture(c) {
+    var image = cutImage(c);           // (cropRegion has kept the middle inside the picture)
+    var source = c.chosen || c.turned ? wholeImage(c) : c.src;
+    return {
+      image: image,
+      source: source && source.length <= MAX_IMAGE_SOURCE && FOLDER_IMAGE.test(source) ? source : '',
+      crop: { cx: c.cx / c.w, cy: c.cy / c.h, zoom: c.zoom }
+    };
+  }
+
   // group: for a new folder, the part it goes in ('curated' or 'public'); an existing folder keeps its own.
   function openFolderDialog(folderId, group) {
     var folder = folderId ? findFolder(folderId) : null;
@@ -2277,7 +2378,7 @@
       r.nextElementSibling.textContent = SPACE.groups[r.value];
     });
     folderForm.querySelectorAll('input[name=group]').forEach(function (r) { r.checked = r.value === chosen; });
-    showFolderImage(folder && folder.image);
+    showOwnImage(folder);
     openDialog(folderDialog);
   }
 
@@ -2289,8 +2390,7 @@
     var problem = imageProblem(file);
     if (problem) {
       this.value = '';
-      var own = !folderImageRemoved && editingFolderId ? findFolder(editingFolderId) : null;
-      showFolderImage(own && own.image);
+      showOwnImage(!folderImageRemoved && editingFolderId ? findFolder(editingFolderId) : null);
       showError(folderForm, problem);
       return;
     }
@@ -2304,8 +2404,7 @@
     shown.ready.catch(function (err) {
       if (crop !== shown) return;          // another one chosen meanwhile
       input.value = '';
-      var own = !folderImageRemoved && editingFolderId ? findFolder(editingFolderId) : null;
-      showFolderImage(own && own.image);
+      showOwnImage(!folderImageRemoved && editingFolderId ? findFolder(editingFolderId) : null);
       showError(folderForm, err.message);
     });
   });
@@ -2338,7 +2437,8 @@
     if (file && imageProblem(file)) { showError(folderForm, imageProblem(file)); return; }
     showError(folderForm, '');
     setBusy(folderForm, true);
-    (recut ? c.ready.then(cutImage) : Promise.resolve(null)).then(function (image) {
+    (recut ? c.ready.then(keptPicture) : Promise.resolve(null)).then(function (pic) {
+      var image = pic && pic.image;
       setBusy(folderForm, false);
       var backup = JSON.stringify(ws);
       var folder = editing ? findFolder(editing) : null;
@@ -2352,15 +2452,30 @@
       folder.group = group;
       folder.name = name.slice(0, 80);
       folder.emoji = emoji;
-      if (image) folder.image = image;
-      else if (folderImageRemoved) folder.image = '';
-      if (!save() && storageWorks) {
+      if (pic) {
+        folder.image = pic.image;
+        if (pic.source) { folder.imageSource = pic.source; folder.imageCrop = pic.crop; }
+        else { delete folder.imageSource; delete folder.imageCrop; }
+      } else if (folderImageRemoved) {
+        folder.image = '';
+        delete folder.imageSource;
+        delete folder.imageCrop;
+      }
+      var saved = save(), wholeLeftOut = false;
+      if (!saved && storageWorks && pic && folder.imageSource) {
+        // no room for the whole picture: the part alone, which can still be moved within itself later
+        delete folder.imageSource;
+        delete folder.imageCrop;
+        saved = wholeLeftOut = save();
+      }
+      if (!saved && storageWorks) {
         ws = JSON.parse(backup);    // not kept: undone, so what shows is what is saved
         showError(folderForm, image
           ? 'There isn’t room in this browser’s storage for this image. Try a smaller one.'
           : 'Could not save your changes in this browser.');
         return;
       }
+      if (wholeLeftOut) toast('Saved. There wasn’t room to keep the whole picture too, so only the part on the card was kept.');
       showFolderImage(null);
       closeDialog(folderDialog);
       renderOutline();
