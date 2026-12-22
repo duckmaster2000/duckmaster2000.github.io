@@ -635,6 +635,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     fresh browsers against the current code: folder pictures 10, folders 21, theme 6, progress storage 3, mock
     test storage 2, lesson problems 12 and the page sweep (no sideways scroll, clean console), all passing at
     1280 and 390. The "fails on the old code" checks of rounds 18 to 20 ran before then and stand.
+82. **Lessons, Individual and Teaching, a Recording took its title from a file that isn't a video (loop round
+    22):** choosing, say, a .txt for a Recording filled in the item's title from its name, and the reason it
+    can't be used came only at Save. It is now said when the file is chosen ("Choose a video file, such as an
+    .mp4.", the same words as at Save, which still checks), the choice is cleared and the title left alone. A
+    video still fills in an empty title and leaves a typed one. The check is one function for both. New Chrome
+    check, the first for Recording uploads (3 checks: the refusal, the title, and that Save keeps the item and
+    its recording in the browser's database); it fails on the old code and passes at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

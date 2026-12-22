@@ -1796,11 +1796,16 @@
     field(itemForm, 'embed').checked = !!(href && pageEmbed(href).known);
   });
 
-  // Fill in the title from the file name if it is still empty.
+  // A file that isn't a video is refused when it is chosen (Save says it too); a video fills in the title from
+  // its name if that is still empty.
+  function notVideo(file) { return !!(file.type && file.type.indexOf('video/') !== 0); }
   field(itemForm, 'videoFile').addEventListener('change', function () {
     var file = this.files && this.files[0];
+    if (!file) return;
+    if (notVideo(file)) { this.value = ''; showError(itemForm, 'Choose a video file, such as an .mp4.'); return; }
+    showError(itemForm, '');
     var title = field(itemForm, 'title');
-    if (file && !title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
   });
 
   itemForm.addEventListener('submit', function (e) {
@@ -1849,7 +1854,7 @@
       item.fileName = '';
       item.fileSize = 0;
       if (file) {
-        if (file.type && file.type.indexOf('video/') !== 0) { showError(itemForm, 'Choose a video file, such as an .mp4.'); return Promise.resolve(); }
+        if (notVideo(file)) { showError(itemForm, 'Choose a video file, such as an .mp4.'); return Promise.resolve(); }
         item.fileId = uid();
         item.fileName = file.name.slice(0, 200);
         item.fileSize = file.size;
