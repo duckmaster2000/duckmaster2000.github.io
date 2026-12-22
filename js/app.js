@@ -1048,10 +1048,12 @@
     var api = {
       item: item,
       dev: isDev() && !(folder && folder.shared),
+      // False, and undone, when the save fails. With storage blocked from the start the change holds for
+      // this visit, as every other change on the tab does (the page has said nothing is kept).
       setProblems: function (ids) {
         var backup = item.problems;
         item.problems = ids.slice(0, 100);
-        if (save()) return true;
+        if (save() || !storageWorks) return true;
         item.problems = backup;
         return false;
       }
@@ -1923,7 +1925,9 @@
       ui.selected = item.id;
       ui.last[folder.id] = item.id;
 
-      if (!save()) {
+      // With storage blocked from the start the change holds for this visit, as every other change on the tab
+      // does (the page has said nothing is kept); but not a new upload, which would stay stored with no item.
+      if (!save() && (storageWorks || upload)) {
         ws = JSON.parse(backup);   // undo, so a retry doesn't create duplicates
         if (upload) removeFile(item.fileId);
         throw new Error('Could not save your changes in this browser.');

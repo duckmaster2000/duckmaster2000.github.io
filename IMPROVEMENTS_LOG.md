@@ -735,6 +735,20 @@ not be fixed. This file stays in the repository; the website build leaves it out
       9px wider than the window (its tools column, "↑↓ Edit Remove", is 148px), so the page scrolls sideways a
       little. Fixing it changes the table's layout (letting the tools wrap, or a narrower column), so it is
       left for a layout change.
+92. **Lesson items and their practice problems work with storage blocked, as the rest of the Lessons tab does (loop
+    round 32):** when the browser blocks storage from the start, the tab says "changes won't be kept" and lets every
+    change hold for the visit: folders, materials, the workspace's name, reordering, deleting. Two places missed
+    that rule and refused instead. The item dialog said "Could not save your changes in this browser." for every
+    item (a slide, a YouTube video, a web page, a lecture, a problem), so nothing could be added or changed at all,
+    and a Manim lesson's "Add problems" and "Remove" said "This browser would not save the change". Both now hold
+    for the visit. An item with a new upload is still refused when storage is blocked, as before: its recording
+    would stay in the browser's file storage with no item to use it, as unused recordings are only cleared after a
+    reset or an import. When storage works but a save fails (full), both are still refused and undone. New Chrome
+    check (4 checks: a lecture lesson added, a problem added and removed with storage blocked, an upload refused
+    with nothing left stored, a problem refused with storage full and then kept), failing on the old code; with only
+    the item fix it fails at adding the problem. Not fixed: a lesson keeps at most 100 added problems and drops the
+    rest without a word ("Added 10 problems" when only 5 fit); 100 is more than the lesson list is meant for, so it
+    is left.
 
 ## Ideas for bigger or visible changes (not made)
 
