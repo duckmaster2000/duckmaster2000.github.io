@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="js/theme.js"></script>
+    <script src="js/space.js"></script>
     <title>USAAIO Prep</title>
     <meta name="description" content="Lessons, videos and study materials for the USA Artificial Intelligence Olympiad.">
     <!-- Heading font -->
@@ -110,6 +111,16 @@
                         <span>Lessons</span>
                         <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-indigo-400 transition-all duration-200"></span>
                     </button>
+
+                    <a href="./?space=individual" data-space="individual" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full text-gray-400 hover:text-gray-200">
+                        <span>Individual</span>
+                        <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-transparent transition-all duration-200"></span>
+                    </a>
+
+                    <a href="./?space=teaching" data-space="teaching" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full text-gray-400 hover:text-gray-200">
+                        <span>Teaching</span>
+                        <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-transparent transition-all duration-200"></span>
+                    </a>
 
                     <a href="builder.html" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full">
                         <span>Model builder</span>
@@ -421,9 +432,30 @@
     <!-- Interactive Tab Switching & URL Hash Sync -->
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // Individual and Teaching (?space=…) are this page with their own folders. There, the Lessons
+            // and Study materials buttons go back to the Lessons page, and the space's own link is the current tab.
+            const space = (window.PREP_SPACE || {}).id || 'lessons';
+            if (space !== 'lessons') {
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.addEventListener('click', e => {
+                        e.stopImmediatePropagation();
+                        window.location.href = './#' + btn.getAttribute('data-tab');
+                    });
+                });
+                const tab2 = document.getElementById('tab-2');
+                if (tab2) tab2.remove();
+                const link = document.querySelector('.site-tabs [data-space="' + space + '"]');
+                if (link) {
+                    link.setAttribute('aria-current', 'page');
+                    link.classList.remove('text-gray-400', 'hover:text-gray-200');
+                    link.classList.add('text-indigo-300');
+                    const bar = link.querySelector('.active-bar');
+                    if (bar) { bar.classList.remove('bg-transparent'); bar.classList.add('bg-indigo-400'); }
+                }
+            }
             const tabButtons = document.querySelectorAll('.tab-btn');
             const tabPanels = document.querySelectorAll('.tab-panel');
-            const validTabs = Array.from(tabButtons).map(btn => btn.getAttribute('data-tab'));
+            const validTabs = space === 'lessons' ? Array.from(tabButtons).map(btn => btn.getAttribute('data-tab')) : ['tab-1'];
 
             /**
              * Activates the target tab button and panel, and updates the URL hash.
@@ -435,9 +467,9 @@
                     tabId = validTabs[0];
                 }
 
-                // Update buttons
+                // Update buttons (on Individual and Teaching none of them is the current tab)
                 tabButtons.forEach(btn => {
-                    const isActive = btn.getAttribute('data-tab') === tabId;
+                    const isActive = space === 'lessons' && btn.getAttribute('data-tab') === tabId;
                     const bar = btn.querySelector('.active-bar');
                     const dot = btn.querySelector('.dot-indicator');
 
