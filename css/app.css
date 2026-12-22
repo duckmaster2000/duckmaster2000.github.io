@@ -329,81 +329,33 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   .folder-new { padding: 18px; }
 }
 
-/* An open folder's six types, as a list: one row each, its name, its first titles and how many. */
-.sections {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg-raised);
-  overflow: hidden;
-}
-.sections[hidden],
 .lessons[hidden] { display: none; }
 
-.section {
+/* By type: each type's name as a small subtitle, its items listed under it. */
+.item-group + .item-group { margin-top: 18px; }
+
+.item-group-title {
   display: flex;
   align-items: center;
-  border-top: 1px solid var(--line);
-  transition: background-color 0.15s;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding-left: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
 }
-.section:first-child { border-top: 0; }
-.section:hover { background: var(--card-hover, #1e1e1c); }
-
-.section-open {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  padding: 13px 18px;
-  text-align: left;
-}
-.section-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-.section-name {
-  flex: none;
-  width: 7.5rem;
-  font-size: 0.92rem;
+.item-group-count {
   font-weight: 500;
-  color: var(--ink);
+  letter-spacing: 0;
+  color: var(--faint);
 }
-.section.is-empty .section-name { color: var(--muted); }
-
-.section-items {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.82rem;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.section-count {
-  flex: none;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-/* the + to add an item of a type: always shown in its row, not floating */
-.section .tools {
-  position: static;
-  transform: none;
-  flex: none;
-  margin-right: 10px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (max-width: 639px) {
-  .section-open { gap: 12px; padding: 12px 14px; }
-  .section-name { width: 6.2rem; }
+/* the + to add an item of this type (Developer mode): always visible, after the count */
+.item-group-title .tool {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 /* Developer mode: folders and items are dragged into a new order (js/app.js, sortable). */
