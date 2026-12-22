@@ -40,6 +40,9 @@
     if (/already (been )?registered|already exists/i.test(m)) return 'There’s already an account with this email. Sign in instead.';
     if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute, then try again.';
     if (/database error saving new user/i.test(m)) return 'The account couldn’t be made: that username may have just been taken. Try another.';
+    // the database's own checks (supabase/schema.sql), for what got past the ones on the page
+    if (/duplicate key.*username/i.test(m)) return 'That username is taken. Try another.';
+    if (/check constraint "\w*_folder_check"|payload too large|entity too large/i.test(m)) return 'That folder is too big to send (the limit is about 2 MB). Split it into smaller folders and try again.';
     if (/row-level security|permission denied/i.test(m)) return 'You aren’t allowed to do that.';
     if (/jwt|not authenticated|session/i.test(m)) return 'You’ve been signed out. Sign in again.';
     return m || 'Something went wrong. Try again.';

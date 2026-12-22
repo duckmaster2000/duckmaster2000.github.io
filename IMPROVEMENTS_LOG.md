@@ -491,6 +491,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     Public folders could not be loaded (no connection), the page said so but never tried again, so they stayed
     missing until a reload. They are now loaded again by themselves when the browser is back online (only after a
     failed load). New Chrome test at 1280 and 390; it fails without the change.
+65. **Every page, database refusals shown in database words (loop round 5):** when the database itself said no,
+    people saw its own text, such as `duplicate key value violates unique constraint "profiles_username_key"` (a
+    username taken by someone else between the page's check and the save) or a check-constraint message for a
+    folder over the 2 MB it takes. These now read "That username is taken. Try another." and "That folder is too
+    big to send (the limit is about 2 MB). Split it into smaller folders and try again." New Chrome test at 1280 and
+    390; it fails without the change. Not done: checking the size on the page before sending, which would save
+    uploading a folder that is then refused (rare: it takes hundreds of long slides).
 
 ## Ideas for bigger or visible changes (not made)
 
