@@ -1004,6 +1004,25 @@ not be fixed. This file stays in the repository; the website build leaves it out
     out and move around; “Whole picture” goes back. Save works from either view. A folder's own picture opens in
     the card view. Dragging no longer scrolls the dialog, and the zoom slider has its own row so it isn't squeezed
     on a phone. Tests: crop_test (9 steps, with the whole view), and a finger-drag check at 390.
+117. **The part of a folder's picture can be chosen again later (asked for):** the whole picture is now kept with
+    the folder (imageSource: made smaller, at most 1600 across and about 650 KB, as WebP or JPEG) together with the
+    part chosen (imageCrop: its middle, as fractions of the picture, and its zoom). Editing the folder opens the
+    whole picture with the box where it was left. A part changed later is cut again from the whole picture, so
+    nothing is lost by changing it several times. Left untouched, nothing is made again. Remove image takes both
+    away. Only the folder's own copy keeps the whole picture: copies sent to Public or to the moderators still
+    carry just the card's picture (shareable() is unchanged). A picture saved before this opens as its card shows
+    it; once moved, it becomes the whole picture. When this browser's storage has no room for the whole picture,
+    the part alone is saved and a message says so. Saved data that is broken is let go when read (a whole picture
+    that isn't an image, or with no card picture) or brought back in range (a part outside the picture, a zoom
+    over 4).
+118. **Rotating and flipping a folder's picture (asked for):** three buttons under the picture: a quarter turn
+    clockwise, flip left to right, and flip upside down. They work in both views, on a new picture or on a folder's
+    own. The turn is exact (whole pixels move, none are resampled) and keeps transparency. The chosen part turns with
+    the picture and keeps its size where it fits. Quick clicks all count, and Save right after a click keeps it. The
+    whole picture is kept turned. Tests: crop_test now has 16 steps (reopening, a reload, Remove image, a 4000 ×
+    2000 picture, a full browser storage, broken saved data, rotate and flips); folder_pic_test updated (the folder's
+    whole picture shows when a wrong file is chosen; main now has more than four folders). materials_test and
+    folders_test no longer match main (the Study materials page and New folder button were removed on purpose).
 
 ## Ideas for bigger or visible changes (not made)
 
