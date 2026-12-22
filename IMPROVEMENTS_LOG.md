@@ -574,6 +574,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     so coming back starts at Sign in (which says to confirm the email first, if that's still to do). A browser
     that never made an account still starts at sign-up. New Chrome test at 1280 and 390; it fails without the
     change.
+76. **Website build, one damaged result file stopped the whole site (loop round 16):** each render job leaves a
+    small result file; one cut short, or not a result at all, crashed the publish step, so no part of the
+    website was updated. It is now left out with a warning ("… left out: this run's result for it could not be
+    read"): that render isn't counted, the lecture shows as waiting and renders again on the next run, and the
+    rest of the site is built. New build test (three kinds of damage) in test_site.py; it fails without the
+    change. Checked: build tests (35), problem checks, and the player, lessons and Teacher page Chrome suites at
+    1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

@@ -492,6 +492,23 @@ class SiteTest(unittest.TestCase):
                 self.assertTrue((self.repo / "_site" / "index.html").is_file(), "the rest of the site is built")
                 self.assertEqual(list(self.plan()), [DEMO], "it renders again")
 
+    def test_a_damaged_result_file_is_left_out_and_the_site_is_still_built(self):
+        # a render job's result file cut short, or not a result at all: that render is not counted, the rest of
+        # the site is built, and the lecture renders again on the next run
+        for damage in ('{"slug": "', '[1, 2]', '{"ok": true}'):
+            with self.subTest(damage):
+                shutil.rmtree(self.release, ignore_errors=True)
+                self.fake_render(DEMO, self.plan()[DEMO])
+                (self.repo / "out" / f"{DEMO}.result.json").write_text(damage)
+                p, _ = self.run_site("publish")
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                self.assertIn("could not be read", p.stdout + p.stderr)
+                shutil.rmtree(self.repo / "out", ignore_errors=True)
+                status = json.loads((self.repo / "_site" / "lectures" / "status.json").read_text())["lectures"]
+                self.assertEqual(status[DEMO]["state"], "waiting")
+                self.assertTrue((self.repo / "_site" / "index.html").is_file())
+                self.assertEqual(list(self.plan()), [DEMO], "it renders again")
+
     def test_other_branches_never_write_the_release(self):
         self.fake_render(DEMO, self.plan()[DEMO])
         index, _ = self.publish(ref="refs/heads/lecture-site")

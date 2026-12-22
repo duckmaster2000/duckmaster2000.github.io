@@ -792,7 +792,15 @@ def cmd_publish():
     lecs = lectures()
     results = {}
     for p in sorted(OUT.glob("*.result.json")) if OUT.is_dir() else []:
-        r = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            r = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):            # cut short on the way: a JSON error is a ValueError
+            r = None
+        if not (isinstance(r, dict) and isinstance(r.get("slug"), str) and isinstance(r.get("ok"), bool)):
+            # one job's result must not stop the whole site: that render isn't counted, so it runs again
+            annotate("warning", f"{p.name} left out",
+                     "This run's result for it could not be read; the lecture will render again on the next run.")
+            continue
         results[r["slug"]] = r
 
     # 1. keep this run's renders
