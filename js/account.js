@@ -360,6 +360,8 @@
               throw new Error('There’s already an account with this email. Sign in instead.');
             }
             if (data && data.session) return signedIn(data.session.user);
+            // there is an account now (to confirm): coming back, this browser starts at Sign in
+            try { localStorage.setItem(KNOWN, '1'); } catch (e) { /* not important */ }
             showGate('check', 'We sent a link to ' + v.email + '. Open it to confirm your address; then you’re signed in. (It can take a minute, and may land in spam.)');
           });
         });

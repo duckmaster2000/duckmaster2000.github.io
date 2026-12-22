@@ -568,6 +568,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
     The rest of the site is built as usual. A .tar holding unexpected files is still refused outright. New build
     test (four kinds of damage) in test_site.py; it fails without the change. Checked: build tests (34), problem
     checks, and the player, lessons, lesson-problem and Teacher page Chrome suites at 1280 and 390.
+75. **Every page, back at "Create your account" after signing up (loop round 15):** this browser only remembered
+    that it has an account after a sign-in, so someone who had signed up and not yet confirmed the email came
+    back to the sign-up form and had to find Sign in. It now remembers as soon as the confirmation email is sent,
+    so coming back starts at Sign in (which says to confirm the email first, if that's still to do). A browser
+    that never made an account still starts at sign-up. New Chrome test at 1280 and 390; it fails without the
+    change.
 
 ## Ideas for bigger or visible changes (not made)
 
