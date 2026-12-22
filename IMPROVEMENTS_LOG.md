@@ -692,6 +692,19 @@ not be fixed. This file stays in the repository; the website build leaves it out
     wrote, as the real one does when asked. All the account suites pass at 1280 and 390. Still open from 67:
     two moderators accepting the same suggestion at the same moment each add a copy (it needs the database to
     refuse the second, see 69).
+89. **Tests only: the Problemset's rounds suite works again (loop round 29):** no site change. The broad
+    Problemset Chrome check (All problems, the round filter and an odd round in the address, a problem page's
+    round and title, a class folder, a Round 2 mock test and its remembered round, the editor) had stopped at
+    its first step since the bank grew: it expected Round 2's 94 problems numbered 1061 to 1094, and the bank has
+    143 now, Round 2 being 1110 to 1143. It now takes every count, number and folder from the site's own
+    bank.json, so new problems don't break it; it reads only the table's body for the numbers (the header's "#"
+    has the same class), and it now fails, not only prints, on a console error or sideways scrolling. 6 checks,
+    passing twice at 1280 and 390. Also looked at and found sound this round: the Lectures page with its list
+    missing, damaged or offline; a mock-test link with unknown problems, a bad or out-of-range time and a long
+    title; the sign-up checks against the database's own; and the build's reading of a damaged
+    problemset/folders.json. Noted, not changed: on the Problemset, a folder change the browser won't keep is
+    said plainly ("This browser would not save the change") but stays on screen until a reload, where the
+    Lessons tab now puts it back (83 to 85); doing the same there touches every Problemset change.
 
 ## Ideas for bigger or visible changes (not made)
 
