@@ -436,14 +436,19 @@ function lectureView(slug, man) {
 }
 
 // A list given in the address, e.g. the problems missed in a test: ?set=<id>,<id>&title=...
+// Each problem once; those taken out of the bank since the link was made are left out, and the page says so
+// (as the test page does with the same link).
 function setView(q) {
-  const list = (q.get('set') || '').split(',').map(get).filter(Boolean);
+  const asked = [...new Set((q.get('set') || '').split(',').filter(Boolean))];
+  const list = asked.map(get).filter(Boolean);
+  const missing = asked.length - list.length;
   const title = (q.get('title') || 'Problems').slice(0, 120);
   document.title = `${title} · Problemset`;
   listShown = { title, ids: list.map(p => p.id) };
+  const leftOut = missing ? `<p class="ps-quiet">${missing === 1 ? 'One problem of this list is' : `${missing} problems of this list are`} no longer in the bank and ${missing === 1 ? 'is' : 'are'} left out.</p>` : '';
   return `${titleRow(esc(title), esc(countLine(list.map(p => p.id))),
       list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), title))}">Test yourself</a>` : '')}
-    ${list.length ? probTable(list) : '<p class="ps-quiet">None of these problems are in the bank any more.</p>'}`;
+    ${list.length ? probTable(list) + leftOut : '<p class="ps-quiet">None of these problems are in the bank any more.</p>'}`;
 }
 
 // --------------------------------------------------------------------------------------- one problem

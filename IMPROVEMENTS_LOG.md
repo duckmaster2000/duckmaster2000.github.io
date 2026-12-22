@@ -762,6 +762,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     and 390. Also looked at and found sound this round: every page with the browser's storage blocked (each shows
     the same content as with it working, the console stays clean, and the Lessons tab says changes won't be kept),
     and the Teacher page's sign-in and refresh when GitHub fails.
+94. **The Problemset's list from a link shows each problem once and says what it left out (loop round 34):** a list
+    given in the address (?set=…&title=…, which the Lessons tab's practice problems and the mock test's results link
+    to) showed a problem twice if the link named it twice, and silently dropped problems taken out of the bank since
+    the link was made, while the test page, given the same link, takes each problem once and says how many were left
+    out. The list now does the same: each problem once (and once in its "Test yourself" link), and below the table,
+    in the same quiet line the page uses when none are left, "One problem of this list is no longer in the bank and
+    is left out." (or how many). New Chrome check (3 checks), failing on the old code. The build tests, the
+    lecture-file, GitHub and problem checks, and the Problemset storage, progress, rounds, lesson-problem, theme,
+    header-tab and sideways-scroll and console suites pass at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 
