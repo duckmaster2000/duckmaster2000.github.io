@@ -989,6 +989,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     GitHub's own “pages build and deployment” (the branch as it is, without them). On 22 Dec at 16:44 the second
     finished last and replaced the first. Fix, in the repository's settings: Pages → Source → GitHub Actions, then
     run the Lectures workflow on main again.
+115. **Choosing the part of a folder's picture that shows (asked for):** a picked picture shows in a band the shape of
+    the card's (3 : 1). Drag it, or use the arrow keys (Shift for bigger steps), to choose what shows, and zoom with
+    the slider, the wheel or + and −. It can't be moved or zoomed out past its edges, so the band is always covered.
+    Save keeps only that part, at most 720 × 240 and never larger than the original. A folder's own picture left
+    untouched is kept exactly as it was, including older ones that aren't 3 : 1. Tests: crop_test (new, 8 steps),
+    folder_pic_test changed for the 720 × 240 size. accounts_test and anon_test no longer pass on main: they put
+    items in the Individual tab before signing in, which PR #21 changed on purpose (each account's own, starting
+    empty). They fail the same way without this change, and need updating.
 
 ## Ideas for bigger or visible changes (not made)
 

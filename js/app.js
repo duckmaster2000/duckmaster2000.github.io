@@ -2014,11 +2014,127 @@
   var folderImageRemoved = false;   // "Remove image" was pressed in the open dialog
   var folderPreviewUrl = null;
 
+  // The folder's picture is cut to the shape of its card's picture band (about 3 : 1 on most screens; phones trim
+  // a little from the sides). The dialog shows that band: the picture is dragged to choose what shows, and zoomed
+  // to show less of it. Only that part is kept.
+  var PIC_ASPECT = 3;
+  var PIC_WIDTH = 720;              // pixels across, at most: sharp on a card twice over
+  var cropFrame = $('#folder-crop'), cropView = $('#folder-crop img'), cropZoom = $('#folder-crop-zoom');
+  // img: the picture, loaded; w, h: its size; cx, cy: the middle of what shows, in its pixels; zoom: 1 is all of
+  // it that fits; moved: dragged or zoomed since it was shown; ready: resolves once it is loaded.
+  var crop = { img: null };
+
+  // What shows of the picture, in its own pixels, with the middle kept where the band stays covered.
+  function cropRegion(c) {
+    var rw, rh;
+    if (c.w / c.h > PIC_ASPECT) { rh = c.h / c.zoom; rw = rh * PIC_ASPECT; }
+    else { rw = c.w / c.zoom; rh = rw / PIC_ASPECT; }
+    c.cx = Math.min(Math.max(c.cx, rw / 2), c.w - rw / 2);
+    c.cy = Math.min(Math.max(c.cy, rh / 2), c.h - rh / 2);
+    return { x: c.cx - rw / 2, y: c.cy - rh / 2, w: rw, h: rh };
+  }
+  function drawCrop() {
+    var c = crop, W = cropFrame.clientWidth;
+    if (!c.img || !W) return;
+    var r = cropRegion(c), scale = W / r.w;
+    cropView.style.width = c.w * scale + 'px';
+    cropView.style.height = c.h * scale + 'px';
+    cropView.style.transform = 'translate(' + (-r.x * scale) + 'px, ' + (-r.y * scale) + 'px)';
+  }
+  if (window.ResizeObserver) new ResizeObserver(drawCrop).observe(cropFrame);
+
   // The image shown in the dialog: the folder's, the one just chosen (src), or none.
   function showFolderImage(src) {
     if (folderPreviewUrl && src !== folderPreviewUrl) { URL.revokeObjectURL(folderPreviewUrl); folderPreviewUrl = null; }
     $('#folder-image-current').hidden = !src;
-    $('#folder-image-current img').src = src || '';
+    cropZoom.value = '1';
+    var c = crop = { img: null, w: 0, h: 0, cx: 0, cy: 0, zoom: 1, moved: false, ready: null };
+    cropView.removeAttribute('style');
+    if (!src) { cropView.removeAttribute('src'); return; }
+    c.ready = new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        if (!img.naturalWidth || !img.naturalHeight) { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); return; }
+        c.img = img; c.w = img.naturalWidth; c.h = img.naturalHeight; c.cx = c.w / 2; c.cy = c.h / 2;
+        if (crop === c) { cropView.src = src; drawCrop(); }
+        resolve(c);
+      };
+      img.onerror = function () { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); };
+      img.src = src;
+    });
+    c.ready.catch(function () { /* said when it is chosen, or at Save */ });
+  }
+
+  // drag (mouse, pen or finger), the wheel or the slider to zoom, and from the keyboard: arrows move, + and − zoom
+  function zoomCrop(z) {
+    crop.zoom = Math.min(4, Math.max(1, z));
+    crop.moved = true;
+    cropZoom.value = String(crop.zoom);
+    drawCrop();
+  }
+  function nudgeCrop(dx, dy) {           // screen pixels
+    if (!crop.img) return;
+    var per = cropRegion(crop).w / cropFrame.clientWidth;
+    crop.cx -= dx * per;
+    crop.cy -= dy * per;
+    crop.moved = true;
+    drawCrop();
+  }
+  var cropDrag = null;
+  cropFrame.addEventListener('pointerdown', function (e) {
+    if (!crop.img || e.button > 0) return;
+    cropDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    cropFrame.setPointerCapture(e.pointerId);
+    cropFrame.classList.add('is-dragging');
+    e.preventDefault();
+  });
+  cropFrame.addEventListener('pointermove', function (e) {
+    if (!cropDrag || e.pointerId !== cropDrag.id) return;
+    nudgeCrop(e.clientX - cropDrag.x, e.clientY - cropDrag.y);
+    cropDrag.x = e.clientX;
+    cropDrag.y = e.clientY;
+  });
+  function endCropDrag(e) {
+    if (!cropDrag || e.pointerId !== cropDrag.id) return;
+    cropDrag = null;
+    cropFrame.classList.remove('is-dragging');
+  }
+  cropFrame.addEventListener('pointerup', endCropDrag);
+  cropFrame.addEventListener('pointercancel', endCropDrag);
+  cropFrame.addEventListener('wheel', function (e) {
+    if (!crop.img) return;
+    e.preventDefault();
+    zoomCrop(crop.zoom * Math.exp(-e.deltaY * 0.002));
+  }, { passive: false });
+  cropFrame.addEventListener('keydown', function (e) {
+    if (!crop.img) return;
+    var step = e.shiftKey ? 40 : 10;
+    var moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };   // moves the picture, as a drag does
+    if (moves[e.key]) nudgeCrop(moves[e.key][0], moves[e.key][1]);
+    else if (e.key === '+' || e.key === '=') zoomCrop(crop.zoom + 0.1);
+    else if (e.key === '-' || e.key === '_') zoomCrop(crop.zoom - 0.1);
+    else return;
+    e.preventDefault();
+  });
+  cropZoom.addEventListener('input', function () { if (crop.img) zoomCrop(Number(cropZoom.value)); });
+
+  // The part that shows, as a picture to keep: at most PIC_WIDTH pixels across (never larger than it was), as
+  // WebP where the browser can write it (else PNG, or JPEG when PNG is too large). Resolves to a data: address.
+  function cutImage(c) {
+    var r = cropRegion(c);
+    var w = Math.max(1, Math.round(Math.min(PIC_WIDTH, r.w)));
+    var h = Math.max(1, Math.round(w / PIC_ASPECT));
+    var canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(c.img, r.x, r.y, r.w, r.h, 0, 0, w, h);
+    var out = canvas.toDataURL('image/webp', 0.85);
+    if (out.indexOf('data:image/webp') !== 0) {
+      out = canvas.toDataURL('image/png');
+      if (out.length > MAX_FOLDER_IMAGE) out = canvas.toDataURL('image/jpeg', 0.85);
+    }
+    if (out.length > MAX_FOLDER_IMAGE || !FOLDER_IMAGE.test(out)) throw new Error('That image is too detailed to keep. Try a simpler or smaller one.');
+    return out;
   }
 
   // group: for a new folder, the part it goes in ('curated' or 'public'); an existing folder keeps its own.
@@ -2058,8 +2174,17 @@
     showError(folderForm, '');
     folderImageRemoved = false;
     var url = URL.createObjectURL(file);
+    var input = this;
     showFolderImage(url);
     folderPreviewUrl = url;
+    var shown = crop;
+    shown.ready.catch(function (err) {
+      if (crop !== shown) return;          // another one chosen meanwhile
+      input.value = '';
+      var own = !folderImageRemoved && editingFolderId ? findFolder(editingFolderId) : null;
+      showFolderImage(own && own.image);
+      showError(folderForm, err.message);
+    });
   });
 
   $('#folder-image-remove').addEventListener('click', function () {
@@ -2075,42 +2200,6 @@
     return '';
   }
 
-  // An image file made small enough to keep with the lessons: at most 480 pixels on its longer side, as WebP
-  // where the browser can write it (else PNG, or JPEG when PNG is too large). Resolves to a data: address.
-  function shrinkImage(file) {
-    var problem = imageProblem(file);
-    if (problem) return Promise.reject(new Error(problem));
-    return new Promise(function (resolve, reject) {
-      var url = URL.createObjectURL(file);
-      var img = new Image();
-      img.onload = function () {
-        URL.revokeObjectURL(url);
-        var w = img.naturalWidth, h = img.naturalHeight;
-        if (!w || !h) { reject(new Error('That image couldn’t be read. Try a PNG or JPEG.')); return; }
-        var scale = Math.min(1, 480 / Math.max(w, h));
-        var canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(w * scale));
-        canvas.height = Math.max(1, Math.round(h * scale));
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        var out = canvas.toDataURL('image/webp', 0.85);
-        if (out.indexOf('data:image/webp') !== 0) {
-          out = canvas.toDataURL('image/png');
-          if (out.length > MAX_FOLDER_IMAGE) out = canvas.toDataURL('image/jpeg', 0.85);
-        }
-        if (out.length > MAX_FOLDER_IMAGE || !FOLDER_IMAGE.test(out)) {
-          reject(new Error('That image is too detailed to keep in this browser. Try a simpler or smaller one.'));
-          return;
-        }
-        resolve(out);
-      };
-      img.onerror = function () {
-        URL.revokeObjectURL(url);
-        reject(new Error('That image couldn’t be read. Try a PNG or JPEG.'));
-      };
-      img.src = url;
-    });
-  }
-
   folderForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var name = field(folderForm, 'name').value.trim();
@@ -2120,9 +2209,13 @@
     var group = checked && checked.value === 'public' ? 'public' : 'curated';
     var file = field(folderForm, 'image').files[0];
     var editing = editingFolderId;
+    // a new picture, or the folder's own moved or zoomed: the part that shows is kept; else the picture as it was
+    var c = crop;
+    var recut = !!(c.ready && (file || c.moved));
+    if (file && imageProblem(file)) { showError(folderForm, imageProblem(file)); return; }
     showError(folderForm, '');
     setBusy(folderForm, true);
-    (file ? shrinkImage(file) : Promise.resolve(null)).then(function (image) {
+    (recut ? c.ready.then(cutImage) : Promise.resolve(null)).then(function (image) {
       setBusy(folderForm, false);
       var backup = JSON.stringify(ws);
       var folder = editing ? findFolder(editing) : null;
