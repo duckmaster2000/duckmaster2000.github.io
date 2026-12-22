@@ -950,6 +950,12 @@ not be fixed. This file stays in the repository; the website build leaves it out
     none of them touches the changed code, and all three passed when run again. Not fixed: Edit has the same
     weakness for a lecture's title, author, description, quality and "on the website": it starts from the last
     Refresh and saves those fields, so a title changed on GitHub since would be put back.
+110. **The loop stopped here, after round 49 (as asked):** no site change. Final merge check: main is now be11449
+    (pull request #16 brought small-improvements in, up to 5578d48), and loop-improvements (94e088f, rounds 1–49 on
+    top of 5578d48) merge-trees cleanly onto it, with no conflicts. Still open, for later: Edit on the Teacher page
+    starting from the last Refresh (109); Back needing an extra press after another tab deletes the open folder; two
+    moderators accepting the same suggestion each adding a copy; the 390-wide Edit-mode folder that is 9px too wide
+    (91); test_lecture_file.mjs and test_github.mjs not yet run by the workflow.
 
 ## Ideas for bigger or visible changes (not made)
 
