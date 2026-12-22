@@ -1,6 +1,6 @@
-// Accounts (Supabase, set in js/accounts-config.js). An account is optional: without one the site works, the
-// shared folders show, and suggestions go to the moderators anonymously. An account (a real name, a username,
-// an email and a password) is for adding folders to Public and putting your name to suggestions. Also: the
+// Accounts (Supabase, set in js/accounts-config.js). Without one the site can be watched: the folders show,
+// shared ones too. An account (a real name, a username, an email and a password) is for editing, adding
+// folders to Public and sending suggestions. Also: the
 // account button in the header (Sign in, or the initials and a menu), and for moderators the suggestions.
 //
 // Loaded in <head> without defer on every page, after js/accounts-config.js. Pages use window.PREP_ACCOUNT
@@ -91,7 +91,7 @@
       });
     },
     // { kind: 'curated' | 'change' | 'public', space: 'lessons' | 'teaching' | 'problemset', target, folder, message }
-    // Without an account it goes anonymously: the database gives it no author.
+    // Pages ask people to sign in first; the database still takes one without an author from an older page.
     suggest: function (s) {
       return needClient(true).then(function (c) {
         return result(c.from('suggestions').insert({

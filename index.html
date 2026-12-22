@@ -128,21 +128,6 @@
                         <span>Model builder</span>
                     </a>
 
-                    <button
-                        id="tab-btn-2"
-                        type="button"
-                        aria-controls="tab-2"
-                        data-tab="tab-2"
-                        class="tab-btn relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full text-gray-400 hover:text-gray-200"
-                    >
-                        <span>Study materials</span>
-                        <span class="active-bar absolute bottom-0 left-3 right-3 h-[2px] bg-transparent transition-all duration-200"></span>
-                    </button>
-
-                    <a href="lectures/" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full">
-                        <span>Lectures</span>
-                    </a>
-
                     <a href="problemset/" class="nav-link relative px-3 sm:h-full text-sm font-medium transition-colors flex items-center whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 h-full">
                         <span>Problemset</span>
                     </a>
@@ -159,13 +144,9 @@
             <p class="quiet-note">This page needs JavaScript to show your lessons.</p>
         </noscript>
 
-        <!-- Mode: watching (Presenter) or building (Developer) -->
+        <!-- Signed in: the workspace (name, export, import, reset) -->
         <div class="page-tools">
             <button type="button" id="workspace-btn" class="btn-quiet dev-only">Workspace</button>
-            <div class="mode-switch" role="group" aria-label="Mode">
-                <button type="button" data-mode="presenter" aria-pressed="true">Presenter</button>
-                <button type="button" data-mode="developer" aria-pressed="false">Developer</button>
-            </div>
         </div>
 
         <!-- ======================================================= -->
@@ -175,7 +156,7 @@
         <!-- ======================================================= -->
         <section id="tab-1" aria-labelledby="tab-btn-1" class="tab-panel active">
             <div class="dev-bar dev-only">
-                <p>Developer mode. Changes save automatically, in this browser. Drag folders and items to reorder them.</p>
+                <p>You’re signed in, so you can edit. Changes save automatically. Drag folders and items to reorder them.</p>
                 <div class="dev-bar-actions">
                     <button type="button" id="add-folder-btn" class="btn-quiet">New folder</button>
                     <button type="button" id="add-item-btn" class="btn">Add slide or video</button>
@@ -195,21 +176,6 @@
         </section>
         <!-- TAB 1 CONTENT END -->
 
-        <!-- ======================================================= -->
-        <!-- TAB 2 CONTENT START                                     -->
-        <!-- Study materials: links grouped by category.             -->
-        <!-- ======================================================= -->
-        <section id="tab-2" aria-labelledby="tab-btn-2" class="tab-panel">
-            <div class="dev-bar dev-only">
-                <p>Developer mode. Changes save automatically, in this browser.</p>
-                <div class="dev-bar-actions">
-                    <button type="button" id="add-material-btn" class="btn">Add link</button>
-                </div>
-            </div>
-            <div id="materials-list" class="materials-list"></div>
-        </section>
-        <!-- TAB 2 CONTENT END -->
-
     </main>
 
     <!-- Minimal Footer -->
@@ -220,7 +186,7 @@
         </div>
     </footer>
 
-    <!-- ===================== Dialogs (Developer mode) ===================== -->
+    <!-- ===================== Dialogs (signed in) ===================== -->
 
     <dialog id="item-dialog" class="sheet" aria-labelledby="item-dialog-title">
         <form id="item-form" novalidate>
@@ -362,36 +328,6 @@
         </form>
     </dialog>
 
-    <dialog id="material-dialog" class="sheet" aria-labelledby="material-dialog-title">
-        <form id="material-form" novalidate>
-            <h2 id="material-dialog-title" class="sheet-title">Add a link</h2>
-            <label class="field">
-                <span class="field-label">Address</span>
-                <input name="url" type="url" inputmode="url" placeholder="https://…" autocomplete="off" autofocus>
-            </label>
-            <label class="field">
-                <span class="field-label">Title</span>
-                <input name="title" type="text" maxlength="140" autocomplete="off">
-            </label>
-            <label class="field">
-                <span class="field-label">Category</span>
-                <input name="category" type="text" maxlength="60" list="material-categories" placeholder="Courses, Books, …" autocomplete="off">
-                <datalist id="material-categories"></datalist>
-            </label>
-            <label class="field">
-                <span class="field-label">Note <em>optional</em></span>
-                <textarea name="note" rows="2" maxlength="400"></textarea>
-            </label>
-            <p class="form-error" role="alert" hidden></p>
-            <div class="sheet-actions">
-                <button type="button" id="material-delete" class="btn-quiet danger" hidden>Delete</button>
-                <span class="spacer"></span>
-                <button type="button" class="btn-quiet" data-close>Cancel</button>
-                <button type="submit" class="btn">Save</button>
-            </div>
-        </form>
-    </dialog>
-
     <dialog id="workspace-dialog" class="sheet" aria-labelledby="workspace-dialog-title">
         <form id="workspace-form" novalidate>
             <h2 id="workspace-dialog-title" class="sheet-title">Workspace</h2>
@@ -435,7 +371,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             // Individual and Teaching (?space=…) are this page with their own folders. There, the Lessons
-            // and Study materials buttons go back to the Lessons page, and the space's own link is the current tab.
+            // button goes back to the Lessons page, and the space's own link is the current tab.
             const space = (window.PREP_SPACE || {}).id || 'lessons';
             if (space !== 'lessons') {
                 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -444,8 +380,6 @@
                         window.location.href = './#' + btn.getAttribute('data-tab');
                     });
                 });
-                const tab2 = document.getElementById('tab-2');
-                if (tab2) tab2.remove();
                 const link = document.querySelector('.site-tabs [data-space="' + space + '"]');
                 if (link) {
                     link.setAttribute('aria-current', 'page');
