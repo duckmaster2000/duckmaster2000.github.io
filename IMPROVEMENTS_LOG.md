@@ -483,6 +483,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     in a tab that was already signed in showed "Choose a new password" over the page without hiding it, so Tab
     and the page's shortcuts still reached what was behind. The sign-in screen now always hides the page while
     it shows. New Chrome test (an auth event in a signed-in tab), at 1280 and 390.
+63. **Every page, the account menu left behind on a resize (loop round 3):** the menu is placed under the account
+    button when it opens, so turning a phone or resizing the window left it floating in the old place (on a
+    laptop, partly off the screen). It now closes when the window changes size, like other menus. New Chrome test
+    at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

@@ -425,6 +425,7 @@
     if (button) button.setAttribute('aria-expanded', 'false');
     document.removeEventListener('click', outside, true);
     document.removeEventListener('keydown', escape, true);
+    window.removeEventListener('resize', closeMenu);
   }
   function outside(e) { if (menu && !menu.contains(e.target) && e.target !== button && !button.contains(e.target)) closeMenu(); }
   function escape(e) { if (e.key === 'Escape') { closeMenu(); if (button) button.focus(); e.stopPropagation(); } }
@@ -448,6 +449,7 @@
     button.setAttribute('aria-expanded', 'true');
     document.addEventListener('click', outside, true);
     document.addEventListener('keydown', escape, true);
+    window.addEventListener('resize', closeMenu);     // placed under the button once: a new size would leave it behind
     var first = menu.querySelector('button');
     if (first) first.focus();
   }
