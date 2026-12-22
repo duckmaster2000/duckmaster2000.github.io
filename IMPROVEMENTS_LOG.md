@@ -443,10 +443,19 @@ not be fixed. This file stays in the repository; the website build leaves it out
     nothing. Saved copies with any other kind of picture address are cleaned up. New Chrome suite (9 steps, 1280 and
     390).
 58. **Lessons, a tidier look (asked for):** folder cards are shorter now that they list no titles, with the count at
-    the bottom so a row of cards lines up. An open folder shows its emoji beside its name. In the type list, types
-    with items have a › and empty ones are quieter; on a phone a type's titles go on a line under its name instead
-    of being cut off beside it. Inside a type, the line above the title reads "All folders / the folder", and each
-    part goes back there. Chrome suites updated (the back link's text), all passing at 1280 and 390.
+    the bottom so a row of cards lines up, and an open folder shows its emoji beside its name. (This change first
+    also had a › on each type row and an "All folders / folder" line inside a type; main has since replaced the type
+    rows with every item listed under its type (PR #13), so merging main dropped those parts.)
+59. **Every page, a less cluttered header (asked for):** the subtitle "USA Artificial Intelligence Olympiad" is gone
+    (it is the site name's tooltip now); on the Lessons tab it ran into the tabs and pushed the site's name off the
+    left edge. The site's name never shrinks. The seven tabs sit closer (10px each side, no gap) in slightly smaller
+    text, and Individual and Teaching are the same grey as the other tabs (Tailwind's grey had been winning). Where
+    the tabs don't fit (about 640 to 850 pixels wide) they scroll inside the header with a fade, instead of the whole
+    Lectures, Teacher and Problemset pages scrolling sideways as they did at 800 pixels, and the current tab is
+    scrolled clear of the fade, measured again once the web fonts have loaded. Checked at 1280, 1060, 900, 800, 700
+    and 390 on all six pages, in both themes. Couldn't fix here: types_test, folder_pic_test and lesson_test test
+    the Lessons page as it was before PRs #13 to #15 and fail the same way on main alone; they need rewriting for
+    the new layout.
 
 ## Ideas for bigger or visible changes (not made)
 

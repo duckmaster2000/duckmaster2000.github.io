@@ -87,28 +87,27 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   text-overflow: ellipsis;
 }
 
-.brand-sub {
-  font-size: 0.78rem;
-  color: var(--faint);
-  white-space: nowrap;
-}
+/* the site's name keeps its width; the tabs give way (and scroll, see below) */
+.brand-box { flex: none; }
 
-/* The tab script toggles Tailwind colour classes; these give them this site's colours. */
-.tab-btn.text-indigo-300 { color: var(--ink); }
-.tab-btn.text-gray-400 { color: var(--muted); }
-.tab-btn.text-gray-400:hover { color: var(--ink-2); }
-.tab-btn .active-bar.bg-indigo-400 { background: var(--accent); }
+/* The tab script toggles Tailwind colour classes; these give them this site's colours, the same for every tab. */
+.site-tabs .text-indigo-300 { color: var(--ink); }
+.site-tabs .text-gray-400 { color: var(--muted); }
+.site-tabs .text-gray-400:hover { color: var(--ink-2); }
+.site-tabs .active-bar.bg-indigo-400 { background: var(--accent); }
 .nav-link { color: var(--muted); text-decoration: none; }
 .nav-link:hover { color: var(--ink-2); }
 
+/* Seven tabs: a little tighter than Tailwind's px-3 and gap-1, so they sit together without crowding. */
+.site-tabs { gap: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.site-tabs::-webkit-scrollbar { display: none; }
+.site-tabs > .tab-btn,
+.site-tabs > .nav-link { padding: 0 10px; font-size: 0.84rem; }
+.site-tabs .active-bar { left: 10px; right: 10px; }
+
 /* Phones: the tabs get a row of their own under the brand, tighter, and scroll sideways if they must. */
 @media (max-width: 639px) {
-  .site-tabs {
-    margin: 0 -8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .site-tabs::-webkit-scrollbar { display: none; }
+  .site-tabs { margin: 0 -8px; }
   .site-tabs > .tab-btn,
   .site-tabs > .nav-link { padding: 0 7px; font-size: 0.8rem; }
   .site-tabs .active-bar { left: 7px; right: 7px; }
@@ -241,6 +240,19 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 
 .grid-note { padding: 24px 0; }
 
+/* The folder cards in two parts, Curated then Public, each under a title. */
+.folder-group + .folder-group { margin-top: 40px; }
+.folder-group-title {
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+.folder-group .grid-note { padding: 4px 0 0; }
+
 /* Folders as cards: about four to a row on a laptop, one on a phone. */
 .folder-grid {
   display: grid;
@@ -332,105 +344,33 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   .folder-card-count { padding-top: 4px; }
 }
 
-/* An open folder's six types, as a list: one row each, its name, its first titles and how many. */
-.sections {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg-raised);
-  overflow: hidden;
-}
-.sections[hidden],
 .lessons[hidden] { display: none; }
 
-.section {
+/* By type: each type's name as a small subtitle, its items listed under it. */
+.item-group + .item-group { margin-top: 18px; }
+
+.item-group-title {
   display: flex;
   align-items: center;
-  border-top: 1px solid var(--line);
-  transition: background-color 0.15s;
-}
-.section:first-child { border-top: 0; }
-.section:hover { background: var(--card-hover, #1e1e1c); }
-
-.section-open {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  padding: 13px 18px;
-  text-align: left;
-}
-.section-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-.section-name {
-  flex: none;
-  width: 7.5rem;
-  font-size: 0.92rem;
-  font-weight: 500;
-  color: var(--ink);
-}
-.section.is-empty .section-name { color: var(--muted); font-weight: 400; }
-
-.section-items {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.82rem;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.section-count {
-  flex: none;
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.section.is-empty .section-count { color: var(--faint); }
-
-.section-arrow {
-  flex: none;
-  width: 0.6rem;
-  margin-left: -6px;
-  font-size: 1.05rem;
-  line-height: 1;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding-left: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--faint);
-  transition: color 0.15s, transform 0.15s;
 }
-.section:hover .section-arrow { color: var(--ink-2); transform: translateX(2px); }
-
-/* the + to add an item of a type: always shown in its row, not floating */
-.section .tools {
-  position: static;
-  transform: none;
-  flex: none;
-  margin-right: 10px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  opacity: 1;
-  pointer-events: auto;
+.item-group-count {
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--faint);
 }
-
-/* on a phone the titles go under the type's name, not squeezed beside it */
-@media (max-width: 639px) {
-  .section-open {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: 2px 10px;
-    padding: 12px 14px;
-  }
-  .section-name { width: auto; grid-column: 1; grid-row: 1; }
-  .section-count { grid-column: 2; grid-row: 1; }
-  .section-arrow { grid-column: 3; grid-row: 1 / span 2; margin-left: 0; }
-  .section-items { grid-column: 1 / span 2; grid-row: 2; }
-  .section-items:empty { display: none; }
+/* the + to add an item of this type (Developer mode): always visible, after the count */
+.item-group-title .tool {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 /* Developer mode: folders and items are dragged into a new order (js/app.js, sortable). */
@@ -469,19 +409,6 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   color: var(--muted);
 }
 .back-link:hover { color: var(--ink); background: var(--bg-raised); }
-
-/* inside a type: All folders / the folder's name */
-.crumbs { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
-.crumb {
-  margin-left: -8px;
-  padding: 4px 8px;
-  border-radius: var(--radius);
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-.crumb:hover { color: var(--ink); background: var(--bg-raised); }
-.crumb-sep { padding: 0 2px; font-size: 0.82rem; color: var(--faint); }
-.crumbs .back-link { margin-left: 0; color: var(--ink-2); overflow-wrap: anywhere; text-align: left; }
 
 .folder-title-emoji { font-size: 1.5rem; line-height: 1; margin-right: -4px; }
 

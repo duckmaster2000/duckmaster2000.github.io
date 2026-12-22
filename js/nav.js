@@ -10,12 +10,17 @@
     nav.classList.toggle('more-right', more > 1 && nav.scrollLeft < more - 1);
   }
 
-  var current = nav.querySelector('[aria-current="page"]');
-  if (current && nav.scrollWidth > nav.clientWidth) {
+  // Bring the current tab out from under the 32px fade. Again once the web fonts are in, as they change the tabs' widths.
+  function reveal() {
+    var current = nav.querySelector('[aria-current="page"]');
+    if (!current || nav.scrollWidth <= nav.clientWidth) return;
     var over = current.getBoundingClientRect().right - nav.getBoundingClientRect().right;
-    if (over > 0) nav.scrollLeft += over + 12;
+    if (over > -36) nav.scrollLeft += over + 36;
+    edges();
   }
   nav.addEventListener('scroll', edges, { passive: true });
   window.addEventListener('resize', edges);
+  reveal();
   edges();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(reveal);
 })();
