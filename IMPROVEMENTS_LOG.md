@@ -652,6 +652,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     category, deleting, and each of those undone when storage is full); fails on the old code, passes at 1280
     and 390. Not changed: the Workspace name and the ↑/↓ and drag reordering still only show the passing
     notice when the save fails; for a reorder the order on screen and the saved one then differ until reload.
+84. **Lessons and Study materials, a move the browser wouldn't keep stayed on screen (loop round 24):** with
+    storage full, moving a folder (← →), an item (↑ ↓) or a link (↑ ↓), or dragging one, showed the new order
+    while the saved one stayed old, so a reload changed the order back. The move is now put back when it can't
+    be saved, so the order on screen is the saved one; the passing notice ("Could not save: this browser's
+    storage is full or blocked.") still says why. Dragging goes through the same two functions as the buttons.
+    With storage blocked from the start, moves hold for the visit, as everything does then. New Chrome check
+    (3 checks: a folder, an item and a link, each put back when storage is full and moved once there is room);
+    fails on the old code, passes at 1280 and 390. Not changed: the Workspace name still only gets the notice.
 
 ## Ideas for bigger or visible changes (not made)
 

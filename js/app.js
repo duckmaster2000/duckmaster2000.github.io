@@ -1320,8 +1320,9 @@
     var next = ids.map(findFolder).filter(function (f) { return f && groupOf(f) === key; });
     if (next.length !== mine.length) return;
     var others = ws.folders.filter(function (f) { return groupOf(f) !== key; });
+    var before = ws.folders;
     ws.folders = others.concat(next);   // save() puts the parts back in order
-    save();
+    if (!save() && storageWorks) ws.folders = before;   // not kept (save() has said so): back as saved
     renderOutline();
     renderViewer();
   }
@@ -1347,8 +1348,9 @@
       if (ids.indexOf(it.id) !== -1) { byId[it.id] = it; places.push(k); }
     });
     if (places.length !== ids.length) return;
+    var before = folder.items.slice();
     ids.forEach(function (id, k) { folder.items[places[k]] = byId[id]; });
-    save();
+    if (!save() && storageWorks) folder.items = before;   // not kept (save() has said so): back as saved
     renderOutline();
     renderViewer();
   }
@@ -1492,7 +1494,7 @@
     while (j >= 0 && j < list.length && list[j].category !== list[i].category) j += dir;
     if (j < 0 || j >= list.length) return;
     var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
-    save();
+    if (!save() && storageWorks) { list[j] = list[i]; list[i] = tmp; }   // not kept (save() has said so): back as saved
     renderMaterials();
   }
 
