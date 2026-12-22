@@ -144,24 +144,12 @@
             <p class="quiet-note">This page needs JavaScript to show your lessons.</p>
         </noscript>
 
-        <!-- Signed in: the workspace (name, export, import, reset) -->
-        <div class="page-tools">
-            <button type="button" id="workspace-btn" class="btn-quiet dev-only">Workspace</button>
-        </div>
-
         <!-- ======================================================= -->
         <!-- TAB 1 CONTENT START                                     -->
         <!-- Lessons: folders of slides, videos and web pages.       -->
         <!-- Filled in by js/app.js from the visitor's own copy.     -->
         <!-- ======================================================= -->
         <section id="tab-1" aria-labelledby="tab-btn-1" class="tab-panel active">
-            <div class="dev-bar dev-only">
-                <p>You’re signed in, so you can edit. Changes save automatically. Drag folders and items to reorder them.</p>
-                <div class="dev-bar-actions">
-                    <button type="button" id="add-folder-btn" class="btn-quiet">New folder</button>
-                    <button type="button" id="add-item-btn" class="btn">Add slide or video</button>
-                </div>
-            </div>
             <!-- Every folder as a card; clicking one opens it -->
             <!-- The folder cards in two parts, Curated then Public -->
             <div id="folder-grid" class="folder-groups"></div>
@@ -334,42 +322,6 @@
         </form>
     </dialog>
 
-    <dialog id="workspace-dialog" class="sheet" aria-labelledby="workspace-dialog-title">
-        <form id="workspace-form" novalidate>
-            <h2 id="workspace-dialog-title" class="sheet-title">Workspace</h2>
-            <label class="field">
-                <span class="field-label">Name</span>
-                <input name="name" type="text" maxlength="60" autocomplete="off">
-            </label>
-
-            <div class="sheet-section">
-                <h3 class="field-label">Your copy</h3>
-                <p class="field-hint" id="copy-hint">Everything here lives in this browser. Export a copy to back it up or to move it to another computer, then import it there.</p>
-                <p class="field-hint" id="storage-usage"></p>
-                <p class="field-hint">Uploaded recordings aren’t included in exports.</p>
-                <div class="button-row">
-                    <button type="button" id="export-btn" class="btn-quiet bordered">Export</button>
-                    <button type="button" id="import-btn" class="btn-quiet bordered">Import…</button>
-                    <input type="file" id="import-file" accept="application/json,.json" hidden>
-                </div>
-            </div>
-
-            <div class="sheet-section">
-                <h3 class="field-label">Start over</h3>
-                <p class="field-hint" id="reset-hint">Go back to the original template. This deletes your changes in this browser.</p>
-                <div class="button-row">
-                    <button type="button" id="reset-btn" class="btn-quiet bordered danger">Reset to template</button>
-                </div>
-            </div>
-
-            <p class="form-error" role="alert" hidden></p>
-            <div class="sheet-actions">
-                <span class="spacer"></span>
-                <button type="button" class="btn-quiet" data-close>Close</button>
-                <button type="submit" class="btn">Save name</button>
-            </div>
-        </form>
-    </dialog>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
