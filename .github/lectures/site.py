@@ -237,6 +237,9 @@ def _type_problem(meta):
             return f'"scenes" must be a list of class names, like ["IntroScene", "Outro"], not {shown(meta["scenes"])}.'
     elif meta.get("scene") is not None and not isinstance(meta["scene"], str):   # "" is "names no class", below
         return f'"scene" must be the lecture\'s class name in quotes, not {shown(meta["scene"])}.'
+    if meta.get("scenes_excluded") is not None and not isinstance(meta["scenes_excluded"], dict):   # tools/smoke.py's form
+        return (f'"scenes_excluded" must be the scenes left out, each with why, like {{"Outro": "it crashes"}}, '
+                f'not {shown(meta["scenes_excluded"])}.')
     if "requires" in meta and not (isinstance(meta["requires"], list) and all(isinstance(x, str) for x in meta["requires"])):
         return f'"requires" must be a list of package folder names, like ["_shared"], not {shown(meta["requires"])}.'
     return None
@@ -358,7 +361,7 @@ def cmd_plan():
 def scene_names(meta):
     """Every scene class of a lecture: the rendered ones, then those left out (scenes_excluded)."""
     names = list(meta.get("scenes") or [meta.get("scene")])
-    names += [s for s in (meta.get("scenes_excluded") or {}) if s not in names]
+    names += [s for s in (meta.get("scenes_excluded") or {}) if s not in names]   # a dict: _type_problem checks
     return [s for s in names if isinstance(s, str) and s]
 
 

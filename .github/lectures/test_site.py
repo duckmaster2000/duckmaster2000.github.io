@@ -382,6 +382,9 @@ class SiteTest(unittest.TestCase):
                  ({"scene": None, "scenes": "AScene"}, '"scenes" must be a list'),
                  ({"scene": None, "scenes": ["A", 3]}, '"scenes" must be a list'),
                  ({"requires": "_pkg"}, '"requires" must be a list'),
+                 ({"scenes_excluded": 3}, '"scenes_excluded" must be'),
+                 ({"scenes_excluded": "Outro"}, '"scenes_excluded" must be'),
+                 ({"scenes_excluded": ["Outro"]}, '"scenes_excluded" must be'),
                  ({"website": "false"}, '"website" must be true or false, without quotes, not "false"'),
                  ({"website": 1}, '"website" must be true or false')]
         for change, said in cases:
@@ -572,6 +575,16 @@ class SiteTest(unittest.TestCase):
             p, _ = tool(MODE="draft", LECTURE=DEMO, **env)
             self.assertEqual(p.returncode, 1, env)
             self.assertIn(words, p.stdout)
+        self.set_meta(DEMO, scenes_excluded={"Outro": "crashes"})   # a scene left out can still be drafted
+        p, o = tool(MODE="draft", LECTURE=DEMO, SCENES="Outro")
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertEqual(json.loads(o["tool"])[0]["scenes"], "Outro")
+        for bad in (3, "Outro"):                      # named a scene: reported, not crashed on or read letter by letter
+            self.set_meta(DEMO, scenes_excluded=bad)
+            p, _ = tool(MODE="draft", LECTURE=DEMO, SCENES="O")
+            self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+            self.assertIn('"scenes_excluded" must be', p.stdout)
+        self.set_meta(DEMO, scenes_excluded=None)
         self.add_lecture("bad_meta", BROKEN, scene="")
         p, _ = tool(MODE="check", LECTURE="bad_meta")
         self.assertEqual(p.returncode, 1)

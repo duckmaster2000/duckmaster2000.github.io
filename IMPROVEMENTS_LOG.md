@@ -602,6 +602,17 @@ not be fixed. This file stays in the repository; the website build leaves it out
     "toString", ?folder= unknown, HTML in ?topic=, out-of-range filters, a garbled test link). The old
     round_smoke Chrome check is out of date (it expects the 94 problems of Round 2; the bank has 143 now) and was
     left as it is.
+79. **Website build, a draft or check crashed on a scenes_excluded that wasn't a list of reasons (loop round 19):**
+    meta.json's "scenes_excluded" (the scenes left out, each with why, as tools/smoke.py writes it) was read
+    without a type check. As a number it stopped a Draft or Check that named a scene with a Python error and no
+    message, and as text its letters counted as scene names (SCENES=O passed the check, then failed at render).
+    It is now checked with the other meta.json values: anything but {"Scene": "why"} (or nothing) makes the
+    lecture a "Problem" with the sentence '"scenes_excluded" must be the scenes left out, each with why, like
+    {"Outro": "it crashes"}, not ...', the same as a wrong "requires", and the rest of the site is still built.
+    Neither lecture uses scenes_excluded today, so nothing changes for them. Tests: three more wrong-type cases,
+    and a draft of a left-out scene (still allowed) and of a bad one (refused with the message); they fail on the
+    old code. Not changed: the desktop app's library (manim-teaching/app/library.py) reads the same value with
+    dict(), which also fails on a wrong type; that is the app's code, not the website's.
 
 ## Ideas for bigger or visible changes (not made)
 
