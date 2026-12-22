@@ -666,6 +666,16 @@ not be fixed. This file stays in the repository; the website build leaves it out
     open with "Could not save your changes in this browser."; pressing Save name again once there is room
     works. This was the last Lessons change that ignored a failed save (see 83 and 84). One more check in the
     storage suite (4 now); it fails on the old code and passes at 1280 and 390.
+86. **Teacher page, GitHub's own failures read like a vague refusal (loop round 26):** when GitHub itself
+    failed (500, 502, 503, 504) the page said "GitHub said: Server Error" or "GitHub answered with an error
+    (502).", which doesn't say whose fault it is or what to do. It now says "GitHub is having trouble right now
+    (error 502). Try again in a few minutes." (lectures/github.js, so also for the lesson problems a teacher
+    adds from the Lessons tab). It doesn't say nothing was changed, as a commit can go through even when GitHub
+    answers 502. New test .github/lectures/test_github.mjs (node, no network: fetch is stood in for), the
+    first for these messages: a rejected token, the hourly and the slow-down limits with their waits, a token
+    without the right, not found, other errors, GitHub's own failures, no connection, a Wi-Fi sign-in page in
+    GitHub's place, and a good answer; 14 checks, failing on the old code at the 500 case. Like
+    test_lecture_file.mjs it isn't run by the workflow; it can be added to it later.
 
 ## Ideas for bigger or visible changes (not made)
 
