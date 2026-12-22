@@ -254,6 +254,11 @@
           onclick: function () { if (mode === 'offline') location.reload(); else showGate('signin'); }
         }, mode === 'check' ? 'Back to sign in' : 'Try again'));
       box.querySelector('button').focus();
+      // couldn't reach the account service: try again by itself once the connection is back
+      if (mode === 'offline') {
+        var shown = gate;
+        window.addEventListener('online', function () { if (gate === shown) location.reload(); }, { once: true });
+      }
       return;
     }
 

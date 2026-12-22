@@ -543,6 +543,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     Chrome test (the first for the mock-test page), at 1280 and 390; it fails without the change. Also cleaned up
     after my own tests: 3 headless Chromes and a server left by a crashed test run, and 7 old temporary Chrome
     profiles (about 540 MB) from earlier runs.
+72. **Every page, "Can't sign in right now" waited for a click (loop round 12):** opened without a connection, a
+    page shows that screen with Try again, and stayed there after the connection came back until someone pressed
+    it. It now tries again by itself when the browser is back online (only while that screen shows); if the
+    connection is still down, the screen comes back and waits for the next time. New Chrome test at 1280 and 390;
+    it fails without the change. Looked at and left: if another tab deletes the folder open here, this page goes
+    back to the cards, but Back then needs one extra press (its history entry still names the folder); fixing it
+    would mean moving the history from a storage event, which is riskier than the problem.
 
 ## Ideas for bigger or visible changes (not made)
 
