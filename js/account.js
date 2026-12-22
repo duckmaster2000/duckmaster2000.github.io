@@ -93,6 +93,13 @@
   /* ------------------------------------------------------------------ start */
 
   root.classList.add('acct-pending');                       // hides the page until it's known who is signed in
+  try {                                                     // its first request then needn't set up the connection
+    var early = document.createElement('link');
+    early.rel = 'preconnect';
+    early.href = new URL(CFG.url).origin;
+    early.crossOrigin = 'anonymous';
+    document.head.appendChild(early);
+  } catch (e) { /* not a URL: createClient says so below */ }
   var style = document.createElement('style');
   style.textContent = 'html.acct-pending body{visibility:hidden}html.acct-pending .acct-gate{visibility:visible}';
   document.head.appendChild(style);
@@ -109,9 +116,18 @@
     });
   }
 
+  // in the order asked, so a later change (an answer from Supabase) never runs before an earlier one still waiting
+  var waiting = [];
   function whenBody(fn) {
-    if (document.body) fn();
-    else document.addEventListener('DOMContentLoaded', fn);
+    if (document.body && !waiting.length) { fn(); return; }
+    waiting.push(fn);
+    if (waiting.length === 1) {
+      document.addEventListener('DOMContentLoaded', function () {
+        var fns = waiting;
+        waiting = [];
+        fns.forEach(function (f) { f(); });
+      });
+    }
   }
 
   loadLibrary().then(function () {
@@ -129,6 +145,7 @@
     if (recovering) return whenBody(function () { showGate('reset'); });   // came from a reset link: a new password first
     return signedIn(session.user);
   }).catch(function (e) {
+    if (state.user) return;     // shown already, as this browser last knew the account
     whenBody(function () { showGate('offline', e.message); });
   });
 
@@ -138,6 +155,7 @@
     if (event === 'SIGNED_OUT') {
       if (!state.user) return;
       state.user = null; state.profile = null; state.moderator = false;
+      forget();
       removeHeaderButton();
       root.classList.add('acct-pending');
       whenBody(function () { showGate('signin'); });
@@ -147,33 +165,75 @@
     if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session && !state.user && !recovering) signedIn(session.user);
   }
 
+  // This browser's last signed-in profile, so a page can show as soon as Supabase finds the session here, without
+  // waiting on two requests to its server first. They are still made, at the same time; what they answer wins.
+  var ME = 'prep.account.me';
+  function remembered(user) {
+    try {
+      var m = JSON.parse(localStorage.getItem(ME) || 'null');
+      var p = m && m.profile;
+      if (m && m.id === user.id && p && typeof p.full_name === 'string' && typeof p.username === 'string') return m;
+    } catch (e) { /* none, or unreadable */ }
+    return null;
+  }
+  function remember() {
+    try { localStorage.setItem(ME, JSON.stringify({ id: state.user.id, profile: state.profile, moderator: state.moderator })); } catch (e) { /* not important */ }
+  }
+  function forget() {
+    try { localStorage.removeItem(ME); } catch (e) { /* not important */ }
+  }
+
+  function show() {
+    whenBody(function () {
+      closeGate();
+      root.classList.remove('acct-pending');
+      addHeaderButton();
+      markReady();
+      emit('auth');
+      if (state.moderator) countOpen();
+    });
+  }
+
   var signingIn = null;
   function signedIn(user) {
     if (signingIn) return signingIn;
-    signingIn = result(client.from('profiles').select('full_name, username, role').eq('id', user.id).maybeSingle())
-      .then(function (profile) {
-        if (!profile) {             // an account from before the database was set up: ask for the rest
-          whenBody(function () { showGate('profile'); });
-          state.user = user;
-          return;
-        }
-        return result(client.rpc('is_moderator')).catch(function () { return false; }).then(function (mod) {
-          state.user = user;
-          state.profile = profile;
-          state.moderator = mod === true;
-          try { localStorage.setItem(KNOWN, '1'); } catch (e) { /* not important */ }
-          whenBody(function () {
-            closeGate();
-            root.classList.remove('acct-pending');
-            addHeaderButton();
-            markReady();
-            emit('auth');
-            if (state.moderator) refreshCount();
-          });
-        });
-      })
-      .catch(function (e) { whenBody(function () { showGate('offline', e.message); }); })
-      .then(function () { signingIn = null; });
+    var known = !state.user && remembered(user);
+    if (known) {
+      state.user = user; state.profile = known.profile; state.moderator = known.moderator === true;
+      show();
+    }
+    signingIn = Promise.all([
+      result(client.from('profiles').select('full_name, username, role').eq('id', user.id).maybeSingle()),
+      result(client.rpc('is_moderator')).catch(function () { return null; })
+    ]).then(function (answers) {
+      var profile = answers[0];
+      if (!profile) {             // an account from before the database was set up: ask for the rest
+        forget();
+        state.profile = null; state.moderator = false;
+        whenBody(function () { removeHeaderButton(); root.classList.add('acct-pending'); showGate('profile'); });
+        state.user = user;
+        return;
+      }
+      // couldn't ask: as this browser last knew (or not a moderator)
+      var mod = answers[1] === null ? !!(known && known.moderator === true) : answers[1] === true;
+      var renamed = !known || JSON.stringify(known.profile) !== JSON.stringify(profile);
+      var promoted = !known || state.moderator !== mod;
+      state.user = user;
+      state.profile = profile;
+      state.moderator = mod;
+      remember();
+      try { localStorage.setItem(KNOWN, '1'); } catch (e) { /* not important */ }
+      if (!known) return show();
+      // shown already: only what changed
+      whenBody(function () {
+        if (renamed) { removeHeaderButton(); addHeaderButton(); }
+        if (promoted) { emit('auth'); if (mod) countOpen(); else showCount(); }
+      });
+    }).catch(function (e) {
+      // shown already and only the connection failed: stay; it is checked again on the next page
+      if (known && /^Couldn’t reach the account service/.test(e.message)) return;
+      whenBody(function () { root.classList.add('acct-pending'); showGate('offline', e.message); });
+    }).then(function () { signingIn = null; });
     return signingIn;
   }
 
@@ -411,6 +471,12 @@
   }
   function refreshCount() {
     return listSuggestions().then(function (rows) { openCount = rows.length; showCount(); return rows; }, function () { return []; });
+  }
+  // the badge, on every page: only the ids, not the folders the suggestions carry
+  function countOpen() {
+    return needClient().then(function (c) {
+      return result(c.from('suggestions').select('id').eq('status', 'open'));
+    }).then(function (rows) { openCount = (rows || []).length; showCount(); }, function () { /* the badge waits for the next page */ });
   }
 
   function closeMenu() {

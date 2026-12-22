@@ -2339,7 +2339,8 @@
 
   // Signed in (or out), or a folder shared or taken down: fetch the shared folders again.
   if (ACCOUNT.configured && ACCOUNT.on) {
-    ACCOUNT.on(function (what) { if (what === 'auth' || what === 'shared') { renderOutline(); loadShared(); } });
-    ACCOUNT.ready.then(loadShared);
+    var heard = false;
+    ACCOUNT.on(function (what) { if (what === 'auth' || what === 'shared') { heard = true; renderOutline(); loadShared(); } });
+    ACCOUNT.ready.then(function () { if (!heard) loadShared(); });    // signed in before this page was listening
   }
 })();
