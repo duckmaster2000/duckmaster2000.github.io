@@ -681,15 +681,19 @@ async function renderAgain(lec, button) {
   }
 }
 
-async function remove(lec) {
+// Off once confirmed, until the commit is made (the row then goes) or fails: a second click would ask again and
+// make a second commit.
+async function remove(lec, button) {
   const title = lec.meta.title || lec.slug;
   if (!confirm(`Delete “${title}”?\n\nThis removes ${LECTURES_DIR}/${lec.slug} from the repository and takes the lecture off the website. The repository's history keeps a copy of the code.`)) return;
+  button.disabled = true;
   try {
     const made = await gh.commit(BRANCH, new Map(), `Delete lecture: ${title}`, { replace: [`${LECTURES_DIR}/${lec.slug}`] });
     if (made) follow({ kind: 'push', sha: made.sha, slugs: [], label: `Taking “${title}” off the website` });
     await refresh();
   } catch (e) {
     say('lec-msg', e.message, 'bad');
+    button.disabled = false;
   }
 }
 
@@ -1120,7 +1124,7 @@ function start() {
     else if (b.dataset.act === 'details') showDetails(row, lec);
     else if (b.dataset.act === 'edit') showEdit(row, lec);
     else if (b.dataset.act === 'problems') showProblems(row, lec);
-    else if (b.dataset.act === 'delete') remove(lec);
+    else if (b.dataset.act === 'delete') remove(lec, b);
     else if (b.dataset.act === 'error') showError(row, lec);
   });
   const token = store.get('lectures.token');

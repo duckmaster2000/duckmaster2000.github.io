@@ -915,6 +915,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     (45), file-pick, player, Lessons, blocked-storage and sideways-scroll and console suites pass at 1280 and 390. A
     correction to entry 105: after a reload the row went back to its usual state; it was the run box that stayed,
     not "Rendering…". Still open from 105: Delete stays live while its commit is made.
+107. **Teacher page, Delete asked again while it was deleting (loop round 47):** after "Delete …?" was answered, the
+    button stayed live while the commit was made, so a second click asked again and, if confirmed, sent a second
+    delete. It is now off from the answer until the commit is made (the row then goes) and works again if the commit
+    fails (with the usual "Could not reach GitHub. Check the internet connection."). This was the last item left
+    open in 105. New Chrome check (2 checks: two clicks ask once and make one commit; a dropped connection), failing
+    on the old code (it asked twice). The build tests, the lecture-file, GitHub and problem checks, and the Teacher
+    page (29), upload (40), sign-in (41), double-click (45), stuck-run (46), file-pick, player, Lessons,
+    blocked-storage and sideways-scroll and console suites pass at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 
