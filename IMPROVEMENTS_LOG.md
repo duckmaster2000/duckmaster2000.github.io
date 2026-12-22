@@ -456,6 +456,25 @@ not be fixed. This file stays in the repository; the website build leaves it out
     and 390 on all six pages, in both themes. Couldn't fix here: types_test, folder_pic_test and lesson_test test
     the Lessons page as it was before PRs #13 to #15 and fail the same way on main alone; they need rewriting for
     the new layout.
+60. **Accounts, Public and suggestions (asked for):** everyone now signs up (real first and last name, a
+    username, email, password, and whether they're a student or teacher) and confirms their email before any page
+    shows; there are Sign in, Forgot password and a new-password form from the emailed link. Accounts and what is
+    shared live in Supabase (`supabase/schema.sql`, with row rules: names and emails only for moderators; anyone
+    adds to Public, only moderators to Curated); `js/account.js` on every page, the project's public key in
+    `js/accounts-config.js`. An account button by the light / dark one shows who is signed in and signs out.
+    Individual's parts are now My lessons and My teaching materials, each with **+ Public** (a copy goes to Public
+    of Lessons or Teaching at once) and **Suggest to Curated** beside its title. Lessons and Teaching have
+    **Suggest a change** and **Suggest a lesson** (Teaching: **Suggest teaching material**) beside Curated and
+    Public. Suggestions go to the moderators, who see a count on their account button and accept or decline each
+    one (accepting a folder copies it into Curated or Public under its author's username); owners and moderators
+    can take a shared folder down. Shared folders open like any other but can't be edited; recordings kept in a
+    browser are left out of anything shared. Every folder card is now the same size, shape and colour: a picture
+    band (image, emoji, or the name's first letter), the name and the count; two to a row on a phone. The
+    moderators' addresses are added in Supabase (`supabase/README.md`), not in this repository; emailing them
+    about each suggestion is optional (an Edge Function through Resend, also in the README). The Model builder is
+    being reworked elsewhere, so its files are as on main apart from the three account lines in its head (the
+    header tidy of change 59 is not applied there). New Chrome suite against a stand-in Supabase (18 steps, 1280
+    and 390). Couldn't test against the real project: that would make a real account and send real email.
 
 ## Ideas for bigger or visible changes (not made)
 

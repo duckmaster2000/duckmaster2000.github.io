@@ -25,13 +25,24 @@
     { type: 'slide', name: 'Slides', one: 'slide', many: 'slides', add: 'Add a slide' }
   ];
   // The tab's two parts, in order: folders chosen by the teacher, then folders anyone added. Their titles
-  // depend on the space (Individual calls them My Lessons and My Teaching).
+  // depend on the space (Individual calls them My lessons and My teaching materials).
   var GROUPS = [
     { key: 'curated', name: SPACE.groups.curated },
     { key: 'public', name: SPACE.groups.public }
   ];
   function groupOf(folder) { return folder && folder.group === 'public' ? 'public' : 'curated'; }
   function groupFolders(key) { return ws.folders.filter(function (f) { return groupOf(f) === key; }); }
+
+  // Accounts (js/account.js). In the Lessons and Teaching tabs, Curated and Public also show the folders shared
+  // with everyone signed in (Supabase): read from there, after this browser's own, and never saved with them.
+  var ACCOUNT = window.PREP_ACCOUNT || { configured: false };
+  var SHARED_SPACE = SPACE.id === 'teaching' ? 'teaching' : SPACE.id === 'lessons' ? 'lessons' : null;
+  var shared = [];
+  function sharedIn(key) { return shared.filter(function (f) { return groupOf(f) === key; }); }
+  // Every folder in the order shown: each part's own folders, then its shared ones.
+  function allFolders() {
+    return GROUPS.reduce(function (all, g) { return all.concat(groupFolders(g.key), sharedIn(g.key)); }, []);
+  }
   // Keep ws.folders in the order shown: every Curated folder, then every Public one.
   function orderFolders() {
     ws.folders = GROUPS.reduce(function (all, g) { return all.concat(groupFolders(g.key)); }, []);
@@ -416,11 +427,13 @@
 
   function isDev() { return ui.mode === 'developer'; }
 
+  // fi is the folder's place in ws.folders, or -1 for a shared folder.
   function findItem(itemId) {
-    for (var fi = 0; fi < ws.folders.length; fi++) {
-      var items = ws.folders[fi].items;
+    var folders = ws.folders.concat(shared);
+    for (var fi = 0; fi < folders.length; fi++) {
+      var items = folders[fi].items;
       for (var ii = 0; ii < items.length; ii++) {
-        if (items[ii].id === itemId) return { folder: ws.folders[fi], fi: fi, ii: ii, item: items[ii] };
+        if (items[ii].id === itemId) return { folder: folders[fi], fi: fi < ws.folders.length ? fi : -1, ii: ii, item: items[ii] };
       }
     }
     return null;
@@ -428,6 +441,7 @@
 
   function findFolder(folderId) {
     for (var i = 0; i < ws.folders.length; i++) if (ws.folders[i].id === folderId) return ws.folders[i];
+    for (var j = 0; j < shared.length; j++) if (shared[j].id === folderId) return shared[j];
     return null;
   }
 
@@ -528,29 +542,48 @@
     box.replaceChildren();
     var dev = isDev();
 
+    function cardFace(folder, count) {
+      return el('button', {
+        type: 'button',
+        class: 'folder-open',
+        'aria-label': folder.name + ', ' + count,
+        onclick: function () { showFolder(folder.id, true); }
+      },
+        // every card has the same picture band: the image, else the emoji, else the name's first letter
+        el('span', { class: 'folder-card-pic', 'aria-hidden': 'true' },
+          folder.image
+            ? el('img', { class: 'folder-card-image', src: folder.image, alt: '', draggable: 'false' })
+            : folder.emoji
+              ? el('span', { class: 'folder-card-emoji', text: folder.emoji })
+              : el('span', { class: 'folder-card-initial', text: (Array.from(folder.name)[0] || '·').toUpperCase() })),
+        el('span', { class: 'folder-card-name', text: folder.name }),
+        el('span', { class: 'folder-card-count', text: count })
+      );
+    }
+
     GROUPS.forEach(function (group) {
       var folders = groupFolders(group.key);
+      var others = sharedIn(group.key);
       var grid = el('div', { class: 'folder-grid', 'data-group': group.key });
       folders.forEach(function (folder, fi) {
         var count = itemCount(folder);
         grid.append(el('div', { class: 'folder-card', 'data-id': folder.id, 'data-drag': dev },
-          el('button', {
-            type: 'button',
-            class: 'folder-open',
-            'aria-label': folder.name + ', ' + count,
-            onclick: function () { showFolder(folder.id, true); }
-          },
-            folder.image
-              ? el('img', { class: 'folder-card-image', src: folder.image, alt: '', draggable: 'false' })
-              : folder.emoji && el('span', { class: 'folder-card-emoji', 'aria-hidden': 'true', text: folder.emoji }),
-            el('span', { class: 'folder-card-name', text: folder.name }),
-            el('span', { class: 'folder-card-count', text: count })
-          ),
+          cardFace(folder, count),
           dev && el('span', { class: 'tools' },
             toolButton('+', 'Add to “' + folder.name + '”', function () { openItemDialog(null, folder.id); }),
             toolButton('Edit', 'Rename, move or delete “' + folder.name + '”', function () { openFolderDialog(folder.id); }),
             toolButton('←', 'Move “' + folder.name + '” earlier', function () { moveFolder(folder.id, -1); }, fi === 0),
             toolButton('→', 'Move “' + folder.name + '” later', function () { moveFolder(folder.id, 1); }, fi === folders.length - 1)
+          )
+        ));
+      });
+      // shared with everyone signed in: by whom; its owner and the moderators can take it down
+      others.forEach(function (folder) {
+        var count = itemCount(folder) + (folder.shared.author ? ' · @' + folder.shared.author : '');
+        grid.append(el('div', { class: 'folder-card is-shared', 'data-id': folder.id },
+          cardFace(folder, count),
+          dev && canRemove(folder) && el('span', { class: 'tools' },
+            toolButton('Remove', 'Take “' + folder.name + '” down from ' + group.name, function () { removeShared(folder); })
           )
         ));
       });
@@ -562,15 +595,219 @@
       }
       var titleId = 'folder-group-' + group.key;
       box.append(el('section', { class: 'folder-group', 'aria-labelledby': titleId },
-        el('h2', { class: 'folder-group-title', id: titleId, text: group.name }),
-        folders.length || dev ? grid : el('p', { class: 'quiet-note grid-note', text: 'Nothing here yet.' })
+        el('div', { class: 'folder-group-head' },
+          el('h2', { class: 'folder-group-title', id: titleId, text: group.name }),
+          groupActions(group)
+        ),
+        folders.length || others.length || dev ? grid : el('p', { class: 'quiet-note grid-note', text: 'Nothing here yet.' })
       ));
       if (dev) sortable(grid, true, function (ids) { reorderGroup(group.key, ids); });
     });
   }
 
+  /* --------------------------------------------------- sharing and suggesting (accounts) */
+
+  // Beside each part's title. Lessons and Teaching: suggest a change to Curated, or a lesson (or teaching
+  // material) for either part; suggestions go to the moderators. Individual: put one of your folders in Public
+  // of the Lessons tab (My lessons) or the Teaching tab (My teaching materials), or suggest it for Curated.
+  var SUGGEST_LABEL = SHARED_SPACE === 'teaching' ? 'Suggest teaching material' : 'Suggest a lesson';
+  function groupActions(group) {
+    var buttons = [];
+    if (SHARED_SPACE) {
+      if (group.key === 'curated') buttons.push(['Suggest a change', 'change']);
+      buttons.push([SUGGEST_LABEL, group.key]);
+    } else if (SPACE.id === 'individual') {
+      buttons.push(['+ Public', 'publish']);
+      buttons.push(['Suggest to Curated', 'curated']);
+    }
+    if (!buttons.length) return null;
+    return el('span', { class: 'folder-group-actions' }, buttons.map(function (b) {
+      return el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { openShareDialog(b[1], group); } }, b[0]);
+    }));
+  }
+
+  var SPACE_NAMES = { lessons: 'Lessons', teaching: 'Teaching' };
+  // Where an Individual part's folders go: My lessons to the Lessons tab, My teaching materials to Teaching.
+  function targetSpace(group) { return SHARED_SPACE || (group.key === 'public' ? 'teaching' : 'lessons'); }
+
+  // Your own folders for a space, from the Individual tab's copy in this browser (My lessons or My teaching).
+  function individualFolders(space) {
+    if (SPACE.id === 'individual') return groupFolders(space === 'teaching' ? 'public' : 'curated');
+    try {
+      var raw = localStorage.getItem('prep.workspace.v1.individual');
+      var data = raw ? normalize(JSON.parse(raw)) : null;
+      return data ? data.folders.filter(function (f) { return groupOf(f) === (space === 'teaching' ? 'public' : 'curated'); }) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // What of a folder can be shared: everything but recordings kept in this browser (they never leave it).
+  function shareable(folder) {
+    var dropped = 0;
+    var items = folder.items.filter(function (it) {
+      if (it.type === 'video' && !it.url) { dropped++; return false; }
+      return true;
+    }).map(function (it) {
+      var copy = JSON.parse(JSON.stringify(it));
+      delete copy.fileId; delete copy.fileName; delete copy.fileSize;
+      return copy;
+    });
+    return { folder: { name: folder.name, emoji: folder.emoji, image: folder.image, items: items }, dropped: dropped };
+  }
+
+  function canRemove(folder) {
+    return !!(folder.shared && ACCOUNT.user && (folder.shared.owner === ACCOUNT.user.id || ACCOUNT.moderator));
+  }
+
+  function removeShared(folder) {
+    if (!window.confirm('Take “' + folder.name + '” down? Nobody will see it any more. Your own copy, if you have one, stays.')) return;
+    ACCOUNT.removeShared(folder.shared.id).then(function () {
+      toast('“' + folder.name + '” was taken down.');
+    }, function (err) { toast(err.message); });
+  }
+
+  // kind: 'publish' (into Public), 'curated' or 'public' (a suggestion for that part), 'change' (to Curated).
+  function openShareDialog(kind, group) {
+    if (!ACCOUNT.configured) { toast('Accounts aren’t set up on this site yet, so nothing can be shared or suggested.'); return; }
+    if (!ACCOUNT.user) { toast('Sign in first.'); return; }
+    var space = targetSpace(group);
+    var where = SPACE_NAMES[space];
+    var noun = space === 'teaching' ? 'teaching material' : 'lesson';
+    var inIndividual = SPACE.id === 'individual';
+    var choices, none = null, needMessage = false, title, lead, submitLabel, folderLabel = 'Folder';
+
+    if (kind === 'change') {
+      choices = groupFolders('curated').concat(sharedIn('curated'));
+      none = 'Curated as a whole';
+      needMessage = true;
+      title = 'Suggest a change to Curated';
+      lead = 'Tell the moderators what to fix, add or take out. They see your name and email, so they can reply.';
+      submitLabel = 'Send to moderators';
+      folderLabel = 'Which folder';
+    } else {
+      choices = individualFolders(space).filter(function (f) { return f.items.length; });
+      if (kind === 'publish') {
+        title = 'Add to Public in ' + where;
+        lead = 'Everyone signed in will see a copy of the folder in ' + where + ' → Public, with your username. Your own folder stays here; changes to it later aren’t copied.';
+        submitLabel = 'Add to Public';
+      } else {
+        title = 'Suggest ' + (noun === 'lesson' ? 'a lesson' : 'teaching material') + ' for ' + (kind === 'public' ? 'Public' : 'Curated');
+        lead = 'It goes to the moderators, who can add it to ' + where + ' → ' + (kind === 'public' ? 'Public' : 'Curated') + '. They see your name and email.';
+        submitLabel = 'Send to moderators';
+        if (!inIndividual) none = 'None: I’ll describe it below';
+      }
+      folderLabel = inIndividual ? 'Which folder' : 'One of your folders (from Individual)';
+    }
+
+    if (!choices.length && !none) {
+      toast(inIndividual
+        ? 'Make a folder with something in it under “' + group.name + '” first.'
+        : 'Nothing to choose: make a folder under Individual → ' + (space === 'teaching' ? 'My teaching materials' : 'My lessons') + ' first.');
+      return;
+    }
+
+    var select = el('select', { name: 'folder' },
+      none && el('option', { value: '' , text: none }),
+      choices.map(function (f) { return el('option', { value: f.id, text: f.name + ' (' + itemCount(f) + ')' }); }));
+    var message = el('textarea', { name: 'message', rows: '4', maxlength: '4000' });
+    var error = el('p', { class: 'form-error', role: 'alert', hidden: true });
+    var submit = el('button', { type: 'submit', class: 'btn', text: submitLabel });
+    var dialog = el('dialog', { class: 'sheet sheet-small share-dialog', 'aria-labelledby': 'share-title' },
+      el('form', { novalidate: true },
+        el('h2', { class: 'sheet-title', id: 'share-title', text: title }),
+        el('p', { class: 'share-lead', text: lead }),
+        el('label', { class: 'field' }, el('span', { class: 'field-label', text: folderLabel }), select),
+        kind !== 'publish' && el('label', { class: 'field' },
+          el('span', { class: 'field-label' }, needMessage ? 'What should change' : 'Message', needMessage ? null : el('em', { text: none ? 'needed if you pick none' : 'optional' })),
+          message),
+        error,
+        el('div', { class: 'sheet-actions' },
+          el('span', { class: 'spacer' }),
+          el('button', { type: 'button', class: 'btn-quiet', onclick: function () { dialog.close(); } }, 'Cancel'),
+          submit)));
+    dialog.addEventListener('close', function () { dialog.remove(); });
+    document.body.append(dialog);
+    dialog.showModal();
+    select.focus();
+
+    function fail(text, focus) {
+      error.textContent = text;
+      error.hidden = false;
+      setBusy(dialog.querySelector('form'), false);
+      submit.textContent = submitLabel;
+      if (focus) focus.focus();
+    }
+
+    dialog.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      error.hidden = true;
+      var chosen = null;
+      choices.forEach(function (f) { if (f.id === select.value) chosen = f; });
+      var text = message.value.trim();
+      if (needMessage && !text) return fail('Say what should change.', message);
+      if (!chosen && !text) return fail('Pick one of your folders, or describe the ' + noun + '.', message);
+      var copy = null;
+      if (chosen && kind !== 'change') {
+        copy = shareable(chosen);
+        if (!copy.folder.items.length) return fail('Nothing in “' + chosen.name + '” can be shared: recordings saved in this browser stay in it.', select);
+      }
+      setBusy(dialog.querySelector('form'), true);
+      submit.textContent = 'Sending…';
+      var done = kind === 'publish'
+        ? ACCOUNT.publish(space, copy.folder)
+        : ACCOUNT.suggest({ kind: kind, space: space, target: kind === 'change' && chosen ? chosen.name : '', folder: copy ? copy.folder : null, message: text });
+      done.then(function () {
+        dialog.close();
+        var note = copy && copy.dropped ? ' (' + copy.dropped + (copy.dropped === 1 ? ' recording' : ' recordings') + ' saved in this browser stayed out.)' : '';
+        toast(kind === 'publish' ? '“' + chosen.name + '” is in ' + where + ' → Public.' + note : 'Sent to the moderators. Thank you!' + note);
+      }, function (err) { fail(err.message); });
+    });
+  }
+
+  // The shared folders of this tab, as folders of this page (normalize() cleans them like any other). Their ids
+  // start with s, so they never meet this browser's own.
+  var loading = null, loadAgain = false;
+  function loadShared() {
+    if (loading) { loadAgain = true; return loading; }      // one at a time; asked again meanwhile: once more after
+    if (!SHARED_SPACE || !ACCOUNT.configured || !ACCOUNT.user) {
+      if (shared.length) { shared = []; afterShared(); }
+      return Promise.resolve();
+    }
+    loading = ACCOUNT.listShared(SHARED_SPACE).then(function (rows) {
+      shared = [];
+      rows.forEach(function (row) {
+        if (!row || !row.folder || typeof row.id !== 'string') return;
+        var f = normalize({ folders: [Object.assign({}, row.folder, { group: row.shelf === 'public' ? 'public' : 'curated' })] }).folders[0];
+        if (!f) return;
+        var key = row.id.replace(/[^\w]/g, '').slice(0, 40);
+        f.id = 's' + key;
+        f.items.forEach(function (it, i) { it.id = 's' + key + '-' + i; });
+        f.shared = { id: row.id, owner: row.owner, author: typeof row.author === 'string' ? row.author : '' };
+        shared.push(f);
+      });
+      afterShared();
+    }, function (err) {
+      toast('Couldn’t load the shared folders: ' + err.message);
+    }).then(function () {
+      loading = null;
+      if (loadAgain) { loadAgain = false; loadShared(); }
+    });
+    return loading;
+  }
+  var restored = false;
+  function afterShared() {
+    // a reload with a shared folder open: open it again once it is here
+    if (!restored && !openId && history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) openId = history.state.prepFolder;
+    restored = true;
+    if (openId && !findFolder(openId)) openId = null;
+    ensureSelection();
+    renderOutline();
+    renderViewer();
+  }
+
   function renderFolderView(folder) {
-    var dev = isDev();
+    var dev = isDev() && !folder.shared;     // a shared folder is only watched here
     var types = byType();
     var shown = shownItems();
     var bar = $('#folder-bar');
@@ -579,7 +816,7 @@
       el('div', { class: 'folder-title-row' },
         !folder.image && folder.emoji && el('span', { class: 'folder-title-emoji', 'aria-hidden': 'true', text: folder.emoji }),
         el('h2', { class: 'folder-title', text: folder.name, tabindex: '-1' }),
-        el('span', { class: 'folder-title-count', text: itemCount(folder) }),
+        el('span', { class: 'folder-title-count', text: itemCount(folder) + (folder.shared && folder.shared.author ? ' · shared by @' + folder.shared.author : '') }),
         el('span', { class: 'folder-actions' },
           dev && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openFolderDialog(folder.id); } }, 'Rename or delete'),
           dev && el('button', {
@@ -625,7 +862,7 @@
   // A list of items to pick from. In Developer mode each can be edited, moved up or down, or dragged; within a
   // type, moves stay inside that type.
   function itemList(folder, items) {
-    var dev = isDev();
+    var dev = isDev() && !folder.shared;
     var list = el('ol', { class: 'items' });
     items.forEach(function (item, i) {
       var selected = item.id === ui.selected;
@@ -767,11 +1004,11 @@
           title: next && next.folder !== folder ? 'First item of “' + next.folder.name + '”' : null
         }, stepLabel(next, 1)),
         el('span', { class: 'spacer' }),
-        isDev() && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openItemDialog(item.id); } }, 'Edit'),
+        isDev() && !folder.shared && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openItemDialog(item.id); } }, 'Edit'),
         el('button', { type: 'button', class: 'btn-quiet', onclick: toggleFullscreen, title: 'Full screen (F)' },
           isFullscreen() ? 'Exit full screen' : 'Full screen')
       ),
-      item.type === 'manim' && practiceBox(item)
+      item.type === 'manim' && practiceBox(item, folder)
     ]);
     fitSlides();
   }
@@ -787,11 +1024,11 @@
 
   // A Manim lecture's practice problems, under the player: js/lesson-problems.js fills the box.  A lesson can have
   // problems of its own besides the lecture's, saved with the lessons in this browser.
-  function practiceBox(item) {
+  function practiceBox(item, folder) {
     var box = el('section', { class: 'lesson-problems', 'aria-label': 'Practice problems' });
     var api = {
       item: item,
-      dev: isDev(),
+      dev: isDev() && !(folder && folder.shared),
       setProblems: function (ids) {
         var backup = item.problems;
         item.problems = ids.slice(0, 100);
@@ -1025,11 +1262,12 @@
     var seq = sequence(f);
     var i = seq.findIndex(function (it) { return it.id === ui.selected; });
     if (i !== -1 && i + dir >= 0 && i + dir < seq.length) return { folder: f, item: seq[i + dir] };
-    var fi = ws.folders.indexOf(f) + dir;
-    while (fi >= 0 && fi < ws.folders.length && !ws.folders[fi].items.length) fi += dir;
-    if (fi < 0 || fi >= ws.folders.length) return null;
-    var g = sequence(ws.folders[fi]);
-    return { folder: ws.folders[fi], item: dir > 0 ? g[0] : g[g.length - 1] };
+    var folders = allFolders();
+    var fi = folders.indexOf(f) + dir;
+    while (fi >= 0 && fi < folders.length && !folders[fi].items.length) fi += dir;
+    if (fi < 0 || fi >= folders.length) return null;
+    var g = sequence(folders[fi]);
+    return { folder: folders[fi], item: dir > 0 ? g[0] : g[g.length - 1] };
   }
 
   function step(dir) {
@@ -1072,7 +1310,7 @@
   // Up and down within the item's type (by type), or the whole list. (To move an item to another folder, edit it.)
   function moveItem(itemId, dir) {
     var at = findItem(itemId);
-    if (!at) return;
+    if (!at || at.folder.shared) return;
     var ids = (byType() ? sectionItems(at.folder, at.item.type) : at.folder.items).map(function (it) { return it.id; });
     var i = ids.indexOf(itemId);
     var j = i + dir;
@@ -1326,6 +1564,8 @@
   // type: the type to start with for a new item (from a type's +), else the open type's, else Slide.
   function openItemDialog(itemId, folderId, presetType) {
     var at = itemId ? findItem(itemId) : null;
+    if (at && at.folder.shared) return;                 // shared folders are changed through a suggestion
+    if (folderId && findFolder(folderId) && findFolder(folderId).shared) folderId = null;
     var item = at ? at.item : null;
     editingItemId = item ? item.id : null;
     itemForm.reset();
@@ -1339,8 +1579,9 @@
         : 'slide';
     itemForm.querySelectorAll('input[name=type]').forEach(function (r) { r.checked = r.value === type; });
 
+    var current = findItem(ui.selected);
     var chosenFolder = at ? at.folder.id
-      : folderId || (findItem(ui.selected) ? findItem(ui.selected).folder.id : (ws.folders[0] ? ws.folders[0].id : '__new'));
+      : folderId || (current && !current.folder.shared ? current.folder.id : (ws.folders[0] ? ws.folders[0].id : '__new'));
     fillFolderSelect(field(itemForm, 'folder'), chosenFolder);
     if (!ws.folders.length) { field(itemForm, 'folder').value = '__new'; syncNewFolder(); }
 
@@ -1714,6 +1955,7 @@
   // group: for a new folder, the part it goes in ('curated' or 'public'); an existing folder keeps its own.
   function openFolderDialog(folderId, group) {
     var folder = folderId ? findFolder(folderId) : null;
+    if (folder && folder.shared) return;
     editingFolderId = folder ? folder.id : null;
     folderImageRemoved = false;
     folderForm.reset();
@@ -2094,4 +2336,10 @@
     openId = history.state.prepFolder;
   }
   renderAll();
+
+  // Signed in (or out), or a folder shared or taken down: fetch the shared folders again.
+  if (ACCOUNT.configured && ACCOUNT.on) {
+    ACCOUNT.on(function (what) { if (what === 'auth' || what === 'shared') { renderOutline(); loadShared(); } });
+    ACCOUNT.ready.then(loadShared);
+  }
 })();

@@ -1,0 +1,192 @@
+-- USAAIO Prep: accounts, shared folders and suggestions.
+--
+-- Run this in your Supabase project: SQL Editor -> New query -> paste all of it -> Run. It is safe to run again
+-- after a change: it keeps the data and replaces the functions, triggers and policies.
+-- Then add the moderators (see supabase/README.md); their addresses are not kept in this public repository.
+--
+-- Who can do what (row level security, at the bottom):
+--   profiles        everyone has one, made when they sign up; each person reads and edits their own,
+--                   moderators read all (to see who sent a suggestion)
+--   shared_folders  folders everyone signed in can see, in Curated or Public of the Lessons or Teaching tab;
+--                   anyone adds their own to Public, only moderators add to Curated; owners and moderators remove
+--   suggestions     sent by anyone signed in; read by the sender and the moderators; moderators close them
+--   moderators      a list of email addresses, read only inside the database
+
+-- ------------------------------------------------------------------ tables
+
+create table if not exists public.profiles (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  full_name  text not null check (char_length(full_name) between 3 and 80 and full_name ~ '\S+\s+\S+'),
+  username   text not null unique check (username ~ '^[a-z0-9_]{3,20}$'),
+  role       text not null default 'student' check (role in ('student', 'teacher', 'other')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.moderators (
+  email text primary key check (email = lower(email))
+);
+
+create table if not exists public.shared_folders (
+  id         uuid primary key default gen_random_uuid(),
+  space      text not null check (space in ('lessons', 'teaching')),
+  shelf      text not null check (shelf in ('curated', 'public')),
+  folder     jsonb not null check (jsonb_typeof(folder) = 'object' and octet_length(folder::text) < 2000000),
+  owner      uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  author     text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists shared_folders_space on public.shared_folders (space, shelf, created_at);
+
+create table if not exists public.suggestions (
+  id              uuid primary key default gen_random_uuid(),
+  kind            text not null check (kind in ('curated', 'change', 'public')),
+  space           text not null check (space in ('lessons', 'teaching')),
+  target          text not null default '' check (char_length(target) <= 200),
+  folder          jsonb check (folder is null or (jsonb_typeof(folder) = 'object' and octet_length(folder::text) < 2000000)),
+  message         text not null default '' check (char_length(message) <= 4000),
+  author          uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  author_name     text not null default '',
+  author_username text not null default '',
+  author_email    text not null default '',
+  status          text not null default 'open' check (status in ('open', 'accepted', 'declined')),
+  created_at      timestamptz not null default now(),
+  check (folder is not null or char_length(trim(message)) > 0)
+);
+create index if not exists suggestions_open on public.suggestions (status, created_at);
+
+-- ------------------------------------------------------------------ functions
+
+-- A new sign-up's profile, from what the sign-up form sent (js/account.js).
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles (id, full_name, username, role)
+  values (
+    new.id,
+    trim(coalesce(new.raw_user_meta_data ->> 'full_name', '')),
+    lower(trim(coalesce(new.raw_user_meta_data ->> 'username', ''))),
+    coalesce(nullif(new.raw_user_meta_data ->> 'role', ''), 'student')
+  );
+  return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Whether the person signed in is a moderator: their confirmed email address is on the list.
+create or replace function public.is_moderator() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.moderators m join auth.users u on lower(u.email) = m.email
+    where u.id = auth.uid() and u.email_confirmed_at is not null
+  );
+$$;
+
+-- For the sign-up form: is this username taken? (Says nothing else about anyone.)
+create or replace function public.username_taken(name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles where username = lower(trim(name)));
+$$;
+
+-- A shared folder shows its owner's username. Only a moderator may give it another owner (the author of a
+-- suggestion they accept).
+create or replace function public.shared_folder_author() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_moderator() then
+    new.owner := auth.uid();
+  end if;
+  new.author := coalesce((select username from public.profiles where id = new.owner), '');
+  new.created_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists shared_folder_author on public.shared_folders;
+create trigger shared_folder_author before insert on public.shared_folders
+  for each row execute function public.shared_folder_author();
+
+-- A suggestion carries its sender's name, username and email for the moderators, and always starts open.
+create or replace function public.suggestion_author() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.author := auth.uid();
+  new.status := 'open';
+  new.created_at := now();
+  select p.full_name, p.username, coalesce(u.email, '')
+    into new.author_name, new.author_username, new.author_email
+    from public.profiles p join auth.users u on u.id = p.id
+    where p.id = new.author;
+  new.author_name := coalesce(new.author_name, '');          -- no profile found: blanks, not nulls
+  new.author_username := coalesce(new.author_username, '');
+  new.author_email := coalesce(new.author_email, '');
+  return new;
+end;
+$$;
+drop trigger if exists suggestion_author on public.suggestions;
+create trigger suggestion_author before insert on public.suggestions
+  for each row execute function public.suggestion_author();
+
+-- Moderators change only a suggestion's status.
+create or replace function public.suggestion_status_only() returns trigger
+language plpgsql as $$
+begin
+  if (new.kind, new.space, new.target, new.folder, new.message, new.author, new.created_at)
+     is distinct from (old.kind, old.space, old.target, old.folder, old.message, old.author, old.created_at) then
+    raise exception 'only the status of a suggestion can change';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists suggestion_status_only on public.suggestions;
+create trigger suggestion_status_only before update on public.suggestions
+  for each row execute function public.suggestion_status_only();
+
+-- ------------------------------------------------------------------ who can do what
+
+alter table public.profiles enable row level security;
+alter table public.moderators enable row level security;      -- no policies: not readable from the site
+alter table public.shared_folders enable row level security;
+alter table public.suggestions enable row level security;
+
+drop policy if exists "read own profile, moderators read all" on public.profiles;
+create policy "read own profile, moderators read all" on public.profiles
+  for select to authenticated using (id = auth.uid() or public.is_moderator());
+-- normally the sign-up trigger makes it; this is for an account made before this file was run
+drop policy if exists "make own profile" on public.profiles;
+create policy "make own profile" on public.profiles
+  for insert to authenticated with check (id = auth.uid());
+drop policy if exists "edit own profile" on public.profiles;
+create policy "edit own profile" on public.profiles
+  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+drop policy if exists "signed in people see shared folders" on public.shared_folders;
+create policy "signed in people see shared folders" on public.shared_folders
+  for select to authenticated using (true);
+drop policy if exists "add own to Public, moderators to either" on public.shared_folders;
+create policy "add own to Public, moderators to either" on public.shared_folders
+  for insert to authenticated with check ((shelf = 'public' and owner = auth.uid()) or public.is_moderator());
+drop policy if exists "owners and moderators remove" on public.shared_folders;
+create policy "owners and moderators remove" on public.shared_folders
+  for delete to authenticated using (owner = auth.uid() or public.is_moderator());
+
+drop policy if exists "send suggestions" on public.suggestions;
+create policy "send suggestions" on public.suggestions
+  for insert to authenticated with check (author = auth.uid());
+drop policy if exists "senders and moderators read" on public.suggestions;
+create policy "senders and moderators read" on public.suggestions
+  for select to authenticated using (author = auth.uid() or public.is_moderator());
+drop policy if exists "moderators close" on public.suggestions;
+create policy "moderators close" on public.suggestions
+  for update to authenticated using (public.is_moderator()) with check (public.is_moderator());
+
+-- Newer Supabase projects don't let the site's roles use new tables until told to. Which rows each person
+-- may read or change is still decided by the policies above.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, delete on public.shared_folders to authenticated;
+grant select, insert, update on public.suggestions to authenticated;
+revoke all on public.moderators from anon, authenticated;
+
+grant execute on function public.username_taken(text) to anon, authenticated;
+grant execute on function public.is_moderator() to authenticated;

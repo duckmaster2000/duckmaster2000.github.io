@@ -47,7 +47,7 @@ QUALITIES = {"l": "480p", "m": "720p", "h": "1080p", "p": "1440p"}
 # Shared code whose change can change every render.
 ENGINE_FILES = ["render.py", "requirements.txt", "utils", "tools/package.py", "lectures/__init__.py"]
 # Not copied from the repository into the website.
-NOT_ON_SITE = {"manim-teaching", "_site", "out", "node_modules", "IMPROVEMENTS_LOG.md"}  # the log stays in the repository
+NOT_ON_SITE = {"manim-teaching", "_site", "out", "node_modules", "supabase", "IMPROVEMENTS_LOG.md"}  # the log stays in the repository
 SITE_LIMIT = 1_000_000_000  # GitHub Pages refuses a site larger than 1 GB
 
 
