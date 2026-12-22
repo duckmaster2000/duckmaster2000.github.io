@@ -525,6 +525,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     longer be a moderator. Reload the page to see." and can be tried again. No schema change. New Chrome test at
     1280 and 390; it fails without the change. Not fixed: two moderators accepting the same suggested folder at
     the same moment each add a copy (the copy goes in before the suggestion is marked); rare with two moderators.
+70. **Individual, Lessons and Teaching, a too-big folder uploaded only to be refused (loop round 10):** the size
+    check left for later in round 65. Before sending a folder to Public or to the moderators, the page now counts
+    its size the way the database does (its JSON as Postgres writes it back, with a space after each : and ,) and,
+    at 2,000,000 bytes or more, says "That folder is too big to send (the limit is about 2 MB). Split it into
+    smaller folders and try again." without sending anything. A folder just under the limit still goes. Round
+    65's Chrome test now also checks that nothing is sent, and that a 1.9 MB folder is accepted; it fails without
+    the change (the folder was uploaded first).
 
 ## Ideas for bigger or visible changes (not made)
 

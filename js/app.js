@@ -656,6 +656,22 @@
     return { folder: { name: folder.name, emoji: folder.emoji, image: folder.image, items: items }, dropped: dropped };
   }
 
+  // How many bytes the database counts for a folder (its JSON as Postgres writes it back: a space after each : and
+  // , between items). It takes under 2,000,000 (supabase/schema.sql); over that, nothing is sent.
+  var MAX_SHARED_BYTES = 2000000;
+  function storedSize(v) {
+    var commas = 0;
+    (function walk(x) {
+      if (Array.isArray(x)) { if (x.length) commas += x.length - 1; x.forEach(walk); }
+      else if (x && typeof x === 'object') {
+        var keys = Object.keys(x).filter(function (k) { return x[k] !== undefined && typeof x[k] !== 'function'; });
+        if (keys.length) commas += 2 * keys.length - 1;     // a : for each key, a , between them
+        keys.forEach(function (k) { walk(x[k]); });
+      }
+    })(v);
+    return new Blob([JSON.stringify(v)]).size + commas;
+  }
+
   function canRemove(folder) {
     return !!(folder.shared && ACCOUNT.user && (folder.shared.owner === ACCOUNT.user.id || ACCOUNT.moderator));
   }
@@ -751,6 +767,7 @@
       if (chosen && kind !== 'change') {
         copy = shareable(chosen);
         if (!copy.folder.items.length) return fail('Nothing in “' + chosen.name + '” can be shared: recordings saved in this browser stay in it.', select);
+        if (storedSize(copy.folder) >= MAX_SHARED_BYTES) return fail('That folder is too big to send (the limit is about 2 MB). Split it into smaller folders and try again.', select);
       }
       setBusy(dialog.querySelector('form'), true);
       submit.textContent = 'Sending…';
