@@ -881,6 +881,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     and console suites pass at 1280 and 390. Seen once while testing the old code: the Google Fonts stylesheet timed
     out on this machine's connection and was logged in the console; that is outside the site and is likely what
     round 42's one unexplained console line was.
+104. **Tests only: the build's tidying of a lecture's practice problems (loop round 44):** no site change. meta.json
+    is edited by hand as well as by the website, and the build already tidies its "problems" list (a section that is
+    true or false, negative, a fraction or a text counts as the whole lecture; an entry that names no problem is
+    left out and reported; a "problems" that isn't a list gives none and is reported), but no build test covered it.
+    New build test (test_site.py, now 36): all of those cases, the four warnings, and the not-a-list warning; it
+    fails if the true-or-false check is taken out. Also checked this round and found sound: the website only
+    publishes a manifest that has a list of sections (round 33), so the pages that read one can rely on it; new
+    folders and problems always get a valid id, even from a name with no letters. The build tests, the lecture-file,
+    GitHub and problem checks, and the sideways-scroll and console suite pass at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

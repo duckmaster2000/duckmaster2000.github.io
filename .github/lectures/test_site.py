@@ -188,6 +188,30 @@ class SiteTest(unittest.TestCase):
         # attaching problems is a meta.json change that needs no new render
         self.assertEqual(self.plan(), {})
 
+    def test_odd_problem_entries_in_meta_are_tidied_and_reported(self):
+        # meta.json is edited by hand as well as by the website: a section that isn't a whole number from 0 counts
+        # as the whole lecture, an entry that names no problem is left out, and "problems" must be a list
+        for pid in ("p-true", "p-negative", "p-fraction", "p-text", "p-good"):
+            self.add_problem(pid)
+        self.set_meta(DEMO, problems=[{"id": "p-true", "section": True}, {"id": "p-negative", "section": -1},
+                                      {"id": "p-fraction", "section": 2.5}, {"id": "p-text", "section": "1"},
+                                      {"id": ["p-good"]}, None, 7, {"section": 1}, {"id": "p-good", "section": 3}])
+        self.fake_render(DEMO, self.plan()[DEMO])
+        p, _ = self.run_site("publish")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        shutil.rmtree(self.repo / "out", ignore_errors=True)
+        index = json.loads((self.repo / "_site" / "lectures" / "rendered" / "index.json").read_text())
+        self.assertEqual(index[0]["problems"], [{"id": pid, "section": None} for pid in ("p-true", "p-negative", "p-fraction", "p-text")]
+                         + [{"id": "p-good", "section": 3}])
+        self.assertEqual(p.stdout.count(f"::warning title={DEMO}%3A unknown problem::"), 4, p.stdout)
+        # not a list: no problems, and said
+        self.set_meta(DEMO, problems={"id": "p-good"})
+        p, _ = self.run_site("publish")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        index = json.loads((self.repo / "_site" / "lectures" / "rendered" / "index.json").read_text())
+        self.assertEqual(index[0]["problems"], [])
+        self.assertIn(f'::warning title={DEMO}%3A problems::"problems" in meta.json must be a list.', p.stdout)
+
     def test_a_problem_with_nan_is_left_out_so_the_bank_stays_valid_json(self):
         self.add_problem("two-plus-two")
         self.add_problem("odd-value")
