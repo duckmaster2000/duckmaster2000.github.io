@@ -38,8 +38,18 @@ const clock = ms => {
 function read(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
 }
+// Storage full or switched off: the test still runs, but leaving the page would lose it, so that is said (once).
+let unsavedSaid = false;
 function write(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage off: the test still runs */ }
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    if (key !== FORM && !unsavedSaid) {
+      unsavedSaid = true;
+      $('notice').textContent = 'This browser isn’t saving your test (its storage is full or switched off), so leaving or reloading the page will lose it.';
+      $('notice').hidden = false;
+    }
+  }
 }
 function forget(key) {
   try { localStorage.removeItem(key); } catch { /* off */ }

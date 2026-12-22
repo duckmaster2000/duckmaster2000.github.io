@@ -535,6 +535,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     **Merge check after 10 loop rounds:** `git merge-tree` of loop-improvements (59e14b0) against main (f2214d9,
     just fetched) in ~/Developer/hlenlaw.git is clean, with no conflicts. The Model builder still differs from main
     only by the 3 account lines in builder.html's head.
+71. **Mock tests, a test lost without a word when the browser won't save (loop round 11):** the test page kept
+    going when its storage was full or switched off (rightly), but said nothing, so leaving or reloading lost the
+    test and its answers by surprise; the Problemset and Lessons pages already say so. The test page now says,
+    once, in its existing notice line: "This browser isn't saving your test (its storage is full or switched off),
+    so leaving or reloading the page will lose it." (Not for the form's last choices, which don't matter.) New
+    Chrome test (the first for the mock-test page), at 1280 and 390; it fails without the change. Also cleaned up
+    after my own tests: 3 headless Chromes and a server left by a crashed test run, and 7 old temporary Chrome
+    profiles (about 540 MB) from earlier runs.
 
 ## Ideas for bigger or visible changes (not made)
 
