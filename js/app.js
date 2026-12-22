@@ -68,7 +68,7 @@
   // saved and exported with the lessons.
   var FOLDER_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/;
   var MAX_FOLDER_IMAGE = 600000;                 // characters of the data: address, about 450 KB
-  var MAX_IMPORT_BYTES = 25 * 1024 * 1024;       // an exported workspace is far smaller (see the import button)
+  var MAX_IMPORT_BYTES = 25 * 1024 * 1024;       // the largest picture file accepted for a folder card
   function lecturePage(slug, embed) {
     return 'lectures/?lecture=' + encodeURIComponent(slug) + (embed ? '&embed=1' : '');
   }
@@ -2270,135 +2270,13 @@
     toast('Folder deleted.');
   });
 
-  /* --- workspace (name, export, import, reset) */
-
-  var workspaceDialog = $('#workspace-dialog');
-  var workspaceForm = $('#workspace-form');
-
-  function openWorkspaceDialog() {
-    workspaceForm.reset();
-    field(workspaceForm, 'name').value = ws.name;
-    if (INDIVIDUAL && accountId) {
-      $('#copy-hint').textContent = 'Your Individual tab is saved to your account, so it is the same on every device where you sign in. Export a copy to keep a backup.';
-    }
-    if (INDIVIDUAL) {
-      $('#reset-hint').textContent = 'Empty your Individual tab: delete all its folders, items and links.';
-      $('#reset-btn').textContent = 'Clear everything';
-    }
-    var usage = $('#storage-usage');
-    var bytes = 0;
-    var count = 0;
-    ws.folders.forEach(function (f) {
-      f.items.forEach(function (it) { if (it.fileId) { count++; bytes += it.fileSize || 0; } });
-    });
-    usage.textContent = count
-      ? count + (count === 1 ? ' uploaded recording' : ' uploaded recordings') + ' stored in this browser (' + formatBytes(bytes) + ').'
-      : 'No uploaded recordings stored in this browser.';
-    openDialog(workspaceDialog);
-  }
-
-  workspaceForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var name = field(workspaceForm, 'name').value.trim();
-    if (!name) { showError(workspaceForm, 'Give your workspace a name.'); return; }
-    var before = ws.name;
-    ws.name = name.slice(0, 60);
-    if (!save() && storageWorks) {     // not kept: undone, so what shows is what is saved (as in the other dialogs)
-      ws.name = before;
-      showError(workspaceForm, 'Could not save your changes in this browser.');
-      return;
-    }
-    closeDialog(workspaceDialog);
-    renderChrome();
-  });
-
-  $('#export-btn').addEventListener('click', function () {
-    var data = { app: 'usaaio-prep', version: 1, exported: new Date().toISOString(), workspace: ws };
-    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    var slug = ws.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace';
-    var a = el('a', { href: URL.createObjectURL(blob), download: slug + '-' + new Date().toISOString().slice(0, 10) + '.json' });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    toast('Exported.');
-  });
-
-  $('#import-btn').addEventListener('click', function () { $('#import-file').click(); });
-
-  $('#import-file').addEventListener('change', function () {
-    var input = this;
-    var file = input.files && input.files[0];
-    input.value = '';
-    if (!file) return;
-    // An export is the workspace as saved in localStorage, so a few MB at most: a much larger file (a video
-    // chosen by mistake) is refused before it is read into memory.
-    if (file.size > MAX_IMPORT_BYTES) {
-      showError(workspaceForm, 'That file is too large to be an exported workspace (' + formatBytes(file.size) + ').');
-      return;
-    }
-    file.text().then(function (text) {
-      var incoming;
-      try {
-        var parsed = JSON.parse(text);
-        var data = parsed && parsed.workspace ? parsed.workspace : parsed;
-        if (!data || typeof data !== 'object' || (!Array.isArray(data.folders) && !Array.isArray(data.materials))) {
-          throw new Error('not a workspace');
-        }
-        incoming = normalize(data);
-      } catch (e) {
-        showError(workspaceForm, 'That file isn’t an exported workspace.');
-        return;
-      }
-      // from here on the file is good: a failure below is not the file's fault, so it is not blamed on it
-      var count = incoming.folders.reduce(function (n, f) { return n + f.items.length; }, 0);
-      var ok = window.confirm(
-        'Replace everything here with “' + incoming.name + '” (' + incoming.folders.length + ' folders, ' +
-        count + ' items)?\n\n' +
-        'Uploaded recordings that the imported copy doesn’t use will be removed from this browser.');
-      if (!ok) return;
-      var before = snapshot();
-      ws = incoming;
-      ui.selected = null;
-      ui.last = {};
-      openId = null;
-      var kept = saveOrUndo(before);
-      if (!kept) return;
-      saveUI();
-      if (kept === 'saved') collectGarbage();
-      closeDialog(workspaceDialog);
-      renderAll();
-      toast('Imported.');
-    }, function () {
-      showError(workspaceForm, 'That file couldn’t be read.');
-    });
-  });
-
-  $('#reset-btn').addEventListener('click', function () {
-    if (!window.confirm(INDIVIDUAL
-      ? 'Clear your Individual tab? All its folders, items and links will be deleted' + (accountId ? ', on every device.' : '.')
-      : 'Reset to the template? Your folders, items, links and uploaded recordings in this browser will be deleted.')) return;
-    var before = snapshot();
-    ws = startingWorkspace();
-    ui.selected = null;
-    ui.last = {};
-    openId = null;
-    var kept = saveOrUndo(before);
-    if (!kept) return;
-    saveUI();
-    if (kept === 'saved') collectGarbage();
-    closeDialog(workspaceDialog);
-    renderAll();
-    toast(INDIVIDUAL ? 'Cleared.' : 'Reset to the template.');
-  });
-
   /* ------------------------------------------------- following the account (sign in, sign out) */
 
   // Signed in or out. Without edit rights, the editing dialogs close. In the Individual tab, the account's own
   // copy replaces whatever showed: from this browser at once, then from the account.
   function followAccount() {
     if (!canEdit()) {
-      [itemDialog, folderDialog, workspaceDialog].forEach(function (d) { if (d && d.open) closeDialog(d); });
+      [itemDialog, folderDialog].forEach(function (d) { if (d && d.open) closeDialog(d); });
     }
     if (!INDIVIDUAL || !ACCOUNTS_ON) return;
     var id = ACCOUNT.user ? ACCOUNT.user.id : null;
@@ -2484,10 +2362,6 @@
   });
 
 
-  $('#workspace-btn').addEventListener('click', openWorkspaceDialog);
-  $('#add-item-btn').addEventListener('click', function () { openItemDialog(null); });
-  $('#add-folder-btn').addEventListener('click', function () { openFolderDialog(null); });
-  if (SHARED_SPACE) $('#add-folder-btn').style.display = 'none';   // Lessons and Teaching: no new folders here
 
   ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (name) {
     document.addEventListener(name, function () {
