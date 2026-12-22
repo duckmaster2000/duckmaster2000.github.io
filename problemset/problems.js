@@ -330,12 +330,13 @@ export const progress = {
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   },
   get(id) { return this.all()[id] || null; },
+  // False when the browser wouldn't keep it (storage full or switched off), so the page can say so.
   set(id, state) {
     const all = this.all();
     const was = all[id] && all[id].state;
-    if (was === 'solved' && state !== 'solved') return;     // solved stays solved
+    if (was === 'solved' && state !== 'solved') return true;     // solved stays solved
     all[id] = { state, at: new Date().toISOString() };
-    try { localStorage.setItem(PROGRESS, JSON.stringify(all)); } catch { /* storage off */ }
+    try { localStorage.setItem(PROGRESS, JSON.stringify(all)); return true; } catch { return false; }
   },
 };
 

@@ -100,6 +100,9 @@ const canEditProblem = id => editing && (isMine(id) || !!teacher);
 // A one-line message under the page title.  It survives the re-render that usually follows a change, and goes
 // with the next action or page.
 let flashMsg = null;
+// Added to a card's note when progress.set() couldn't save, so nobody expects the mark to be there next time.
+const NOT_KEPT = ' This browser isn’t saving your progress (its storage is full or switched off), so this won’t be remembered.';
+
 function flash(text, kind = '') {
   flashMsg = text ? { text, kind } : null;
   showFlash();
@@ -590,7 +593,7 @@ function check(id) {
   } else if (right === parts.length) {
     st.note = parts.length > 1 ? 'All right.' : 'Right.';
     st.noteKind = 'good';
-    progress.set(id, 'solved');
+    if (!progress.set(id, 'solved')) st.note += NOT_KEPT;
   } else if (unread >= 0) {
     st.note = parts[unread].kind === 'vector'
       ? `“${parts[unread].label}”: type the numbers separated by commas, like 2, 4, 6.`
@@ -601,7 +604,7 @@ function check(id) {
     st.note = parts.length === 1 ? 'Not right yet. Try again, or take a hint.'
       : `${right} of ${parts.length} right${empty ? `, ${empty} not answered` : ''}.`;
     st.noteKind = 'bad';
-    if (results.includes('wrong')) progress.set(id, 'tried');
+    if (results.includes('wrong') && !progress.set(id, 'tried')) st.note += NOT_KEPT;
   }
   refreshCard(id, 'button[type="submit"]');
 }
@@ -1172,8 +1175,8 @@ function wire() {
     } else if (act === 'self') {
       const st = cardState(id);
       st.marked = true;
-      progress.set(id, b.dataset.ok === '1' ? 'solved' : 'tried');
-      st.note = b.dataset.ok === '1' ? 'Marked as solved.' : 'Marked as tried. Come back to it later.';
+      const kept = progress.set(id, b.dataset.ok === '1' ? 'solved' : 'tried');
+      st.note = (b.dataset.ok === '1' ? 'Marked as solved.' : 'Marked as tried. Come back to it later.') + (kept ? '' : NOT_KEPT);
       st.noteKind = b.dataset.ok === '1' ? 'good' : '';
       refreshCard(id);
     } else if (act === 'mode') {

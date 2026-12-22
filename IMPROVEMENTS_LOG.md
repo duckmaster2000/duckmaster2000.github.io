@@ -590,6 +590,18 @@ not be fixed. This file stays in the repository; the website build leaves it out
     clean. Also looked at this round and found sound: the Lectures page with a missing or garbled lecture name,
     the build's handling of GitHub release errors (it stops with a clear message, on purpose), and the optional
     moderator-email function in supabase/functions.
+78. **Problemset, a solved or tried mark lost without a word when the browser won't save (loop round 18):** a
+    right answer, a wrong one, or "Yes" / "Not quite" after the model answer marks the problem, but with storage
+    full or switched off the mark was dropped silently and the problem showed as new next time. progress.set()
+    in problemset/problems.js now says whether it saved, and when it didn't the card's own note gets one more
+    sentence: "This browser isn't saving your progress (its storage is full or switched off), so this won't be
+    remembered." No new element: it is the note already under the answer. New Chrome check (3 checks, fails on
+    the old code, passes at 1280 and 390). Not changed: "Show the answer" also records "shown", and that is still
+    dropped quietly, as it has no note of its own to put the sentence in; the mock tests already warn through
+    their own notice. Also found sound this round: the Problemset with bad addresses (?p= unknown, garbled or
+    "toString", ?folder= unknown, HTML in ?topic=, out-of-range filters, a garbled test link). The old
+    round_smoke Chrome check is out of date (it expects the 94 problems of Round 2; the bank has 143 now) and was
+    left as it is.
 
 ## Ideas for bigger or visible changes (not made)
 
