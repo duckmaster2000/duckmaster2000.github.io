@@ -518,6 +518,13 @@ not be fixed. This file stays in the repository; the website build leaves it out
     "Nothing was taken down: it may be gone already, or only the person who shared it and moderators can." and
     shows what is there now. Needs no change to supabase/schema.sql (signed-in people can already read shared
     folders). New Chrome test at 1280 and 390; it fails without the change.
+69. **Every page, a suggestion "done" that wasn't (loop round 9):** the same quiet refusal as round 68, for the
+    moderators' Suggestions: Mark done, Add to … or Decline by someone who stopped being a moderator after the
+    page loaded changed nothing in the database, yet the card went away and the count went down. The page now asks
+    for the changed row; with none, the card stays, says "This suggestion couldn't be marked: your account may no
+    longer be a moderator. Reload the page to see." and can be tried again. No schema change. New Chrome test at
+    1280 and 390; it fails without the change. Not fixed: two moderators accepting the same suggested folder at
+    the same moment each add a copy (the copy goes in before the suggestion is marked); rare with two moderators.
 
 ## Ideas for bigger or visible changes (not made)
 

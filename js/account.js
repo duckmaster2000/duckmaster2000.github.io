@@ -478,7 +478,10 @@
           .then(function () { s.added = true; emit('shared'); })
         : Promise.resolve();
       return first.then(function () {
-        return result(c.from('suggestions').update({ status: accept ? 'accepted' : 'declined' }).eq('id', s.id));
+        // the rows it changed: one the database's rules don't let you change is left as it was, without an error
+        return result(c.from('suggestions').update({ status: accept ? 'accepted' : 'declined' }).eq('id', s.id).select('id'));
+      }).then(function (rows) {
+        if (!rows || !rows.length) throw new Error('This suggestion couldn’t be marked: your account may no longer be a moderator. Reload the page to see.');
       });
     });
   }
