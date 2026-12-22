@@ -532,6 +532,25 @@ def _extract(tar_path, dest, slug):
             t.extractall(dest)
 
 
+def _unpack(tar_path, rendered, slug):
+    """The lecture's manifest, from its render unpacked into rendered/; with the reason, None when the render
+    can't be read (a .tar cut short on the way, a damaged manifest.json). Nothing of it is left half unpacked."""
+    try:
+        _extract(tar_path, rendered, slug)
+        man = json.loads((rendered / slug / "manifest.json").read_text(encoding="utf-8"))
+        ok = (isinstance(man, dict) and isinstance(man.get("slides"), list) and isinstance(man.get("beats"), list)
+              and all(isinstance(x, dict) and _is_num(x.get("duration", 0)) for x in man["slides"])
+              and isinstance(man.get("variants"), dict)
+              and all(isinstance(v, dict) and _is_num(v.get("bytes")) for v in man["variants"].values())
+              and all(isinstance(man.get(k, ""), str) for k in ("title", "author", "description")))
+        if not ok:
+            raise ValueError("manifest.json is not a lecture's manifest")
+        return man, ""
+    except (tarfile.TarError, OSError, ValueError, EOFError) as e:      # a JSON error is a ValueError
+        shutil.rmtree(rendered / slug, ignore_errors=True)
+        return None, str(e) or type(e).__name__
+
+
 def _copy_site_files():
     if SITE.exists():
         shutil.rmtree(SITE)
@@ -825,10 +844,14 @@ def cmd_publish():
                          f"The {TAG} release has no {slug}.tar; the lecture will render again on the next run.")
                 state["lectures"][slug].pop("ok", None)
                 info["state"] = "waiting"
-            else:
-                _extract(tar, rendered, slug)
+            man, why = (None, "") if tar is None else _unpack(tar, rendered, slug)
+            if tar is not None and man is None:
+                annotate("warning", f"{slug}: render unreadable",
+                         f"Its {slug}.tar could not be read ({why}); the lecture will render again on the next run.")
+                state["lectures"][slug].pop("ok", None)
+                info["state"] = "waiting"
+            elif man is not None:
                 man_path = rendered / slug / "manifest.json"
-                man = json.loads(man_path.read_text(encoding="utf-8"))
                 for k in ("title", "author", "description"):  # edits to meta.json apply without a new render
                     man[k] = meta.get(k, man.get(k, ""))
                 man_path.write_text(json.dumps(man, indent=1), encoding="utf-8")

@@ -560,6 +560,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     Not done: the by-type suite tests the old "squares" view (#folder-sections), which main's expanded by-type
     layout removed; it needs rewriting for the new layout, not patching. (These suites live with my other test
     scripts, outside the repository, like all the Chrome suites in this log.)
+74. **Website build, one damaged render stopped the whole site (loop round 14):** when the build unpacked a
+    lecture's render (its .tar from the release), a file cut short on the way, a damaged manifest.json or one of
+    the wrong shape crashed the publish step, so no part of the website was updated. Each render is now unpacked
+    and checked on its own; one that can't be read is warned about ("render unreadable"), nothing of it is left
+    half unpacked, it shows as waiting, and it renders again on the next run, as a missing render already did.
+    The rest of the site is built as usual. A .tar holding unexpected files is still refused outright. New build
+    test (four kinds of damage) in test_site.py; it fails without the change. Checked: build tests (34), problem
+    checks, and the player, lessons, lesson-problem and Teacher page Chrome suites at 1280 and 390.
 
 ## Ideas for bigger or visible changes (not made)
 

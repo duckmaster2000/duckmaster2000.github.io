@@ -463,6 +463,35 @@ class SiteTest(unittest.TestCase):
         self.assertEqual(status[DEMO]["state"], "waiting")
         self.assertEqual(list(self.plan()), [DEMO])
 
+    def test_a_damaged_render_renders_again_and_the_site_is_still_built(self):
+        # a .tar cut short on the way, or one whose manifest.json is damaged: that lecture waits for a new
+        # render; the rest of the site is built as usual
+        for damage in ("cut short", "bad manifest", "manifest of the wrong shape", "a title that isn't text"):
+            with self.subTest(damage):
+                shutil.rmtree(self.release, ignore_errors=True)
+                self.fake_render(DEMO, self.plan()[DEMO])
+                self.publish()
+                tar = self.release / f"{DEMO}.tar"
+                if damage == "cut short":
+                    tar.write_bytes(tar.read_bytes()[:700])
+                else:
+                    src = self.tmp / "damaged" / DEMO
+                    shutil.rmtree(src.parent, ignore_errors=True)
+                    src.mkdir(parents=True)
+                    (src / "manifest.json").write_text(
+                        "{ not json" if damage == "bad manifest"
+                        else json.dumps({"slides": "x", "beats": [], "variants": {}}) if damage == "manifest of the wrong shape"
+                        else json.dumps({"title": 7, "slides": [], "beats": [], "variants": {}}))
+                    with tarfile.open(tar, "w") as t:
+                        t.add(src, arcname=DEMO)
+                index, status = self.publish()
+                self.assertEqual(index, [])
+                self.assertEqual(status[DEMO]["state"], "waiting")
+                self.assertFalse(status[DEMO]["live"])
+                self.assertFalse((self.repo / "_site" / "lectures" / "rendered" / DEMO).exists(), "nothing half unpacked")
+                self.assertTrue((self.repo / "_site" / "index.html").is_file(), "the rest of the site is built")
+                self.assertEqual(list(self.plan()), [DEMO], "it renders again")
+
     def test_other_branches_never_write_the_release(self):
         self.fake_render(DEMO, self.plan()[DEMO])
         index, _ = self.publish(ref="refs/heads/lecture-site")
