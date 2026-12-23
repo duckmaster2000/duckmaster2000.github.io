@@ -857,13 +857,16 @@
     }).then(function (rows) { return rows || []; });
   }
 
-  // Accepting a suggested folder puts a copy of it in Curated (or Public) under its author's username (one sent
-  // without an account: the moderator's), then marks the suggestion. If the marking failed after the copy went
-  // in, Accept again only marks it, and Decline first takes that copy down again.
-  function resolve(s, accept) {
+  // Accepting a suggestion publishes a folder in Curated (or Public), then marks the suggestion accepted: the
+  // folder sent with it, under its author's username (one sent without an account: the moderator's), or, for one
+  // that came without a folder, one of the moderator's own folders they chose (mine), under theirs. If the
+  // marking failed after the folder went in, Accept again only marks it, and Decline first takes it down again.
+  function resolve(s, accept, mine) {
     return needClient().then(function (c) {
-      var first = accept && s.folder && s.kind !== 'change' && !s.added
-        ? result(c.from('shared_folders').insert({ space: s.space, shelf: s.kind === 'public' ? 'public' : 'curated', folder: s.folder, owner: s.author || undefined }).select('id'))
+      var sent = s.folder && s.kind !== 'change' ? s.folder : null;
+      var folder = sent || mine || null;
+      var first = accept && folder && !s.added
+        ? result(c.from('shared_folders').insert({ space: s.space, shelf: s.kind === 'public' ? 'public' : 'curated', folder: folder, owner: (sent && s.author) || undefined }).select('id'))
           .then(function (rows) { s.added = (rows && rows[0] && rows[0].id) || true; emit('shared'); })
         : !accept && typeof s.added === 'string'
           ? result(c.from('shared_folders').delete().eq('id', s.added).select('id'))   // nothing left (taken down already) is fine
@@ -879,6 +882,42 @@
   }
 
   var KIND = { curated: 'For Curated', change: 'A change to Curated', public: 'For Public' };
+
+  // The moderator's own folders that Accept can publish for a suggestion that came without one: from the
+  // Individual tab (My lessons for Lessons, My teaching materials for Teaching), or the Problemset's "Your
+  // folders" (problems from the bank only). [{ name, folder }] in the form shared folders take.
+  function ownFolders(space) {
+    if (space === 'problemset') {
+      try {
+        var ps = JSON.parse(localStorage.getItem('prep.problemset.v1') || '{}');
+        return (Array.isArray(ps.folders) ? ps.folders : []).map(function (f) {
+          var problems = (Array.isArray(f && f.problems) ? f.problems : [])
+            .filter(function (id) { return typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(id) && id.indexOf('my-') !== 0; });
+          return f && typeof f.name === 'string' && problems.length ? { name: f.name, folder: { name: f.name.slice(0, 80), problems: problems } } : null;
+        }).filter(Boolean);
+      } catch (e) { return []; }
+    }
+    var group = space === 'teaching' ? 'public' : 'curated';
+    var fromWorkspace = function (ws) {
+      return (ws && Array.isArray(ws.folders) ? ws.folders : []).filter(function (f) {
+        return f && typeof f.name === 'string' && (f.group === 'public' ? 'public' : 'curated') === group && Array.isArray(f.items);
+      }).map(function (f) {
+        // as the Lessons tab shares a folder: recordings kept in a browser stay out
+        var items = f.items.filter(function (it) { return it && !(it.type === 'video' && !it.url); }).map(function (it) {
+          var copy = JSON.parse(JSON.stringify(it));
+          delete copy.fileId; delete copy.fileName; delete copy.fileSize;
+          return copy;
+        });
+        return items.length ? { name: f.name, folder: { name: f.name.slice(0, 80), emoji: f.emoji || '', image: f.image || '', items: items } } : null;
+      }).filter(Boolean);
+    };
+    var local = null;
+    try { local = JSON.parse(localStorage.getItem('prep.workspace.v1.individual.' + state.user.id) || 'null'); } catch (e) { /* the account's copy, below */ }
+    var here = fromWorkspace(local);
+    if (here.length) return Promise.resolve(here);
+    // nothing in this browser: the Individual tab kept with the account
+    return window.PREP_ACCOUNT.loadIndividual().then(function (row) { return fromWorkspace(row && row.workspace); }, function () { return []; });
+  }
   var SPACE = { lessons: 'Lessons', teaching: 'Teaching', problemset: 'Problemset' };
 
   function when(iso) {
@@ -915,7 +954,23 @@
         : Array.isArray(s.folder.problems) ? s.folder.problems.map(function (id) { return { title: 'Problem ' + id }; }) : [];
       var noun = s.folder && !Array.isArray(s.folder.items) ? ['problem', 'problems'] : ['item', 'items'];
       var status = el('p', { class: 'acct-error', role: 'alert', hidden: true });
-      var acceptLabel = s.kind === 'change' || !s.folder ? 'Mark done' : (s.kind === 'public' ? 'Add to Public' : 'Add to Curated');
+      var where = SPACE[s.space] + ' → ' + (s.kind === 'public' ? 'Public' : 'Curated');
+      var sent = s.folder && s.kind !== 'change';
+      // What Accept does: publishes the folder sent with it, or one of the moderator's own folders, chosen here
+      var pick = null;
+      var choices = [];
+      var acceptNote = sent
+        ? el('p', { class: 'acct-quiet acct-sugg-note', text: 'Accept adds “' + (s.folder.name || 'Untitled folder') + '” to ' + where + ' for everyone.' })
+        : el('label', { class: 'acct-sugg-pick' },
+            el('span', { text: 'Folder to add to ' + where }),
+            pick = el('select', {}, el('option', { value: '', text: 'Loading your folders…' })));
+      if (pick) {
+        ownFolders(s.space).then(function (found) {
+          choices = found;
+          pick.replaceChildren(el('option', { value: '', text: found.length ? 'None: just accept' : 'None (you have no folders to add)' }));
+          found.forEach(function (f, i) { pick.append(el('option', { value: String(i), text: f.name })); });
+        });
+      }
       var node = el('article', { class: 'acct-sugg' },
         el('p', { class: 'acct-sugg-kind', text: KIND[s.kind] + ' · ' + SPACE[s.space] + (s.target ? ' · “' + s.target + '”' : '') }),
         el('p', { class: 'acct-sugg-from', text: [s.author ? s.author_name + ' (@' + s.author_username + ')' : 'Anonymous (no account)', s.author_email, when(s.created_at)].filter(Boolean).join(' · ') }),
@@ -923,15 +978,21 @@
         s.folder && el('details', { class: 'acct-sugg-folder' },
           el('summary', { text: (s.folder.name || 'Untitled folder') + ' · ' + items.length + ' ' + (items.length === 1 ? noun[0] : noun[1]) }),
           el('ul', {}, items.slice(0, 50).map(function (it) { return el('li', { text: (it && it.title) || 'Untitled' }); }))),
+        acceptNote,
         status);
       var buttons = el('div', { class: 'acct-sugg-actions' });
-      [[acceptLabel, true], ['Decline', false]].forEach(function (b) {
+      [['Accept', true], ['Decline', false]].forEach(function (b) {
         buttons.append(el('button', {
           type: 'button', class: b[1] ? 'acct-submit acct-small' : 'acct-plain',
           onclick: function () {
             buttons.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
             status.hidden = true;
-            resolve(s, b[1]).then(function () {
+            var mine = b[1] && pick && pick.value !== '' ? choices[Number(pick.value)] : null;
+            resolve(s, b[1], mine ? mine.folder : null).then(function () {
+              if (b[1] && (sent || mine)) {
+                var name = sent ? s.folder.name : mine.name;
+                list.prepend(el('p', { class: 'acct-sugg-done', role: 'status', text: '“' + (name || 'Untitled folder') + '” is in ' + where + ' for everyone.' }));
+              }
               node.remove();
               openCount = Math.max(0, openCount - 1);
               showCount();

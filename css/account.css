@@ -289,6 +289,13 @@
 .acct-sugg-folder { margin-top: 8px; font-size: 0.85rem; color: var(--ink-2); }
 .acct-sugg-folder summary { cursor: pointer; }
 .acct-sugg-folder ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+.acct-sugg-note { margin-top: 8px !important; font-size: 0.82rem; }
+.acct-sugg-pick { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+.acct-sugg-pick select {
+  max-width: 100%; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 7px;
+  background: var(--bg-sunken); color: var(--ink); font: inherit; font-size: 0.88rem;
+}
+.acct-sugg-done { margin: 12px 0 4px; padding: 8px 10px; border-radius: 7px; background: var(--accent-soft); color: var(--ink); font-size: 0.85rem; }
 .acct-sugg-actions { display: flex; gap: 8px; margin-top: 12px; }
 .acct-sugg .acct-error { margin-top: 8px; }
 .acct-dialog .acct-plain { padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; color: var(--ink-2); border: 1px solid var(--line-strong); }

@@ -887,7 +887,7 @@ function suggestDialog() {
       <h2 id="dialog-title">Suggest a folder for Curated</h2>
       <p class="help">The moderators read every suggestion. It goes with your name, so they can reply.</p>
       <label class="field"><span>Your folder <em>optional</em></span>
-        <select name="folder"><option value="">None, just a message</option>${mine.map(f => `<option value="${esc(f.id)}">${esc(f.name)} (${plural(f.problems.length, 'problem')})</option>`).join('')}</select>
+        <select name="folder"><option value="">None, just a message</option>${mine.map((f, i) => `<option value="${esc(f.id)}"${i === 0 ? ' selected' : ''}>${esc(f.name)} (${plural(f.problems.length, 'problem')})</option>`).join('')}</select>
       </label>
       <label class="field"><span>Message</span><textarea name="message" rows="4" maxlength="4000" placeholder="What should be added, and why?"></textarea></label>
       <p class="message dialog-msg" hidden></p>
