@@ -2,14 +2,15 @@
 // that never ends can be stopped (ide.js ends the worker).  Python is Pyodide (MPL-2.0, https://pyodide.org), which
 // comes from a public server the first time and from the browser's own store after that.
 //
-//   in:   {do: 'open', problem: {id, packages, files, hidden}}      gets Python and the problem ready
+//   in:   {do: 'open', problem: {id, packages, files, hidden, free}}      gets Python and the problem ready
+//                                                                  (free: no problem, only the packages)
 //         {do: 'run', code, main, all}                              runs the file, then the samples, or all the tests
 //   out:  {is: 'state', text}  {is: 'ready', tests}  {is: 'failed', text}
 //         {is: 'began'}  {is: 'ran', result}  {is: 'testing', i}  {is: 'tested', i, result}  {is: 'done'}
 /* global importScripts, loadPyodide */
 const PYTHON = 'https://cdn.jsdelivr.net/pyodide/v0.29.0/full/';
 const MODULES = ['grader.py', 'tinytorch.py', 'counting.py', 'tables.py', 'projects.py'];
-const NAMES = { numpy: 'NumPy', pandas: 'pandas', 'scikit-learn': 'scikit-learn' };
+const NAMES = { numpy: 'NumPy', pandas: 'pandas', 'scikit-learn': 'scikit-learn', scipy: 'SciPy' };
 
 const say = message => self.postMessage(message);
 let py = null, grader = null, tests = [], data = [];
@@ -104,6 +105,13 @@ async function open(p) {
   const at = new URL(`../../problems/code/${p.id}/`, self.location.href);
   await python();
   await add(p.packages);
+  if (p.free) {
+    data = [];
+    putFiles();
+    tests = result(grader.load('', '')).tests;
+    say({ is: 'ready', tests });
+    return;
+  }
   const file = (folder, name) => get(new URL(`${folder}/${encodeURIComponent(name)}`, at), 'bytes');
   const [checks, solution, ...bytes] = await Promise.all([
     get(new URL('checks.py', at)), get(new URL('solution.py', at)),

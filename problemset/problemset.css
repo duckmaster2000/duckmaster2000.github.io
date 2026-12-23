@@ -656,6 +656,10 @@ pre.io.err { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); 
 .tok-number, .tok-bool, .tok-null { color: var(--code-number); }
 .tok-comment { color: var(--muted); }
 
+/* the Python editor (?python): only the editor, as wide as the page */
+.free-note { margin: 6px 0 18px; font-size: 0.9rem; color: var(--muted); }
+.free-code .ide { position: static; height: calc(100vh - 262px); height: calc(100dvh - 262px); }
+
 @media (max-width: 1040px) {
   .pp-code { display: block; }
   .pp-code .ide { position: static; height: auto; min-height: 0; margin-top: 28px; }
@@ -665,6 +669,7 @@ pre.io.err { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); 
 }
 @media (max-width: 640px) {
   .ide-code, .ide-code .cm-editor { height: 340px; }
+  .free-code .ide { height: auto; }
 }
 /* a phone zooms in on smaller text when it is typed in */
 @media (pointer: coarse) { :root { --code-size: 16px; } }
@@ -781,6 +786,7 @@ pre.io.err { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); 
 
 @media (max-width: 640px) {
   .ps-head { align-items: flex-start; }
+  .ps-tools { flex-wrap: wrap; }
   .ps-head h1 { font-size: 1.6rem; }
   .folder-grid { gap: 12px; }
   .folder-card, .folder-new { min-height: 0; }

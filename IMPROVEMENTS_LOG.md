@@ -1044,6 +1044,10 @@ not be fixed. This file stays in the repository; the website build leaves it out
     run on a small imitation (`problemset/coding/tinytorch.py`) that was not compared with real PyTorch. All are
     marked "Answer not checked yet" until a teacher approves them. A download of Python that stands still is started
     again (seen with six browsers at once). Format: problems/README.md. Tests: ide_test, code_pages_test (new).
+122. **Python editor (asked for):** Problemset → Python editor (`problemset/?python`) runs any code, without a
+    problem, in the same editor. It loads the packages the code imports (NumPy, pandas, SciPy, scikit-learn). The tests
+    of the PyTorch problems no longer look inside the imitation of PyTorch, so they can run on another torch.
+    Test: free_test (new).
 
 ## Ideas for bigger or visible changes (not made)
 

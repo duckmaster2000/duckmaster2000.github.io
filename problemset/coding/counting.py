@@ -15,9 +15,9 @@ ALLOWED = ["torch", "torch.nn"]
 
 def _run(model, rows, name):
     images = torch.tensor(rows, dtype=torch.int32)
-    before = images._a.copy()
+    before = images.numpy().copy()
     out = model(images)
-    if not np.array_equal(before, images._a):
+    if not np.array_equal(before, images.numpy()):
         raise g.Fail("`forward` changed `images`. Work on a copy: `images.float()` makes one.")
     if out is None:
         raise g.Fail("`forward` returned nothing (None). Does it end with `return`?")
@@ -27,7 +27,7 @@ def _run(model, rows, name):
         raise g.Fail(f"For {len(rows)} rows, the result should have shape ({len(rows)},): one count for each. It has shape {tuple(out.shape)}.")
     if out.dtype is not torch.int32:
         raise g.Fail(f"The result should have dtype torch.int32. It has {out.dtype}. Round it, then turn it into int32.")
-    return out._a
+    return out.detach().numpy()
 
 
 def counting(cls, truth, shortest, example, answer, what):
@@ -89,18 +89,18 @@ def counting(cls, truth, shortest, example, answer, what):
         if not any(isinstance(m, (torch.nn.Conv1d, torch.nn.Linear)) for m in a.modules()):
             raise g.Fail("The model has no Conv1d or Linear layer.")
         for k in pa:
-            if not np.array_equal(pa[k]._a, pb[k]._a):
+            if not np.array_equal(pa[k].numpy(), pb[k].numpy()):
                 raise g.Fail(f"Two models have different values in `{k}`: it still has its random starting values. Set it in the constructor.")
 
     @g.check("Using the model doesn't change it")
     def _(s):
         model = s.get(cls)()
-        was = {k: v._a.copy() for k, v in model.state_dict().items()}
+        was = {k: v.numpy().copy() for k, v in model.state_dict().items()}
         rows = np.random.default_rng(2).integers(0, 2, (5, 30))
         first = _run(model, rows, cls).copy()
         _run(model, rows[:, :9], cls)
         if not np.array_equal(first, _run(model, rows, cls)):
             raise g.Fail("The second time, the same rows gave other counts.")
         for k, v in model.state_dict().items():
-            if not np.array_equal(v._a, was[k]):
+            if not np.array_equal(v.numpy(), was[k]):
                 raise g.Fail(f"`{k}` changed while the model was used.")
