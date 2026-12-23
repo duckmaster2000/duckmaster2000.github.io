@@ -1,6 +1,7 @@
-// The form for writing or changing a problem, used on the Problemset tab.
+// The form for writing or changing a problem, used on the Problemset tab. A coding problem's code is coding-form.js.
 
 import { TYPES, SOURCES, LEVELS, ROUNDS, LINK_RE, roundOf, parseNumber, parseVector, problemError, markdown } from './problems.js';
+import { codingFormHTML } from './coding-form.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KINDS = { number: 'Number', vector: 'List of numbers', choice: 'Multiple choice', text: 'Word or phrase' };
@@ -39,14 +40,15 @@ function partRow(part = { kind: 'number' }) {
   </li>`;
 }
 
-// p: the problem to change, or null for a new one.  bank: also ask for source and status (a teacher saving to the bank).
-export function editorHTML(p, { topics = [], bank = false, canChooseBank = false } = {}) {
+// p: the problem to change, null for a new one, or a draft of a new one (fresh).  bank: also ask for source and status
+// (a teacher saving to the bank).
+export function editorHTML(p, { topics = [], bank = false, canChooseBank = false, fresh = !p } = {}) {
   const v = p || { title: '', statement: '', topics: [], difficulty: 2, round: 1, type: 'number', answer: { parts: [] }, hints: [], explanation: '', source: 'hand-written', status: 'approved' };
   const parts = v.answer.parts || [];
-  const coding = v.type === 'program';      // its code and tests are files, kept as they are
+  const coding = v.type === 'program';
   return `<form class="editor" novalidate>
     <label class="field"><span>Title</span><input name="title" type="text" value="${esc(v.title)}" maxlength="120" required></label>
-    <label class="field"${coding ? ' hidden' : ''}><span>Link to the problem online <em>optional</em></span>
+    <label class="field not-coding"${coding ? ' hidden' : ''}><span>Link to the problem online <em>optional</em></span>
       <input name="link" type="url" inputmode="url" value="${esc(v.link || '')}" maxlength="500" placeholder="https://codeforces.com/problemset/problem/…" autocomplete="off" spellcheck="false">
       <small>For a problem on another site (Codeforces, Kaggle, a past exam): students open it there and mark it solved themselves. With a link, the problem text and the answers below are optional.</small></label>
     <div class="field">
@@ -57,7 +59,7 @@ export function editorHTML(p, { topics = [], bank = false, canChooseBank = false
     </div>
     <div class="cols">
       <label class="field"><span>Topics</span><input name="topics" type="text" list="topic-list" value="${esc(v.topics.join(', '))}" placeholder="e.g. optimization, probability"><small>Separate them with commas.</small></label>
-      <label class="field"><span>Type</span><select name="type">${Object.entries(TYPES).filter(([k]) => (k === 'program') === coding).map(([k, t]) =>
+      <label class="field"><span>Type</span><select name="type">${Object.entries(TYPES).filter(([k]) => fresh || (k === 'program') === coding).map(([k, t]) =>
         `<option value="${k}"${k === v.type ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
     <datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
@@ -72,14 +74,14 @@ export function editorHTML(p, { topics = [], bank = false, canChooseBank = false
         `<label><input type="radio" name="round" value="${k}"${Number(k) === roundOf(v) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
       <small>The USAAIO round the problem prepares for.</small>
     </div>
-    ${coding ? `<p class="help">The starter code, the solution and the tests are files in problems/code/${esc(v.id)}/ in the repository. They are not changed here.</p>` : ''}
-    <fieldset class="field parts-edit"${coding ? ' hidden' : ''}>
+    ${fresh || coding ? codingFormHTML(p) : ''}
+    <fieldset class="field parts-edit not-coding"${coding ? ' hidden' : ''}>
       <legend class="field-label">Answers the site can check</legend>
       <ol class="part-list">${parts.map(partRow).join('')}</ol>
       <div class="row"><button type="button" class="btn-quiet bordered" data-edit="add-part">Add an answer</button>
       <small>None for a proof or an explanation: the student then compares with the model answer.</small></div>
     </fieldset>
-    <label class="field"${coding ? ' hidden' : ''}><span>Model answer</span><textarea name="text" rows="3">${esc(v.answer.text || '')}</textarea><small>Shown with the solution. Needed when nothing above can be checked.</small></label>
+    <label class="field not-coding"${coding ? ' hidden' : ''}><span>Model answer</span><textarea name="text" rows="3">${esc(v.answer.text || '')}</textarea><small>Shown with the solution. Needed when nothing above can be checked.</small></label>
     <label class="field"><span>Hints</span><textarea name="hints" rows="3">${esc((v.hints || []).join('\n'))}</textarea><small>One per line, the gentlest first.</small></label>
     <label class="field"><span>Explanation</span><textarea name="explanation" rows="4">${esc(v.explanation || '')}</textarea><small>How to get the answer, shown after the student checks or gives up.</small></label>
     ${canChooseBank ? `<div class="field">
@@ -131,6 +133,8 @@ export function wireEditor(form) {
       li.querySelector('.part-edit-fields').innerHTML = kindFields({ kind: e.target.value });
     } else if (e.target.name === 'where') {
       form.querySelector('.bank-only').hidden = e.target.value !== 'bank';
+    } else if (e.target.name === 'type') {
+      form.querySelectorAll('.not-coding').forEach(x => { x.hidden = e.target.value === 'program'; });
     }
   });
   // The right option is kept by its text, so deleting or adding a line above it doesn't quietly make another
@@ -157,13 +161,14 @@ export function wireEditor(form) {
 export const slugOf = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 
 // The problem the form describes, as {problem, bank} or {error}.  base: the problem being changed (its origin and
-// date are kept); id(bank, title, base): the problem's id, given where it is saved.
-export function readEditor(form, base, id) {
+// date are kept); id(bank, title, base): the problem's id, given where it is saved; code: a coding problem's code.
+export function readEditor(form, base, id, code = null) {
   const val = n => (form.querySelector(`[name="${n}"]`) || {}).value ?? '';
   const where = form.querySelector('[name="where"]:checked');
   const bank = where ? where.value === 'bank' : !form.querySelector('.bank-only').hidden;
+  const coding = val('type') === 'program';
   const parts = [];
-  for (const [k, li] of [...form.querySelectorAll('.part-list > li')].entries()) {
+  for (const [k, li] of coding ? [] : [...form.querySelectorAll('.parts-edit .part-list > li')].entries()) {
     const label = li.querySelector('.p-label').value.trim() || (k === 0 ? 'Answer' : `Answer ${k + 1}`);
     const kind = li.dataset.kind;
     const tolText = (li.querySelector('.p-tol') || {}).value;
@@ -189,9 +194,9 @@ export function readEditor(form, base, id) {
       parts.push({ label, kind, accept });
     }
   }
-  const answer = { parts };
-  if (val('text').trim()) answer.text = val('text').trim();
-  const link = val('link').trim();
+  const answer = coding ? {} : { parts };
+  if (!coding && val('text').trim()) answer.text = val('text').trim();
+  const link = coding ? (base && base.link) || '' : val('link').trim();
   if (link && !(link.length <= 500 && LINK_RE.test(link))) return { error: 'The link must be a web address starting with https://' };
   const p = {
     id: id(bank, val('title').trim(), base),
@@ -201,6 +206,7 @@ export function readEditor(form, base, id) {
     difficulty: Number((form.querySelector('[name="difficulty"]:checked') || {}).value),
     round: Number((form.querySelector('[name="round"]:checked') || {}).value) || 1,
     type: val('type'),
+    ...(coding ? { code } : {}),
     answer,
     hints: val('hints').split('\n').map(s => s.trim()).filter(Boolean),
     explanation: val('explanation').trim(),
@@ -209,11 +215,10 @@ export function readEditor(form, base, id) {
     status: bank ? val('status') : 'approved',
     added: (base && base.added) || new Date().toISOString().slice(0, 10),
   };
-  if (base && base.type === 'program') p.code = base.code;
   if (!p.origin) delete p.origin;
   if (link) p.link = link;
   if (!p.title) return { error: 'Give the problem a title.' };
-  if (!p.statement && !link) return { error: 'Write the problem, or give its link online.' };
+  if (!p.statement && !link) return { error: coding ? 'Write the problem.' : 'Write the problem, or give its link online.' };
   if (!p.topics.length) return { error: 'Give at least one topic, so the problem can be found and mixed into tests.' };
   const err = problemError(p, p.id);
   if (err) return { error: err.charAt(0).toUpperCase() + err.slice(1) + '.' };

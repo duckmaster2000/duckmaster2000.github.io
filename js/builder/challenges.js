@@ -1,7 +1,8 @@
 /*
   Challenges for the model builder.
 
-  Three kinds:
+  Four kinds:
+    build   implement a network from its description, in blocks or in PyTorch code; checked layer by layer
     fix     a broken model (and settings) to repair, then train to a target
     budget  reach a test accuracy within a parameter (and epoch) limit
     shape   build something with exact shapes or sizes; checked at once, no training
@@ -15,11 +16,15 @@
     start()                             the graph to start from
     settings                            Train tab settings to load
     rules                               checked against the model; see checkRules
+    steps                               build challenges: the description, one part per line
+    reference()                         build challenges: the graphs that count as right (more than one when the
+                                        same network can be built in different ways); see matchReference
     target: { accuracy, maxEpochs }     train challenges: full test set accuracy
     hints, solution                     shown on request
 */
 import { BLOCK, defaultParams, cleanParams, fmtShape } from './blocks.js';
 import { uid, analyze, expandCustom } from './graph.js';
+import { layerKey } from './pycheck.js';
 
 function node(type, params) {
   return { id: uid(), type, x: 0, y: 0, params: Object.assign(defaultParams(type), params || {}) };
@@ -33,13 +38,257 @@ const input = (shape) => ['Input', { match: false, shape }];
 const defaults = { optimizer: 'adam', lr: 0.001, batchSize: 64, epochs: 5, limit: 0, earlyStop: false, patience: 3, loss: 'ce', smoothing: 0, gamma: 2, margin: 1 };
 const settings = (over) => Object.assign({}, defaults, over);
 
+// For networks that branch. draw gets add(type, params, ...from), which places a block after the blocks
+// "from" and gives back its id; run(from, ...specs), which places one after another; and x, the Input's id.
+function net(shape, draw) {
+  const g = { nodes: [], edges: [] };
+  const add = (type, params, ...from) => {
+    const n = node(type, params);
+    g.nodes.push(n);
+    for (const f of from) g.edges.push({ id: uid('e'), from: f, to: n.id });
+    return n.id;
+  };
+  const run = (from, ...specs) => specs.reduce((at, [t, p]) => add(t, p, at), from);
+  draw({ add, run, x: add('Input', { match: false, shape }) });
+  return g;
+}
+const conv = (out_channels, kernel_size, padding, more) => ['Conv2d', Object.assign({ out_channels, kernel_size, padding, stride: 1 }, more)];
+const convT = (out_channels, kernel_size, stride, padding, more) => ['ConvTranspose2d', Object.assign({ out_channels, kernel_size, stride, padding }, more)];
+const linear = (out_features) => ['Linear', { out_features }];
+const noBias = { bias: false };
+
+// A build challenge: starts from its Input alone; its rules are the shapes, the parameter count and the layers.
+const build = (c) => Object.assign({
+  kind: 'build',
+  start: () => chain(input(c.input)),
+  rules: [{ t: 'input', shape: c.input.split(', ').map(Number) }, { t: 'output', shape: c.output }, { t: 'exactParams', n: c.params }, { t: 'built' }],
+}, c);
+
 export const KINDS = [
+  { id: 'build', label: 'Implement it', note: 'Build a network from its description, with blocks or in the Code tab. Every layer is checked.' },
   { id: 'fix', label: 'Fix this model', note: 'Something is wrong. Find it, fix it, and train it to the target.' },
   { id: 'budget', label: 'Accuracy on a budget', note: 'Reach the accuracy with fewer parameters than the limit.' },
   { id: 'shape', label: 'Shape puzzles', note: 'Work out the sizes. Checked at once, with no training.' },
 ];
 
 export const CHALLENGES = [
+  /* ------------------------------------------------------------- build */
+  build({
+    id: 'build-softmax', level: 'Starter', title: 'Softmax regression',
+    brief: 'The simplest digit classifier: one weight for every pixel and class, and no hidden layer.',
+    input: '1, 28, 28', output: [10], params: 7850,
+    steps: ['Turn the 1 × 28 × 28 image into one long vector.', 'One linear layer gives a score for each of the 10 classes.', 'Stop at the raw scores: no activation and no softmax.'],
+    reference: () => [chain(input('1, 28, 28'), ['Flatten'], linear(10))],
+    hints: ['A Linear layer works on a vector, so the image has to be flattened first.', '7,850 = 784 · 10 weights + 10 biases.'],
+    solution: 'Flatten → Linear(10). The softmax isn’t part of the model because nn.CrossEntropyLoss applies it to the raw scores itself.',
+  }),
+  build({
+    id: 'build-mlp', level: 'Starter', title: 'A two-hidden-layer MLP',
+    brief: 'A fully connected network that narrows from 784 pixels to 10 scores.',
+    input: '1, 28, 28', output: [10], params: 235146,
+    steps: ['Flatten the image.', 'A hidden layer of 256 units, then ReLU.', 'A hidden layer of 128 units, then ReLU.', '10 scores, with nothing after them.'],
+    reference: () => [chain(input('1, 28, 28'), ['Flatten'], linear(256), ['ReLU'], linear(128), ['ReLU'], linear(10))],
+    hints: ['A hidden layer is a Linear followed by its activation.', 'Three Linear layers: 784 → 256 → 128 → 10.'],
+    solution: 'Flatten → Linear(256) → ReLU → Linear(128) → ReLU → Linear(10). Most of the 235,146 parameters are in the first layer: 784 · 256 + 256 = 200,960.',
+  }),
+  build({
+    id: 'build-cnn', level: 'Starter', title: 'A first CNN',
+    brief: 'Two rounds of convolution and pooling, then a linear classifier.',
+    input: '1, 28, 28', output: [10], params: 20490,
+    steps: ['A 3×3 convolution with 16 channels that keeps the image 28 × 28, then ReLU, then 2×2 max pooling.', 'The same again with 32 channels.', 'Flatten, then one linear layer to 10 scores.'],
+    reference: () => [chain(input('1, 28, 28'), conv(16, 3, 1), ['ReLU'], ['MaxPool2d'], conv(32, 3, 1), ['ReLU'], ['MaxPool2d'], ['Flatten'], linear(10))],
+    hints: ['A 3×3 kernel takes 2 pixels off each size. Which padding gives them back?', 'After two poolings the image is 7 × 7 with 32 channels: 1,568 features.'],
+    solution: 'Conv2d(16, k3, p1) → ReLU → MaxPool2d → Conv2d(32, k3, p1) → ReLU → MaxPool2d → Flatten → Linear(10). In PyTorch the last layer is nn.Linear(32 * 7 * 7, 10).',
+  }),
+  build({
+    id: 'build-patches', level: 'Starter', title: 'Cut an image into patches',
+    brief: 'The first step of a Vision Transformer: turn an image into a short sequence of patch vectors.',
+    input: '3, 32, 32', output: [128, 16], params: 24704,
+    steps: ['Cut the image into 8 × 8 patches that don’t overlap, and map each patch to 128 numbers with the same linear map. One convolution does both.', 'Turn the 4 × 4 grid of patches into a sequence of 16, giving (128, 16).'],
+    reference: () => [chain(input('3, 32, 32'), conv(128, 8, 0, { stride: 8 }), ['Reshape', { shape: '128, 16' }])],
+    hints: ['If the kernel is as wide as the stride, the windows sit side by side.', 'After the convolution the shape is (128, 4, 4). In code, write x.view(x.size(0), 128, 16).'],
+    solution: 'Conv2d(128, kernel 8, stride 8, padding 0) → Reshape(128, 16). Each filter sees one whole patch, so the convolution is a linear layer on 3 · 8 · 8 = 192 values, shared by all 16 patches. A real ViT then swaps the two dimensions to get (16, 128).',
+  }),
+  build({
+    id: 'build-lenet', level: 'Intermediate', title: 'LeNet-5',
+    brief: 'The 1998 network that read handwritten checks, with its tanh activations and average pooling. It takes 32 × 32 images.',
+    input: '1, 32, 32', output: [10], params: 61706,
+    steps: ['C1: 6 channels, 5×5 kernel, no padding, then tanh.', 'S2: 2×2 average pooling.', 'C3: 16 channels, 5×5 kernel, no padding, then tanh.', 'S4: 2×2 average pooling.', 'C5: 120 units, each connected to everything in S4, then tanh.', 'F6: 84 units, then tanh.', 'Output: 10 scores.'],
+    reference: () => {
+      const top = [input('1, 32, 32'), conv(6, 5, 0), ['Tanh'], ['AvgPool2d'], conv(16, 5, 0), ['Tanh'], ['AvgPool2d']];
+      const end = [linear(84), ['Tanh'], linear(10)];
+      return [
+        chain(...top, ['Flatten'], linear(120), ['Tanh'], ...end),
+        chain(...top, conv(120, 5, 0), ['Tanh'], ['Flatten'], ...end),
+        chain(...top, conv(120, 5, 0), ['Flatten'], ['Tanh'], ...end),
+      ];
+    },
+    hints: ['Follow the sizes: 32 → 28 → 14 → 10 → 5.', 'S4 gives (16, 5, 5), so C5 is a Linear on 400 features. A 5×5 convolution with 120 channels does the same thing.'],
+    solution: 'Conv2d(6, k5) → Tanh → AvgPool2d → Conv2d(16, k5) → Tanh → AvgPool2d → Flatten → Linear(120) → Tanh → Linear(84) → Tanh → Linear(10). The original differed a little: its pooling had learned weights, and C3 looked at only some of S2’s channels.',
+  }),
+  build({
+    id: 'build-vgg', level: 'Intermediate', title: 'Two VGG blocks',
+    brief: 'VGG’s idea: two small 3×3 convolutions see as much as one 5×5, with fewer parameters.',
+    input: '3, 32, 32', output: [128, 8, 8], params: 260160,
+    steps: ['Block 1: a 3×3 convolution with 64 channels and ReLU, twice, then 2×2 max pooling.', 'Block 2: the same with 128 channels.', 'Only the pooling changes the height and width.'],
+    reference: () => [chain(input('3, 32, 32'), conv(64, 3, 1), ['ReLU'], conv(64, 3, 1), ['ReLU'], ['MaxPool2d'], conv(128, 3, 1), ['ReLU'], conv(128, 3, 1), ['ReLU'], ['MaxPool2d'])],
+    hints: ['Four Conv2d in all, each with its own ReLU.', 'Padding 1 keeps the size with a 3×3 kernel: 32 → 16 → 8 comes from the pooling.'],
+    solution: '[Conv2d(64, k3, p1) → ReLU] × 2 → MaxPool2d → [Conv2d(128, k3, p1) → ReLU] × 2 → MaxPool2d. With C channels in and out, two 3×3 layers have 18·C² weights and one 5×5 has 25·C², and the pair has an extra ReLU.',
+  }),
+  build({
+    id: 'build-allconv', level: 'Intermediate', title: 'No pooling, no hidden layer',
+    brief: 'An all-convolutional classifier: strides shrink the image, and the class scores are an average over positions.',
+    input: '3, 32, 32', output: [10], params: 131466,
+    steps: ['3×3 convolutions with 32, 64, 64 and 128 channels, each with padding 1 and a ReLU after it. The second and the fourth have stride 2.', 'A 1×1 convolution to 10 channels, one for each class, with no activation.', 'Average each channel over the whole image, then flatten to 10 scores.'],
+    reference: () => [chain(input('3, 32, 32'), conv(32, 3, 1), ['ReLU'], conv(64, 3, 1, { stride: 2 }), ['ReLU'], conv(64, 3, 1), ['ReLU'], conv(128, 3, 1, { stride: 2 }), ['ReLU'], conv(10, 1, 0), ['AdaptiveAvgPool2d'], ['Flatten'])],
+    hints: ['The sizes go 32 → 32 → 16 → 16 → 8, and the 1×1 convolution keeps 8.', 'AdaptiveAvgPool2d averages each channel over the whole image, whatever its size.'],
+    solution: 'Conv2d(32) → ReLU → Conv2d(64, s2) → ReLU → Conv2d(64) → ReLU → Conv2d(128, s2) → ReLU → Conv2d(10, k1, p0) → AdaptiveAvgPool2d → Flatten. No layer depends on the image size, so the same weights also work on larger images.',
+  }),
+  build({
+    id: 'build-dilated', level: 'Intermediate', title: 'See further without shrinking',
+    brief: 'Dilated convolutions, used in segmentation: a wide view at full resolution, with only 3×3 kernels.',
+    input: '16, 32, 32', output: [16, 32, 32], params: 6960,
+    steps: ['Three 3×3 convolutions with 16 channels, each followed by ReLU.', 'Their dilations are 1, 2 and 4.', 'The image stays 32 × 32 after every one.'],
+    reference: () => [chain(input('16, 32, 32'), conv(16, 3, 1), ['ReLU'], conv(16, 3, 2, { dilation: 2 }), ['ReLU'], conv(16, 3, 4, { dilation: 4 }), ['ReLU'])],
+    hints: ['Dilation d spreads a 3×3 kernel over 2d + 1 pixels.', 'To keep the size, the padding has to be d · (k − 1) / 2.'],
+    solution: 'Conv2d(16, k3, p1) → ReLU → Conv2d(16, k3, p2, dilation 2) → ReLU → Conv2d(16, k3, p4, dilation 4) → ReLU. Each output pixel sees 1 + 2 + 4 + 8 = 15 pixels across; three ordinary 3×3 layers would see 7 with the same number of parameters.',
+  }),
+  build({
+    id: 'build-residual', level: 'Intermediate', title: 'A residual block',
+    brief: 'The block that made very deep networks trainable: it learns a change to its input, not a whole new output.',
+    input: '64, 16, 16', output: [64, 16, 16], params: 73984,
+    steps: ['Main path: a 3×3 convolution with 64 channels, BatchNorm, ReLU, a second 3×3 convolution with 64 channels, BatchNorm.', 'The convolutions have no bias and keep the size.', 'Add the block’s input to the main path.', 'ReLU after the addition.'],
+    reference: () => [net('64, 16, 16', ({ add, run, x }) => {
+      const main = run(x, conv(64, 3, 1, noBias), ['BatchNorm'], ['ReLU'], conv(64, 3, 1, noBias), ['BatchNorm']);
+      run(add('Add', {}, main, x), ['ReLU']);
+    })],
+    hints: ['Two wires leave the Input: one to the first Conv2d, one straight to Add.', 'In code: out = self.bn2(self.conv2(...)), then return F.relu(out + x).'],
+    solution: 'Input → Conv2d → BatchNorm → ReLU → Conv2d → BatchNorm → Add ← Input, then ReLU. BatchNorm has its own shift, so a bias in the convolution before it would do nothing. During backprop the Add passes the gradient straight to the input.',
+  }),
+  build({
+    id: 'build-fire', level: 'Intermediate', title: 'SqueezeNet’s Fire module',
+    brief: 'Squeeze to a few channels first, so the 3×3 convolutions that follow are cheap.',
+    input: '96, 27, 27', output: [128, 27, 27], params: 11920,
+    steps: ['Squeeze: a 1×1 convolution to 16 channels, then ReLU.', 'Expand, on the squeezed result, in two parallel paths: a 1×1 convolution to 64 channels, and a 3×3 convolution to 64 channels that keeps the size.', 'ReLU after each expand convolution.', 'Join the two paths along the channels.'],
+    reference: () => [
+      net('96, 27, 27', ({ add, run, x }) => {
+        const s = run(x, conv(16, 1, 0), ['ReLU']);
+        add('Concat', {}, run(s, conv(64, 1, 0), ['ReLU']), run(s, conv(64, 3, 1), ['ReLU']));
+      }),
+      net('96, 27, 27', ({ add, run, x }) => {
+        const s = run(x, conv(16, 1, 0), ['ReLU']);
+        run(add('Concat', {}, run(s, conv(64, 1, 0)), run(s, conv(64, 3, 1))), ['ReLU']);
+      }),
+    ],
+    hints: ['A new Conv2d block has padding 1. A 1×1 convolution needs padding 0 to keep the size.', 'Concat joins channels: 64 + 64 = 128. In code: torch.cat([a, b], dim=1).'],
+    solution: 'Conv2d(16, k1) → ReLU, then Conv2d(64, k1) → ReLU and Conv2d(64, k3, p1) → ReLU side by side into Concat. That is 11,920 parameters; a single 3×3 convolution from 96 to 128 channels has 110,720.',
+  }),
+  build({
+    id: 'build-autoencoder', level: 'Intermediate', title: 'A convolutional autoencoder',
+    brief: 'Shrink a digit to a stack of 7 × 7 feature maps, then draw it again from them.',
+    input: '1, 28, 28', output: [1, 28, 28], params: 6929,
+    steps: ['Encoder: a 3×3 convolution with stride 2 and padding 1 to 16 channels, ReLU, then the same to 32 channels, ReLU. That gives (32, 7, 7).', 'Decoder: a transposed convolution with a 2×2 kernel and stride 2 to 16 channels, then ReLU.', 'Another one back to 1 channel, then a sigmoid, so each pixel is between 0 and 1.'],
+    reference: () => [chain(input('1, 28, 28'), conv(16, 3, 1, { stride: 2 }), ['ReLU'], conv(32, 3, 1, { stride: 2 }), ['ReLU'], convT(16, 2, 2, 0), ['ReLU'], convT(1, 2, 2, 0), ['Sigmoid'])],
+    hints: ['The sizes go 28 → 14 → 7 → 14 → 28.', 'Transposed convolution: (7 − 1) · 2 + 2 = 14.'],
+    solution: 'Conv2d(16, k3, s2, p1) → ReLU → Conv2d(32, k3, s2, p1) → ReLU → ConvTranspose2d(16, k2, s2) → ReLU → ConvTranspose2d(1, k2, s2) → Sigmoid. The middle still holds 32 · 7 · 7 = 1,568 numbers for 784 pixels; with fewer channels there, the network would have to compress.',
+  }),
+  build({
+    id: 'build-preact', level: 'Hard', title: 'Pre-activation residual block',
+    brief: 'The 2016 version of the residual block. The order changes, and nothing touches the skip path.',
+    input: '64, 16, 16', output: [64, 16, 16], params: 73984,
+    steps: ['Main path: BatchNorm, ReLU, then a 3×3 convolution. Then the same three again.', 'Both convolutions have 64 channels and no bias, and keep the size.', 'Add the block’s input. The sum is the output.'],
+    reference: () => [net('64, 16, 16', ({ add, run, x }) => {
+      const main = run(x, ['BatchNorm'], ['ReLU'], conv(64, 3, 1, noBias), ['BatchNorm'], ['ReLU'], conv(64, 3, 1, noBias));
+      add('Add', {}, main, x);
+    })],
+    hints: ['Same layers as the original block, moved: the normalization and ReLU come before each convolution.', 'The skip path starts at the Input, before the first BatchNorm, and there’s no ReLU after Add.'],
+    solution: 'Input → BatchNorm → ReLU → Conv2d → BatchNorm → ReLU → Conv2d → Add ← Input. With no ReLU after the addition, the signal can pass through a long stack of these blocks unchanged, which helped networks of 1,000 layers train.',
+  }),
+  build({
+    id: 'build-down', level: 'Hard', title: 'A residual block that shrinks',
+    brief: 'The first block of a new ResNet stage: half the size, twice the channels, and a skip path that keeps up.',
+    input: '64, 16, 16', output: [128, 8, 8], params: 230144,
+    steps: ['Main path: a 3×3 convolution to 128 channels with stride 2 and padding 1, BatchNorm, ReLU, a 3×3 convolution to 128 channels that keeps the size, BatchNorm.', 'Skip path: a 1×1 convolution to 128 channels with stride 2, then BatchNorm.', 'No convolution has a bias.', 'Add the two paths, then ReLU.'],
+    reference: () => [net('64, 16, 16', ({ add, run, x }) => {
+      const main = run(x, conv(128, 3, 1, { stride: 2, bias: false }), ['BatchNorm'], ['ReLU'], conv(128, 3, 1, noBias), ['BatchNorm']);
+      const skip = run(x, conv(128, 1, 0, { stride: 2, bias: false }), ['BatchNorm']);
+      run(add('Add', {}, main, skip), ['ReLU']);
+    })],
+    hints: ['Both paths have to arrive at Add as (128, 8, 8).', 'The 1×1 convolution has padding 0: ⌊(16 − 1) / 2⌋ + 1 = 8.'],
+    solution: 'Conv2d(128, k3, s2, p1) → BatchNorm → ReLU → Conv2d(128, k3, p1) → BatchNorm on the main path, Conv2d(128, k1, s2, p0) → BatchNorm on the skip path, then Add → ReLU. ResNet-18 starts its 128-channel stage with this block, and it has the same 230,144 parameters there.',
+  }),
+  build({
+    id: 'build-bottleneck', level: 'Hard', title: 'ResNet-50’s bottleneck',
+    brief: 'Go down to fewer channels, do the 3×3 work there, and come back up.',
+    input: '256, 8, 8', output: [256, 8, 8], params: 70400,
+    steps: ['A 1×1 convolution to 64 channels, BatchNorm, ReLU.', 'A 3×3 convolution with 64 channels that keeps the size, BatchNorm, ReLU.', 'A 1×1 convolution back to 256 channels, BatchNorm.', 'No convolution has a bias.', 'Add the block’s input, then ReLU.'],
+    reference: () => [net('256, 8, 8', ({ add, run, x }) => {
+      const main = run(x, conv(64, 1, 0, noBias), ['BatchNorm'], ['ReLU'], conv(64, 3, 1, noBias), ['BatchNorm'], ['ReLU'], conv(256, 1, 0, noBias), ['BatchNorm']);
+      run(add('Add', {}, main, x), ['ReLU']);
+    })],
+    hints: ['Padding is 0 for the 1×1 convolutions and 1 for the 3×3.', 'The third BatchNorm has no ReLU after it: that comes after Add.'],
+    solution: 'Conv2d(64, k1) → BatchNorm → ReLU → Conv2d(64, k3, p1) → BatchNorm → ReLU → Conv2d(256, k1) → BatchNorm → Add ← Input, then ReLU. It has 70,400 parameters; two 3×3 convolutions at 256 channels, with their BatchNorms, have 1,180,672.',
+  }),
+  build({
+    id: 'build-dense', level: 'Hard', title: 'Two DenseNet layers',
+    brief: 'In a dense block, each layer sees the outputs of all the layers before it.',
+    input: '32, 16, 16', output: [64, 16, 16], params: 11680,
+    steps: ['A dense layer is BatchNorm, ReLU, then a 3×3 convolution with 16 channels, no bias, that keeps the size.', 'Join the first layer’s output to the block’s input: 48 channels.', 'The second layer runs on those 48 channels.', 'Join its output to those 48: 64 channels.'],
+    reference: () => [net('32, 16, 16', ({ add, run, x }) => {
+      const layer = (from) => run(from, ['BatchNorm'], ['ReLU'], conv(16, 3, 1, noBias));
+      const one = add('Concat', {}, x, layer(x));
+      add('Concat', {}, one, layer(one));
+    })],
+    hints: ['Two Concat blocks, one after each layer.', 'The first Concat feeds two places: the second BatchNorm and the second Concat.'],
+    solution: 'x₁ = Concat(x, layer₁(x)), then Concat(x₁, layer₂(x₁)). Each layer adds only 16 channels, its “growth rate”, because everything computed before is still there to use.',
+  }),
+  build({
+    id: 'build-inception', level: 'Hard', title: 'GoogLeNet’s Inception module',
+    brief: 'Why choose a kernel size? Run several side by side and join the results. This is the module called 3a.',
+    input: '192, 28, 28', output: [256, 28, 28], params: 163696,
+    steps: ['Path 1: a 1×1 convolution to 64 channels.', 'Path 2: a 1×1 convolution to 96, then a 3×3 to 128.', 'Path 3: a 1×1 convolution to 16, then a 5×5 to 32.', 'Path 4: 3×3 max pooling with stride 1, then a 1×1 convolution to 32.', 'ReLU after every convolution, and every path keeps 28 × 28.', 'Join the four paths along the channels.'],
+    reference: () => [
+      net('192, 28, 28', ({ add, run, x }) => {
+        const a = run(x, conv(64, 1, 0), ['ReLU']);
+        const b = run(x, conv(96, 1, 0), ['ReLU'], conv(128, 3, 1), ['ReLU']);
+        const c = run(x, conv(16, 1, 0), ['ReLU'], conv(32, 5, 2), ['ReLU']);
+        const d = run(x, ['MaxPool2d', { kernel_size: 3, stride: 1, padding: 1 }], conv(32, 1, 0), ['ReLU']);
+        add('Concat', {}, a, b, c, d);
+      }),
+      net('192, 28, 28', ({ add, run, x }) => {
+        const a = run(x, conv(64, 1, 0));
+        const b = run(x, conv(96, 1, 0), ['ReLU'], conv(128, 3, 1));
+        const c = run(x, conv(16, 1, 0), ['ReLU'], conv(32, 5, 2));
+        const d = run(x, ['MaxPool2d', { kernel_size: 3, stride: 1, padding: 1 }], conv(32, 1, 0));
+        run(add('Concat', {}, a, b, c, d), ['ReLU']);
+      }),
+    ],
+    hints: ['Paddings that keep the size: 0 for 1×1, 1 for 3×3 (the pooling too), 2 for 5×5.', '64 + 128 + 32 + 32 = 256 channels.'],
+    solution: 'Four paths from the Input into one Concat. The 1×1 convolutions before the 3×3 and 5×5 keep it cheap: a 5×5 straight from 192 to 32 channels has 153,632 parameters, and going through 16 channels takes 15,920.',
+  }),
+  build({
+    id: 'build-dcgan', level: 'Hard', title: 'A DCGAN generator',
+    brief: 'Draw a 32 × 32 color image from 100 random numbers.',
+    input: '100, 1, 1', output: [3, 32, 32], params: 370624,
+    steps: ['The noise arrives as 100 channels of one pixel. A transposed convolution with a 4×4 kernel, stride 1 and no padding makes it (128, 4, 4).', 'Transposed convolutions with 4×4 kernels that double the size each time, to 64 and then 32 channels.', 'BatchNorm, then ReLU, after each of those three.', 'One more doubling, to 3 channels, then tanh. No BatchNorm here.', 'No layer but BatchNorm has a bias.'],
+    reference: () => [chain(input('100, 1, 1'), convT(128, 4, 1, 0, noBias), ['BatchNorm'], ['ReLU'], convT(64, 4, 2, 1, noBias), ['BatchNorm'], ['ReLU'], convT(32, 4, 2, 1, noBias), ['BatchNorm'], ['ReLU'], convT(3, 4, 2, 1, noBias), ['Tanh'])],
+    hints: ['Out size = (H − 1) · s − 2p + k.', 'To double with a 4×4 kernel and stride 2: (H − 1) · 2 − 2p + 4 = 2H, so p = 1.'],
+    solution: 'ConvTranspose2d(128, k4, s1, p0), then (64), (32) and (3) with k4, s2, p1: 1 → 4 → 8 → 16 → 32. BatchNorm → ReLU follows each one but the last, which ends in Tanh, so pixels lie between −1 and 1.',
+  }),
+  build({
+    id: 'build-unet', level: 'Hard', title: 'A one-step U-Net',
+    brief: 'For segmentation, every pixel needs an answer. Go down to see more, come back up, and reuse the detail from before.',
+    input: '1, 32, 32', output: [1, 32, 32], params: 11505,
+    steps: ['Down: a 3×3 convolution to 16 channels, then ReLU. Keep this result for later.', '2×2 max pooling, a 3×3 convolution to 32 channels, then ReLU.', 'Up: a transposed convolution with a 2×2 kernel and stride 2 to 16 channels.', 'Join it to the result you kept.', 'A 3×3 convolution to 16 channels, ReLU, then a 1×1 convolution to 1 score per pixel.', 'The 3×3 convolutions keep the size.'],
+    reference: () => [net('1, 32, 32', ({ add, run, x }) => {
+      const kept = run(x, conv(16, 3, 1), ['ReLU']);
+      const up = run(kept, ['MaxPool2d'], conv(32, 3, 1), ['ReLU'], convT(16, 2, 2, 0));
+      run(add('Concat', {}, up, kept), conv(16, 3, 1), ['ReLU'], conv(1, 1, 0));
+    })],
+    hints: ['Two wires leave the first ReLU: one to the pooling, one to Concat.', 'After Concat there are 16 + 16 = 32 channels. There’s no activation right after the transposed convolution.'],
+    solution: 'Conv2d(16) → ReLU (kept) → MaxPool2d → Conv2d(32) → ReLU → ConvTranspose2d(16, k2, s2) → Concat ← kept → Conv2d(16) → ReLU → Conv2d(1, k1, p0). Pooling loses where things were; the kept result puts the exact positions back.',
+  }),
+
   /* ------------------------------------------------------------- fix */
   {
     id: 'fix-classes', kind: 'fix', level: 'Starter', title: 'Two classes?',
@@ -244,8 +493,65 @@ const fmtInt = (n) => n.toLocaleString('en-US');
 const sameShape = (a, b) => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
 
 /*
+  Compares a model with a build challenge's reference graphs, layer by layer.
+
+  Each block gets a signature: what it is in PyTorch terms, and the signatures of everything before it. A block
+  is right if the reference has a block with the same signature, so the first one that isn't is where the two
+  part. The order of the paths into Add and Concat doesn't matter.
+
+  Returns { ok, matched, of, wrong }: how many of the reference's blocks are there, and the first block that
+  isn't in it (or null). With several references, the closest one counts.
+*/
+function signatures(graph, an, ids) {
+  const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]));
+  const sig = {};     // block id -> number; equal numbers mean the same block, on the same input
+  const parts = {};   // Add and Concat: the signatures they join, so a + (b + c) is a + b + c
+  for (const id of an.order) {
+    if (an.status[id] !== 'ok') continue;
+    const n = byId[id];
+    const from = graph.edges.filter((e) => e.to === id && e.from in sig).map((e) => e.from);
+    const inShape = an.inShapes[id] && an.inShapes[id][0];
+    if (n.type === 'Flatten' && inShape.length === 1) { sig[id] = sig[from[0]]; parts[id] = parts[from[0]]; continue; }   // changes nothing
+    let what = n.type === 'Input' ? 'input ' + an.shapes[id].join() : layerKey(n, an);
+    // Pooling over the whole image, however it's written.
+    if ((n.type === 'AvgPool2d' || n.type === 'MaxPool2d') && inShape[1] === inShape[2]) {
+      const p = cleanParams(n.type, n.params);
+      if (p.kernel_size === inShape[1] && !p.padding) what = `nn.Adaptive${n.type}(1)`;
+    }
+    let ins = from.map((f) => sig[f]);
+    if (n.type === 'Add' || n.type === 'Concat') {
+      ins = from.flatMap((f) => (parts[f] && parts[f].type === n.type ? parts[f].ins : [sig[f]])).sort((a, b) => a - b);
+      parts[id] = { type: n.type, ins };
+    }
+    const text = what + '(' + ins.join() + ')';
+    if (!ids.has(text)) ids.set(text, ids.size);
+    sig[id] = ids.get(text);
+  }
+  return sig;
+}
+
+const references = new Map();   // challenge id -> its reference graphs, made once
+function matchReference(ch, graph, an) {
+  if (!references.has(ch.id)) references.set(ch.id, ch.reference().map((g) => ({ g, an: analyze(g, null) })));
+  const ids = new Map();
+  const mine = signatures(graph, an, ids);
+  let best = null;
+  for (const ref of references.get(ch.id)) {
+    const theirs = signatures(ref.g, ref.an, ids);
+    const all = new Set(Object.values(theirs));
+    const wrong = an.order.find((id) => id in mine && !all.has(mine[id])) || null;
+    const got = new Set(Object.values(mine).filter((s) => all.has(s)));
+    const ok = !wrong && !!an.outputId && mine[an.outputId] === theirs[ref.an.outputId];
+    const res = { ok, matched: Math.max(0, got.size - 1), of: all.size - 1, wrong };   // the Input isn't counted
+    if (ok) return res;
+    if (!best || res.matched > best.matched || (res.matched === best.matched && !wrong && best.wrong)) best = res;
+  }
+  return best;
+}
+
+/*
   Checks the rules against a model. ctx = { datasetId, optimizer, showValues }.
-  Returns [{ ok, text }], in order.
+  Returns [{ ok, text }], in order; the layers of a build challenge also give the block that's wrong (node).
 */
 export function checkRules(ch, graph, an, ctx) {
   // Count the layers inside reusable blocks too.
@@ -291,6 +597,17 @@ export function checkRules(ch, graph, an, ctx) {
       }
       case 'output':
         return { ok: complete && sameShape(outShape, r.shape), text: `Output is ${fmtShape(r.shape)}` };
+      case 'built': {
+        const m = matchReference(ch, graph, an);
+        const wrong = m.wrong && graph.nodes.find((n) => n.id === m.wrong);
+        let note = '';
+        if (wrong && wrong.type === 'Input') note = ' (the Input is different)';
+        else if (wrong && (wrong.type === 'Add' || wrong.type === 'Concat')) note = ` (first difference: what goes into ${wrong.type})`;
+        else if (wrong) note = ` (first difference: ${layerKey(wrong, an)})`;
+        else if (!m.ok && m.matched < m.of) note = ` (${m.matched} of ${m.of} so far)`;
+        else if (!m.ok) note = an.outputs.length > 1 ? ' (connect the loose ends)' : ' (one is used in the wrong place)';
+        return { ok: m.ok, text: 'Every layer as described' + note, node: m.wrong };
+      }
       case 'spatial':
         return { ok: complete && !!outShape && outShape.length === 3 && outShape[1] === r.h && outShape[2] === r.w, text: r.label };
       case 'complete':
