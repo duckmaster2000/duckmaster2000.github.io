@@ -1,5 +1,5 @@
 // Accounts (Supabase, set in js/accounts-config.js). Without one the site can be watched: the folders show,
-// shared ones too. An account (a real name, a username, an email and a password) is for editing, adding
+// shared ones too. An account (a real name, a username, an email and a password) is for the Individual tab, adding
 // folders to Public and sending suggestions. Also: the
 // account button in the header (Sign in, or the initials and a menu), and for moderators the suggestions.
 //

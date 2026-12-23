@@ -12,7 +12,8 @@
 //
 // The folders come in two parts. Curated: the class folders, and folders the moderators accepted; anyone can
 // suggest one ("Suggest to add"). Public: folders people with an account added themselves ("+ Add to Public").
-// Anyone can make folders and write problems of their own; they stay in this browser.  A teacher signed in on
+// Edit mode (folders and problems of one's own, which stay in this browser) is for moderators only for now; on a
+// copy of the site without accounts, anyone has it.  A teacher signed in on
 // the Teacher page can also change the class folders, the bank and which problems a lecture has: those changes
 // are commits to the repository.
 
@@ -37,7 +38,8 @@ let published = [];            // the class folders as published, for Discard
 let classDirty = false;        // the teacher changed the class folders and has not published yet
 let ws = { folders: [], mine: {} };
 let lectures = [];
-let editing = false;
+let editing = false;           // Edit mode is on: it was chosen (editChosen), and this person may edit (mayEdit)
+let editChosen = false;
 let teacher = null;            // {gh, repo} once a Teacher-page sign-in is found and allowed to push
 let teacherChecked = false;
 const cards = new Map();       // what has been typed and shown on each problem: id -> state
@@ -110,6 +112,9 @@ async function findTeacher() {
   return teacher;
 }
 
+const mayEdit = () => !embed && (!ACCOUNT.configured || !!ACCOUNT.moderator);
+const setEditing = () => { editing = editChosen && mayEdit(); };
+
 const canEditClass = () => editing && !!teacher;
 const canEditProblem = id => editing && (isMine(id) || !!teacher);
 
@@ -180,6 +185,7 @@ const manifest = lectureManifest;
 
 // ------------------------------------------------------------------------------------------- chrome
 function mode() {
+  if (!mayEdit()) return '';
   return `<span class="mode-switch" role="group" aria-label="Mode">
       <button type="button" data-act="mode" data-mode="practise" aria-pressed="${!editing}">Practise</button>
       <button type="button" data-act="mode" data-mode="edit" aria-pressed="${editing}">Edit</button>
@@ -228,7 +234,7 @@ function folderCard(f, kind, i, list) {
         <span class="folder-card-count">${esc(countLine(f.problems.filter(get)))}${f.author ? ` · @${esc(f.author)}` : ''}</span>
         ${titles.length ? `<span class="folder-card-items" aria-hidden="true">${titles.slice(0, 3).map(t => `<span>${esc(t)}</span>`).join('')}${titles.length > 3 ? `<span class="more">and ${titles.length - 3} more</span>` : ''}</span>` : ''}
       </a>
-      ${editing && canRemove(f) ? `<span class="tools">${tool('Remove', `Take “${f.name}” down`, 'remove-shared', { ref })}</span>` : ''}
+      ${(editing || !mayEdit()) && canRemove(f) ? `<span class="tools">${tool('Remove', `Take “${f.name}” down`, 'remove-shared', { ref })}</span>` : ''}
     </div>`;
   }
   return `<div class="folder-card">
@@ -299,8 +305,8 @@ function homeView() {
         return `<p class="ps-quiet">${esc(why)}</p>`;
       })()}
     </section>
-    <h2 class="ps-sub">Your folders</h2>
-    ${mine.length || editing ? `<div class="folder-grid">
+    ${mine.length || mayEdit() ? '<h2 class="ps-sub">Your folders</h2>' : ''}
+    ${!mine.length && !mayEdit() ? '' : mine.length || editing ? `<div class="folder-grid">
       ${mine.map((f, i) => folderCard(f, 'mine', i, mine)).join('')}
       ${editing ? '<button type="button" class="folder-new" data-act="folder-dialog" data-kind="mine"><span class="plus" aria-hidden="true">+</span>New folder</button>' : ''}
     </div>` : `<p class="ps-quiet">Collect problems in folders of your own: switch to <button type="button" class="linkish" data-act="mode" data-mode="edit">Edit</button>. They are kept in this browser.</p>`}
@@ -1419,8 +1425,9 @@ function wire() {
       st.noteKind = b.dataset.ok === '1' ? 'good' : '';
       refreshCard(id);
     } else if (act === 'mode') {
-      editing = b.dataset.mode === 'edit';
-      store.set(UI_KEY, JSON.stringify({ editing }));
+      editChosen = b.dataset.mode === 'edit';
+      setEditing();
+      store.set(UI_KEY, JSON.stringify({ editing: editChosen }));
       await render();
       if (editing && !teacherChecked) { await findTeacher(); render(); }
     } else if (act === 'more-related') {
@@ -1519,8 +1526,8 @@ function embedded() {
 
 async function start() {
   ws = loadWorkspace();
-  try { editing = !!JSON.parse(store.get(UI_KEY) || '{}').editing; } catch { editing = false; }
-  if (embed) { editing = false; embedded(); }
+  try { editChosen = !!JSON.parse(store.get(UI_KEY) || '{}').editing; } catch { editChosen = false; }
+  if (embed) embedded();
   let data;
   try {
     [data, lectures] = await Promise.all([loadBank(), loadLectures()]);
@@ -1533,13 +1540,28 @@ async function start() {
   classFolders = data.folders;
   published = JSON.parse(JSON.stringify(classFolders));
   wire();
+  let could = mayEdit();
+  setEditing();
   await render();
+  // Someone who may edit signed in, or out: the page with or without its editing.
+  const followAccount = async () => {
+    if (could === mayEdit()) return;
+    could = mayEdit();
+    if (editing && !could) closeDialog();
+    setEditing();
+    await render();
+    if (editing && !teacherChecked) { await findTeacher(); render(); }
+  };
   // Signed in or out, or a folder shared or taken down: the shared folders again.
   if (ACCOUNT.configured && ACCOUNT.on) {
-    ACCOUNT.on(what => { if (what === 'auth' || what === 'shared') loadShared(); });
+    ACCOUNT.on(what => {
+      if (what === 'auth') followAccount();
+      if (what === 'auth' || what === 'shared') loadShared();
+    });
+    followAccount();             // signed in while the page was being drawn
     loadShared();
   }
-  if (editing) { await findTeacher(); render(); }
+  if (editing && !teacherChecked) { await findTeacher(); render(); }
 }
 
 start();
