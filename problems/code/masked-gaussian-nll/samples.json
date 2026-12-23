@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "One coordinate, off by 1, with variance 1",
+   "call": "masked_gaussian_nll([[1.]], [[0.]], [[0.]])",
+   "expected": "loss = 1.41894\nper_example = [1.41894]\ngrad_mean = [[-1.]]\ngrad_log_variance = [[0.]]"
+  },
+  {
+   "name": "A missing coordinate",
+   "call": "masked_gaussian_nll(\n  [[1., 2.],\n   [0., 3.]],\n  [[1. , 0. ],\n   [0.5, 1. ]],\n  [[ 0.,  1.],\n   [-1.,  0.]],\n  mask=[[ True,  True],\n   [ True, False]])",
+   "expected": "loss = 1.27745\nper_example = [1.53682, 0.75872]\ngrad_mean = [[-0.     , -0.24525],\n             [ 0.45305,  0.     ]]\ngrad_log_variance = [[ 0.16667, -0.07859],\n                     [ 0.0534 ,  0.     ]]"
+  }
+ ]
+}

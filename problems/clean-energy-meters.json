@@ -1,0 +1,38 @@
+{
+  "id": "clean-energy-meters",
+  "number": 1171,
+  "title": "Building Energy Meter Preparation",
+  "statement": "A facilities team wants to compare electricity usage among building types. Meter exports contain duplicated intervals, inconsistent building labels, and invalid readings.\n\n#### Data files\n\n- `meter_readings.csv`: `interval_id`, `building`, `timestamp`, `kwh`, `occupancy`, `meter_status`.\n- `buildings.csv`: `building`, `building_type`, `campus`.\n\nBuilding lookup names are standardized and unique.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(meter, buildings)` returns a list with the six answers of Part A.\n- `clean(meter, buildings)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of rows.\n2. Distinct standardized building labels.\n3. Duplicate `interval_id` copies.\n4. Number of nonblank `kwh` values that are not numbers.\n5. Percentage of blank occupancy entries.\n6. Number of distinct standardized buildings absent from `buildings.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `interval_id` and timestamp; standardize building using strip + title; strip and lowercase `meter_status`.\n2. Convert kwh and occupancy to numeric, coercing invalid strings to NaN.\n3. Keep first occurrence of each `interval_id`.\n4. Remove rows with missing timestamp or kwh, kwh < 0, kwh > 500, or an occupancy outside [0,5000]. Missing occupancy remains for imputation.\n5. Fill missing occupancy with the median occupancy for the same building, computed before filling; use global median if the building has no observed occupancy. Add `occupancy_imputed`.\n6. Join building metadata; fill unmatched `building_type` and campus with `Unknown`.\n7. Add `kwh_per_person = kwh / occupancy` when occupancy > 0; for zero occupancy use NaN. Add `usage_band`: `Low` for kwh < 10, `Medium` for [10,50), `High` for >=50.\n8. Return the table with exactly these columns, in this order: `interval_id`, `building`, `building_type`, `campus`, `timestamp`, `kwh`, `occupancy`, `occupancy_imputed`, `kwh_per_person`, `usage_band`, `meter_status`. Sort by `timestamp`, then `interval_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Number of retained intervals.\n2. Number of imputed occupancy values.\n3. Total kwh.\n4. Building type with highest mean kwh (alphabetical tie break).\n5. Campus with highest total kwh (alphabetical tie break).\n6. Percentage of readings classified as `High`.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "buildings.csv",
+      "meter_readings.csv"
+    ],
+    "hidden": [
+      "buildings.csv",
+      "meter_readings.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `meter.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none.",
+    "`t[\"kwh\"] / t[\"occupancy\"].where(t[\"occupancy\"] > 0)` is NaN where nobody is there."
+  ],
+  "explanation": "Dividing by an occupancy of 0 would give inf, which would then spoil every mean. NaN is left out of means by itself.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

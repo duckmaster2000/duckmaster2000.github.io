@@ -1,0 +1,29 @@
+{
+  "id": "distance-profiles",
+  "number": 1146,
+  "title": "Blockwise Pairwise Distance Profiles",
+  "statement": "A large retrieval system compares query vectors against a reference database. The full pairwise distance matrix may be too large to store. Compute exact nearest-neighbor summaries in query blocks, without creating a three-dimensional difference tensor or retaining the full distance matrix.\n\nWrite `distance_profiles(X, Y, k, radius, block_size)`.\n\n`X` has shape `(m,d)` and `Y` has shape `(n,d)`, where `m >= 0`, `n >= 1`, and `d >= 1`. All values are finite. Require `1 <= k <= n`, `radius >= 0`, and `block_size >= 1`.\n\nFor each query row `i`, compute Euclidean distances to all rows of `Y`. Use\n\\[\n\\|x-y\\|_2^2=\\sum_r x_r^2+\\sum_r y_r^2-2\\sum_r x_ry_r.\n\\]\nClamp negative squared distances caused by floating-point roundoff to zero before taking square roots.\n\nReturn:\n- `indices`: integer `(m,k)`, nearest reference indices in ascending distance order;\n- `distances`: float `(m,k)`, corresponding Euclidean distances;\n- `mean_k`: float `(m,)`, arithmetic mean of the k returned distances;\n- `radius_counts`: integer `(m,)`, number of reference rows at distance less than or equal to `radius`.\n\nDistance ties must be resolved by smaller original reference index. Process at most `block_size` query rows at once. You may construct a `(block_size,n)` distance block, but may not construct an `(m,n,d)` array or an `(m,n)` distance array when `m > block_size`. The outputs must be independent of block size.\n\n#### Rules\n\nOnly `import numpy as np`. Do not use `np.linalg`, SciPy, scikit-learn, or a nearest-neighbor library. Do not modify inputs. `m` may be zero: the outputs then have no rows.",
+  "topics": [
+    "NumPy",
+    "k-nearest neighbours",
+    "numerical computing"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "The sum of squares of `Y` is needed for every block: work it out once.",
+    "Two equal points can give a squared distance of \\(-10^{-16}\\), whose square root is `nan`."
+  ],
+  "explanation": "The identity turns a block of distances into one matrix product, of shape `(block, n)`. Only one block is in memory at a time, and since each row is worked out on its own, the block size cannot change the answer.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

@@ -1,0 +1,259 @@
+delivery_id,restaurant,customer_type,distance_km,duration_min,delivery_fee,tip
+D898,Night Kitchen, Business,6.1,37,,2.71
+D44,Curry House,Business ,3.7,18,8.57,
+D481, Golden Wok,Guest,7.4,39,7.20,7.72
+D75,  pizza corner ,Member,5.3,42,-2.00,
+D610,Curry House,GUEST,5.7,49,,4.04
+D412 ,NOODLE BAR,BUSINESS,0.4,23,8.99, 
+D536,Night Kitchen,  guest ,6.6,31,unknown,
+D659,pizza corner,Trial ,2.6,42,n/a,0.76
+D653,NIGHT KITCHEN, Business,2.6,25,8.74,1.82
+D85,GREEN BOWL,Member,12 units,27,4.38,7.50
+D345, Burger Van,Trial,4.9,31,n/a,
+D678,Taco Stand,Member,5.0,27,1.89,none
+D626,  pizza corner ,MEMBER,2.7,26,,4.56
+D428,GREEN BOWL,  member ,5.5,,6.24,
+D321,CURRY HOUSE, Business,7.2,30,12 units,
+D711,BURGER VAN,MEMBER,3.7,44,8.56,
+D355,Golden Wok,Guest,2.8,37,2.88,-1.00
+D509,  night kitchen ,GUEST,3.2,unknown,6.93,4.23
+D137,Noodle Bar,guest,5.2,30,6.72,5.10
+D252, Noodle Bar,Business ,2.1,39,-0.01,7.16
+D812,curry house,Member ,abc,32,5.90,6.37
+D683,Curry House,TRIAL,4.8,27,n/a,3.08
+D785,Green Bowl,Member,2.0,28,3.14,1.87
+D790,GOLDEN WOK, Guest,2.1,28,3.55,2.68
+D698,Curry House,Business ,-1.5,14,,2.99
+D643,golden wok,member,7.7,24, ,0.16
+D90,  pizza corner ,Trial ,1.9,18,,4.29
+D40, Pizza Corner, Business,4.7,48,8.96,2.55
+D575, Burger Van,business,5.1,240,8.01,2.25
+D482,Night Kitchen,  member ,5.9,49,8.78,5.55
+D994,NOODLE BAR, Trial,2.9,27,,7.30
+D451,Noodle Bar,Business,1.9,34,,0.06
+ D203,Curry House , Business,3.5,11,1.48, 
+D47,Night Kitchen,TRIAL,4.3,,,1.30
+D211,Noodle Bar,Guest,4.8,15,4.48,4.42
+D258,Noodle Bar,Trial,3.9,600,n/a,unknown
+D979,  night kitchen ,Business ,5.5,abc,1.16,
+D895,noodle bar, Member,9.2,10,2.24,3.71
+D602,Taco Stand,Trial,8.3,6,,
+D37,CURRY HOUSE,business,1.7,49,4.27,3.05
+D14,NOODLE BAR,  guest ,6.8,-10, ,4.12
+D617,Taco Stand,guest,0.1,45,7.15,6.78
+D400,  curry house , Business,5.1,29,1.17,4.07
+D744, Taco Stand, Guest,6.1,50,2.28,5.31
+D693,Pizza Corner,TRIAL,5.2,33,,6.18
+D240,NIGHT KITCHEN,Trial,3.5,54,,0.14
+D219,night kitchen,Trial,4.1,51,n/a,4.65
+D663,burger van,trial,,42,,1.58
+D385,Green Bowl,Trial,4.9,38,n/a,6.68
+D910,Golden Wok, Trial, ,27,n/a,3.14
+D848,Green Bowl ,  business ,3.4,31,8.87,abc
+D334,noodle bar,Guest,3.2,17,2.98,0.79
+D609,pizza corner,  guest ,3.2,34,6.90,5.29
+D267,Noodle Bar,BUSINESS,3.6,29,2.67,5.76
+D883,Curry House, Business,6.8,11,1.33,
+D753,Curry House,BUSINESS,4.4,1,7.36,1.28
+D231,  green bowl ,Trial,4.1,37,,2.03
+D256, Golden Wok,  guest ,7.1,48,5.30,
+D114,Night Kitchen, Member,7.9,45,--,7.01
+D764,Burger Van, Business,4.4,42,6.12,
+D670,burger van, Guest,2.5,25,3.58,5.74
+D651,  green bowl ,  guest ,4.7,52,2.94,0
+D706,Pizza Corner,Trial, ,18,n/a,5.59
+D921,GREEN BOWL,Guest,5.7,29,7.20,4.11
+D954,curry house,Member,4.7,34,1.11,
+D519,Green Bowl,  business ,6.0,37,,5.78
+D197,Green Bowl,  business ,6.6,18,7.14,2.12
+D914,Noodle Bar,Guest ,8.4,17,5.12,0.04
+D477,Golden Wok,Trial,1.5,41,,7.57
+D869,Golden Wok ,  guest ,5.1,56,3.23,4.20
+D733,Taco Stand,Trial,3.3,30,,4.85
+D465,TACO STAND,Business,2.2,40,4.90,7.07
+D667 ,green bowl,Guest,0.5,30,2.84,4.42
+D367,Golden Wok ,Business,0.6,44,8.13, 
+D310,Curry House,Member,5.2,19,6.37,6.82
+D512,Taco Stand,Trial,,47,n/a,3.67
+D805,NIGHT KITCHEN,GUEST,4.4,40,5.69,4.67
+D890, Golden Wok,  trial ,3.7,47,,2.56
+D201,Taco Stand , Guest,0,57,2.32,0.50
+D308, Golden Wok,BUSINESS,4.6,41,8.83,-0.01
+D917, Noodle Bar,  business ,2.9,36,,3.11
+D122,Noodle Bar,guest,9.0,45.5,2.23,4.92
+D851,Green Bowl,  member ,8.9,34,4.36,
+D458,Noodle Bar,Member,2.1,28,5.45,
+D207,burger van,Trial,5.7,58,n/a,
+D541,Night Kitchen,Member ,7.0,-10,5.70,6.75
+D438, Burger Van,Business,1.7,36,6.50,5.29
+D478 ,golden wok,Business,3.2,7,1.23, 
+D249,Burger Van,Member ,6.6,17,1.97, 
+D905,Pizza Corner,GUEST,5.7,40,8.02,
+D993,Noodle Bar,Trial ,6.0,39,,-1.00
+D659,burger van, Guest,0.5,56,8.75,0.37
+D358 ,Burger Van,Business,5.1,30,3.28,
+D814,NIGHT KITCHEN,member,7.0,38,-2.00,
+D408, Golden Wok, Guest,4.4,26,6.70,1.52
+D876,Green Bowl ,BUSINESS,3.6,19,0,4.39
+D128, Noodle Bar,trial,5.5,51,,6.05
+D108,  noodle bar ,  trial ,3.5,30,,0.46
+D247 ,Golden Wok,Member,3.6,52,-2.00,7.18
+D436,BURGER VAN,MEMBER,7.1,56,5.76,1.44
+D920,Green Bowl ,BUSINESS,-1.5,42,8.43,2.53
+D692,Curry House , Guest,5.4,25,4.13,0.92
+D463,Golden Wok,Trial, ,27,,
+D16, Burger Van, Business,5.8,42,7.32,3.49
+D12,PIZZA CORNER,trial,3.5,14,,6.15
+D7,GOLDEN WOK,Business,unknown,35,4.28,
+D517,  taco stand ,  member ,5.5,19,3.63,4.01
+D103, Curry House,Member,5.3,22,5.81,5.35
+D666,GREEN BOWL,Business ,-1.5,51,5.95,7.30
+D863,Pizza Corner,Guest,7.0,38,1.72,2.16
+D645,  night kitchen , Guest,4.8,32,,4.09
+D447,  green bowl , Guest,5.8,,7.25,4.79
+ D926,burger van, Trial,3.3,41,,7.25
+ D28,noodle bar,MEMBER,4.1,32,8.54,
+D333,Golden Wok,BUSINESS,ten,36,5.61,
+D578, Night Kitchen,Member,5.0,17,7.20,4.25
+D488,Green Bowl,TRIAL,5.4,29,n/a,0.41
+D393,curry house,Business,2.7,23,6.47,0.17
+D635,Pizza Corner,  business ,4.2,50,2.72,0.15
+D729,golden wok,Trial,4.0,18,,6.62
+D58,  pizza corner ,  trial ,7.6,600,,1.17
+D906,Golden Wok,  member ,7.8,30,6.19,4.38
+D569,Curry House,Member ,8.7,45,7.99,7.61
+D295,taco stand,Member ,4.2,48,abc,
+D535,golden wok,business,4.1,600,abc,3.85
+D140,  green bowl ,Business,4.9,34,--,-1.00
+D534,night kitchen, Guest,7.0,40,2.67,3.57
+D403,Golden Wok,guest,0,30,3.33,
+D966,CURRY HOUSE,Trial,6.9,63,,
+D771, Curry House,Business,3.1,18,6.60,
+D775,Golden Wok ,Guest ,3.3,27,N/A, 
+D958,  golden wok , Guest,9.9,abc,5.85,
+D335,Noodle Bar , Guest,4.9,33,3.63,1.18
+D83,  taco stand ,business,7.3,44,6.05,6.82
+D21, Golden Wok,Member,3.4,23,5.61,6.91
+ D980, Taco Stand,Trial ,1.9,31,n/a, 
+D941,Green Bowl ,  guest ,0,47,4.16,5.87
+D104 ,Golden Wok ,member,,41,3.68,2.64
+D552,Green Bowl,guest,3.0,20.5,7.56,4.28
+D891 ,Burger Van,Member,6.0,47,1.29,1.47
+D508,Curry House,  guest ,3.1,,8.03,0.25
+D756,  golden wok ,TRIAL,0.4,54,,7.45
+D200,BURGER VAN,business,0,45, ,1.02
+D193,Burger Van,BUSINESS,6.7,47,5.16,5.56
+D587,Burger Van ,trial,,6,n/a,0.11
+D306,Taco Stand ,MEMBER,8.0,abc,,7.89
+D157,  pizza corner ,Trial ,4.7,13,,2.83
+D59,  burger van ,Guest,3.5,54,1.13,-1.00
+D849,  golden wok ,guest,4.7, ,,7.24
+D483,Curry House,MEMBER,5.8,29,1.90,6.29
+D574,Golden Wok,Business,6.7,30,4.53,1.09
+D390,Noodle Bar,BUSINESS,2.9,20,2.85,3.74
+D522 ,Taco Stand,  business ,1.6,37,1.72,
+D858, Taco Stand,Member,3.3,55,5.44,
+D681 ,Burger Van,  business ,1.8,39,2.84,4.48
+D554,  burger van ,Trial,4.8,21,n/a,7.98
+D327,  burger van ,member,5.3,26,5.53,6.37
+ D900,Taco Stand,Trial,2.8,ten,,-1.00
+D825,  taco stand ,  trial ,4.4,N/A,,
+D394,Green Bowl ,TRIAL,7.2,40,n/a,3.16
+D140,  green bowl ,Business,4.9,34,--,-1.00
+D481,Burger Van,Guest,5.4,45,2.13,7.56
+D872,Burger Van ,Guest ,8.5,-10,7.79,3.11
+ D570, Taco Stand,Trial,2.6,40,,4.52
+D439,  pizza corner ,Member,3.3,20,7.65,3.33
+D420, Pizza Corner,Guest,7.2,35,1.73,
+D946,Pizza Corner, Trial,6.7,abc,n/a,7.78
+D568,PIZZA CORNER,Guest ,3.6,37,,0.86
+D21,GOLDEN WOK, Member,5.2,38,5.34,0.85
+D64,Pizza Corner, Business,3.3,unknown,2.58, 
+D300,Burger Van,BUSINESS,3.0,44,8.14,4.94
+D887,BURGER VAN,Member ,4.2,41,1.72,5.50
+D505,Pizza Corner, Member,5.5,42,5.55,3.24
+D401,Night Kitchen,Member ,2.7,52,6.00,4.72
+D682,Golden Wok,Guest,2.9,14,8.05,6.06
+D810, Burger Van,Member ,5.9,52,4.67,6.73
+D255,GOLDEN WOK, Member,4.8, ,4.67,
+D668,Noodle Bar,Guest,6.5,39,4.58,0.71
+D945,Curry House,Trial,3.5,13,,1.72
+D162,Taco Stand, Trial,2.8,40,n/a,7.54
+ D673,Burger Van,Member ,4.5,abc,-2.00,
+D278,Burger Van ,GUEST,7.4,abc,1.08,5.95
+D306 , Night Kitchen,Guest,4.7,27,5.44,3.48
+D38,golden wok, Member,1.9,29,4.53,4.21
+D500,Pizza Corner,Business,8.5,59,7.60,4.89
+D62,BURGER VAN, Member,5.7,42,2.39,4.95
+D873,noodle bar, Trial,3.0,46,,5.88
+D952,NIGHT KITCHEN, Guest,3.8,56,6.07,3.83
+D783, Curry House,Trial,1.2,26,,5.07
+D504,Golden Wok,business,6.1,49,8.12,
+D182,night kitchen,Trial,4.4,19,,
+D788,golden wok,trial,3.4,34,n/a,6.48
+D844,Green Bowl,  member ,4.8,0,8.24,1.02
+D766,Golden Wok,Business,4.4,22,abc,
+D190, Noodle Bar,MEMBER,3.5,24,6.34,3.70
+D571,Pizza Corner , Trial,3.7,43,,5.49
+D354,NOODLE BAR,Guest ,3.0,33,,3.06
+D579,Night Kitchen,Member ,6.2,34,7.90,3.15
+D562, Golden Wok,MEMBER ,4.9,45,free,5.58
+D472,Golden Wok,Trial,5.1,43,,1.97
+D925,pizza corner,Business,1.9,42,5.70,7.72
+D551,Burger Van,Business,4.2,0,7.15,7.82
+D161,Curry House, Business,4.0,36,4.79,2.66
+D957 , Curry House,member,6.4,47,3.58,1.35
+D642,Pizza Corner ,  guest ,1.0,25, ,2.84
+D123,Noodle Bar,trial,3.8,16,,1.24
+D56,noodle bar,Business,4.0,32,,2.48
+D213,TACO STAND,GUEST,5.2,34,6.64,
+D790,GOLDEN WOK, Guest,2.1,28,3.55,2.68
+D788,golden wok,trial,3.4,34,n/a,6.48
+D226,Curry House ,  trial ,4.7,42,n/a,1.58
+D316,Golden Wok,Trial ,1.9,36,,1.00
+D584,Noodle Bar,Guest,3.4,50,,2.39
+D131,Taco Stand, Business,5.8,28,8.76,-1.00
+D673 ,Night Kitchen,Guest ,6.6,39,8.04,0.67
+D460,Curry House,  member ,5.3,241,1.78,2.08
+D507,Golden Wok,Guest,5.4,6,5.39,5.78
+D958 ,pizza corner,member,1.6,35,6.81,3.92
+D395,Burger Van,BUSINESS,7.4,N/A,4.24,
+D781,golden wok,GUEST,--,30,8.98,
+D177,Noodle Bar ,Guest,1.7,48,8.79,7.04
+D619,Pizza Corner,Guest,7.2,35,4.52,7.13
+D979 ,Taco Stand ,  business ,6.2,12,4.40,1.62
+D360, Taco Stand,  member ,4.1,29,3.70,0.45
+D319,  taco stand ,Member ,3.3,51,1.18,1.24
+D694,Night Kitchen,TRIAL,6.0,9,,5.09
+D898,Noodle Bar,  guest ,3.1,37,1.72,5.29
+D381,Night Kitchen,Member ,0,22,5.07,4.00
+D196,pizza corner,TRIAL,6.1,33,n/a,4.48
+D914,Noodle Bar,Guest ,8.4,17,5.12,0.04
+D995,Noodle Bar,Trial,3.7,abc,n/a,
+D261, Curry House,GUEST,,40,2.62,2.77
+D38,golden wok, Member,1.9,29,4.53,4.21
+D877,Curry House,Trial ,8.0,7,,
+D946 ,night kitchen, Member,5.6,27,6.06,1.24
+D773,  night kitchen ,Member,7.0,15,7.35,3.72
+D244,Night Kitchen ,  guest ,6.7,N/A,4.40,
+D319,Night Kitchen ,  business ,1.0,30,2.64,6.26
+D250,  noodle bar ,Guest,3.9,56,,5.83
+D455,  golden wok ,Business,7.2,18,2.78,7.33
+D725,GREEN BOWL, Guest,unknown,32,2.62,7.24
+D356,Green Bowl,TRIAL,5.4,33,,
+D423,Night Kitchen ,Trial,7.0,61,n/a,7.65
+D89,Burger Van,Trial,4.3,26,,0.55
+D661,TACO STAND, Trial,3.1,37,n/a,0.17
+D904,Curry House ,guest,4.5,20,8.29,7.55
+D971,NIGHT KITCHEN,Guest,8.4,37,7.99,4.71
+D132,Noodle Bar,guest,4.9,25,-2.00,
+D628,Curry House,Business ,3.8,18,4.09,7.23
+D376,Noodle Bar ,member,1.7,38, ,0.37
+D479,Burger Van,Guest,5.3,19,5.59,5.43
+D173,taco stand,Member,4.8,20,2.13,6.91
+D658,Green Bowl,  trial ,6.2,-10,n/a,1.94
+D454,Pizza Corner,trial,8.9,39,,4.52
+D261,Burger Van,Guest,5.1,28,6.27,5.87
+D995 ,  pizza corner ,BUSINESS,5.6,44,2.27,4.53
+D725,GREEN BOWL, Guest,unknown,32,2.62,7.24
+D565,  noodle bar ,Business,,10,1.64,3.81

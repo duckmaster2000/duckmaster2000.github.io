@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Points along a line: one component explains everything",
+   "call": "pca_decompose(\n  [[ 1.,  2.],\n   [ 2.,  4.],\n   [ 3.,  6.],\n   [ 6., 12.]],\n  1)",
+   "expected": "eigenvalues = [23.33333]\ncomponents =\n[[0.44721],\n [0.89443]]"
+  },
+  {
+   "name": "Six points, two components",
+   "call": "pca_decompose(\n  [[ 2.,  0.],\n   [-2.,  0.],\n   [ 0.,  1.],\n   [ 0., -1.],\n   [ 3.,  0.],\n   [-3.,  0.]],\n  2)",
+   "expected": "eigenvalues = [5.2, 0.4]\ncomponents =\n[[1., 0.],\n [0., 1.]]"
+  }
+ ]
+}

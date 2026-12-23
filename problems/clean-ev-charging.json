@@ -1,0 +1,37 @@
+{
+  "id": "clean-ev-charging",
+  "number": 1178,
+  "title": "Electric Vehicle Charging Session Analysis",
+  "statement": "A charging network wants to analyze energy delivered and session cost. The export contains repeated charging records, inconsistent station labels, and invalid energy or duration values.\n\n#### Data files\n\n- `charging.csv`: `session_id`, `station`, `connector_type`, `vehicle_group`, `energy_kwh`, `duration_min`, `session_cost`.\n- `stations.csv`: `station`, `city`, `network_area`.\n\nStation keys are standardized and unique.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(charging, stations)` returns a list with the six answers of Part A.\n- `clean(charging, stations)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of session rows.\n2. Distinct standardized station names.\n3. Duplicate `session_id` copies.\n4. Number of nonblank `energy_kwh` values that are not numbers.\n5. Percentage of blank `session_cost` values.\n6. Number of distinct standardized stations absent from `stations.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `session_id`; standardize station with strip + title; strip and lowercase `connector_type` and `vehicle_group`.\n2. Convert `energy_kwh`, `duration_min`, and `session_cost` to numeric.\n3. Keep first `session_id`.\n4. Remove missing/nonpositive energy or duration, duration > 1440, and a negative `session_cost`. Keep missing cost.\n5. Fill missing `session_cost` with median for the same `connector_type`; fall back to global median. Compute medians before filling; add `cost_imputed`.\n6. Join station metadata; fill missing city and `network_area` with `Unknown`.\n7. Add `kw_average = 60*energy_kwh/duration_min` and `energy_band`: `Low` <10 kWh, `Medium` [10,30), `High` >=30.\n8. Return the table with exactly these columns, in this order: `session_id`, `station`, `city`, `network_area`, `connector_type`, `vehicle_group`, `energy_kwh`, `duration_min`, `session_cost`, `cost_imputed`, `kw_average`, `energy_band`. Sort by `session_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Number of retained sessions.\n2. Number of imputed costs.\n3. Total `energy_kwh`.\n4. Network area with highest mean energy per session (alphabetical tie break).\n5. Mean `kw_average` for `fast` `connector_type`.\n6. Percentage of sessions in `High`.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "charging.csv",
+      "stations.csv"
+    ],
+    "hidden": [
+      "charging.csv",
+      "stations.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `charging.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none."
+  ],
+  "explanation": "The average power is the energy over the time in hours, so minutes need the factor 60. The mean of `kw_average` gives every session the same say, however long it was.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

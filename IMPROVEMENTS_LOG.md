@@ -1036,9 +1036,21 @@ not be fixed. This file stays in the repository; the website build leaves it out
     has its own older version is asked once whether to use it for everyone; nobody's old copy is deleted. The whole
     picture behind a folder's picture stays in the browser that chose it. Still in one browser only: recordings
     added as files (the page says so). Tests: site_edits_test, merge_unit, site_check (new).
+121. **Coding problems (asked for):** 60 new problems (1144–1203) in five class folders: NumPy, logistic regression,
+    pandas, PyTorch and regression projects. Each page has an editor (CodeMirror, MIT, in `js/vendor/`), samples, and
+    tests that say what went wrong; the Python runs in the visitor's browser (Pyodide) and can be stopped. Every
+    reference solution passes its tests, every starter fails, and a list of typical mistakes for each problem is
+    caught (`problems/code/check_all.mjs`). Statements that disagreed with themselves were corrected. PyTorch problems
+    run on a small imitation (`problemset/coding/tinytorch.py`) that was not compared with real PyTorch. All are
+    marked "Answer not checked yet" until a teacher approves them. A download of Python that stands still is started
+    again (seen with six browsers at once). Format: problems/README.md. Tests: ide_test, code_pages_test (new).
 
 ## Ideas for bigger or visible changes (not made)
 
+- Coding problems in mock tests: they would need an editor inside the test, a mark for part of the tests passing, and
+  more time per problem. For now a mock test leaves them out and says so.
+- Writing a coding problem in the browser: the Problemset editor changes its text only. A form for the starter,
+  solution and tests, with a "try it" button, would let a teacher add one without the repository.
 - Individual and Teaching start from a copy of the Lessons template (Start here, Neural networks, …), so a new
   visitor's "My lessons" is the site's own lessons, and + Public could republish them under their username.
   Starting Individual empty (and Teaching with its own template) would be clearer, but it changes what a first

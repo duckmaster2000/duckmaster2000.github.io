@@ -1,0 +1,255 @@
+session_id,station,connector_type,vehicle_group,energy_kwh,duration_min,session_cost
+G763,  service area ,Rapid,Van,27.6,99,16.63
+G586,  town hall ,standard,Taxi,15.8,73,-0.01
+G529,service area,Legacy,CAR,12.9,8,
+G367,Retail Park,Legacy,  car ,18.7,0,
+G57,Ring Road,Standard,Taxi,22.4,134,23.07
+G862 ,  hill farm ,Legacy,Car,17.8,106,n/a
+G496,Town Hall,Standard,Taxi,31.7,28,15.25
+G334,Festival Site,Legacy,CAR,32.4,91,
+G425, Market Garage,Standard , Van,28.9,78,6.60
+G270,TOWN HALL,Legacy,Taxi ,15.8,48,
+G436,Town Hall ,Rapid,Car,13.3,N/A,4.28
+G337,service area,Rapid,Car,20.2,21,11.10
+G642,Hill Farm,  standard , Car,27.1,131,2.26
+G691,Festival Site ,Rapid,Car,22.8,75,
+G509,Service Area,Standard,CAR,9.9,75,14.50
+G128 ,Ring Road ,FAST,Van,21.4,51,?
+G127,Market Garage, Standard,Taxi,14.0,unknown,
+G290,Hill Farm,Fast,van,12.3,93,22.17
+G548,Test Bay,rapid,Van,16.1,45,2.31
+G810,SERVICE AREA,Legacy,taxi,6.4,80,
+G92,Ring Road, Rapid,Van,abc,39,8.84
+G653,FESTIVAL SITE,  fast ,CAR,16.8,,17.96
+G672,Test Bay ,Fast ,  van ,25.4,41,-3.00
+G939,RETAIL PARK,Standard ,Car,abc,6,12.84
+G627,Service Area,Fast,Van,15.2,unknown,?
+G752,Festival Site ,STANDARD, Taxi,37.0,79,8.20
+G918, Hill Farm,Rapid,taxi,29.1,147,
+G18,Service Area,Standard,Car,0.8,80,10.09
+G939 ,RING ROAD,Fast ,Car,23.5,82,9.87
+G720 ,Festival Site,rapid,Van,13.4,18, 
+G695,HILL FARM,Legacy,Car,abc,87,
+ G596,hill farm,rapid,Van,abc,69,6.99
+G426,Service Area,LEGACY,TAXI,23.1,50,
+G539,  ring road ,Standard,van,16.5,80,2.43
+G821, Hill Farm,FAST, Taxi,32.6,65,10.37
+G779,  town hall ,Standard ,Car,7.6,0,6.83
+G405,Market Garage,Legacy,car,26.8,48,
+G980,  festival site , Fast, Van,23.6,82, 
+G235, Service Area,Legacy,Taxi,17.2,45,
+G634,Festival Site,Legacy,Taxi ,19.9,93,n/a
+G799,Service Area , Fast,Van,-4,45,21.07
+G820,Hill Farm ,Rapid,Van ,30.1,30,12.93
+G322,  test bay ,Standard,car,0,65,3.48
+G673,Ring Road,LEGACY,  taxi ,31.8,,
+G819,Town Hall,Standard,  taxi ,23.1,45,17.09
+G151,Festival Site,Fast ,CAR,41.0,77,5.47
+G266,HILL FARM,Standard,Car ,abc,123,-3.00
+G940,SERVICE AREA,Legacy,taxi,35.5,142,
+G144,  market garage ,Standard,Car,21.2,19,16.18
+G8,Ring Road ,STANDARD,Taxi,15.3,79,16.36
+G424,HILL FARM,Fast,Taxi,25.2,56,20.51
+G732, Ring Road,Legacy,Van,33.4,77,
+G569,Retail Park,FAST,van,abc,,
+G28, Ring Road,  rapid ,Taxi ,35.0,78,19.73
+G869,FESTIVAL SITE,RAPID,Car,19.6,58,7.86
+G953,TOWN HALL,  rapid ,  car , ,57,
+ G120, Test Bay,Rapid,Taxi,abc,55,15.26
+G543, Festival Site,Fast,CAR,-4,36,unknown
+G557,Test Bay,Legacy ,car,31.4,87,
+G772,  market garage , Fast,Van,32.1,112,20.86
+G293,market garage,FAST, Taxi,25.8,59,16.62
+ G351, Festival Site,LEGACY,  car ,19.0,68,n/a
+G13,  retail park , Standard,  taxi ,18.4,unknown,5.32
+G670,town hall,Fast ,Taxi,4.9,23,2.96
+G621,  festival site ,fast,van,unknown,84,18.52
+G75 ,hill farm,standard,  car ,25.7,39,8.93
+G737, Ring Road, Legacy, Taxi,10.2,78,n/a
+G237,  service area ,LEGACY,  van ,32.1,78,
+G302,SERVICE AREA,Rapid,  car ,13.4,86,3.30
+G79,service area,Fast,Taxi,27.9,70,
+G680,Festival Site,  legacy ,Car,39.3,86,
+G896,Town Hall,  standard ,Taxi,42.5,86,8.20
+G18,Test Bay,fast,Van,28.7,8,9.30
+G304,Ring Road,Legacy,Taxi ,26.6,93,n/a
+G431 ,hill farm,Legacy,  taxi ,11.4,73,
+G866, Festival Site,Standard,Van,,63,7.15
+G65,hill farm,Legacy,TAXI,,,
+G795,  ring road ,RAPID,Van,7.4,70,4.34
+G642,Hill Farm,  standard , Car,27.1,131,2.26
+G233,TEST BAY,Fast , Taxi,28.7,46,-3.00
+G860,town hall,Rapid ,Van,22.6,35,9.18
+G950,Market Garage ,Legacy,Car ,11.7,51,
+G654,Service Area,Rapid ,Car,26.2,48,N/A
+G850, Service Area,rapid,Van ,26.3,22,5.04
+G451,Festival Site,standard,  van ,11.3,49,16.67
+G740,Town Hall,STANDARD,Car,8.8,97,24.12
+G526 ,Service Area ,Rapid,  van ,29.9,0,11.63
+G735,  service area ,Standard,Taxi,35.1,78,0
+G645,  service area ,standard,Van,0,98,21.27
+G579,retail park,Fast,TAXI,-4,9,19.25
+G936,  test bay ,Fast ,Taxi ,10.4,6,5.97
+G126, Town Hall,LEGACY,CAR,15.1,102,
+G981,Town Hall,standard,Car,0,93,13.76
+G266 ,Market Garage,Rapid ,TAXI,25.0,59,4.32
+G739,Market Garage ,Rapid,Van,14.4,66,23.46
+G254,MARKET GARAGE,FAST,Taxi,21.8,49,
+G201,Test Bay,  standard ,VAN,5.0,103,21.91
+G324,Festival Site,FAST,  car ,23.1,58,23.26
+G134 ,Town Hall ,Standard, Taxi,26.5,74,5.19
+G733 ,Town Hall,RAPID,TAXI,28.0,21,2.32
+G213,Service Area ,Standard,  taxi ,18.9,61,8.94
+G616,Retail Park,  fast ,  taxi ,28.6,0,ten
+G482,  festival site ,Fast ,Car ,13.5,68,15.47
+G879,Market Garage,Legacy,Car,,22,n/a
+G100,Service Area ,legacy,Car,40.3,6,n/a
+G636,retail park,Rapid,VAN,4.8,48,21.67
+G7,Retail Park, Fast, Car,20.8,95,20.17
+G644,Retail Park , Rapid,CAR,19.4,38,2.40
+G824,FESTIVAL SITE,  rapid ,Van,29.5,96,3.36
+G751,  market garage ,Standard ,Taxi,11.9,102,2.89
+G697,  town hall ,Fast ,TAXI,6.6,98,7.27
+G444,Retail Park, Fast,  van ,13.6,52,3.47
+G262,Ring Road,Fast,TAXI,23.1,1441,9.17
+G809,RETAIL PARK,Standard,CAR,23.3,108, 
+G561,  test bay ,Standard, Taxi,13.1,69,24.70
+G139,Market Garage,Legacy, Taxi,35.0,94,
+G108,  market garage ,Legacy,TAXI,19.2,53,
+G622,Test Bay , Rapid,Car,27.6,127,2.75
+G598,Festival Site, Fast, Car,2.3,abc, 
+G583,town hall,Fast,Taxi,0,82,-3.00
+G565,MARKET GARAGE,Legacy,Car,0.8,34,
+G178, Town Hall,Legacy,TAXI,26.2,24,
+G215,Town Hall,Rapid,Van,16.0,62,12.40
+G129,Service Area ,FAST,car,30.7,24,21.06
+G895,hill farm,  legacy ,van,10.1,54,
+G971,Town Hall,Fast ,VAN,21.3,90,23.10
+G953,Hill Farm,Rapid,Van ,29.0,83,8.36
+G562 ,Festival Site,  legacy ,Car, ,118,
+G544,Festival Site ,  fast ,Taxi,17.8,66,9.48
+ G917,Test Bay,RAPID,taxi,,96,?
+G563,  festival site ,Rapid ,taxi,10,78,13.63
+G225,Retail Park ,Standard,Car,unknown,127,
+G873,market garage,Standard,Van ,8.1,94,12.33
+G972,Town Hall,  fast ,Van,20.8,90,14.67
+G164,Test Bay,RAPID,van,31.9,ten,
+G740,Town Hall,STANDARD,Car,8.8,97,24.12
+G96,Town Hall,Standard ,  van ,12.4,74,
+G955,Town Hall,Legacy,CAR,19.3,35,
+G461,Hill Farm ,  rapid ,taxi,31.6,57,3.35
+G22,  town hall , Legacy,van,25.9,104,
+G707,  test bay ,Rapid,VAN,1.4,11,3.62
+G377,FESTIVAL SITE,legacy,van,8.1,135,free
+G749,FESTIVAL SITE,Standard ,CAR,33.1,26,10.21
+G173,Market Garage,Rapid ,TAXI,17.1,32,22.21
+G229,  market garage ,Legacy,  taxi ,,89,
+G60, Market Garage,  rapid ,Taxi ,23.9,103,12.48
+G757,Festival Site,Fast,Taxi,11.3,120,19.03
+G848,HILL FARM,FAST,van,14.1,69,22.56
+G771, Market Garage, Standard, Van,--,47,20.13
+G349,Hill Farm, Rapid,Van,42.8,,14.41
+G397, Ring Road,Legacy ,Car,5.6,142,
+G427,FESTIVAL SITE,standard,Van,31.4,97,3.71
+G597,  festival site ,Rapid, Car, ,90,24.18
+G839,Ring Road,Standard ,TAXI,18.0,104,21.64
+G105,Retail Park,Standard,Taxi,30.3,80,6.81
+G15,Hill Farm, Rapid,Car, ,78,5.67
+G745,market garage,RAPID,  van ,31.0,130,13.11
+G632,Retail Park,FAST,  van ,34.6,6,19.98
+G114,Market Garage ,Fast,van,23.5,121,5.52
+G550,Service Area,rapid,  car ,31.3,6,18.07
+G554,Test Bay ,RAPID,CAR,26.6,56,16.05
+G856,  festival site ,STANDARD,Van ,38.2,82,22.93
+G163, Ring Road,STANDARD,car,24.0,89,10.63
+G656,Town Hall,Fast ,Van ,17.0,90,9.56
+G61,Test Bay,rapid,Taxi ,4.0,117,22.31
+G182 ,Hill Farm ,Fast ,  car ,12.4,75,9.41
+G499,SERVICE AREA,Legacy,  taxi ,17.3,118,n/a
+G771, Market Garage, Standard, Van,--,47,20.13
+G514,FESTIVAL SITE, Rapid, Car,24.3,70,24.19
+G41,Test Bay ,Rapid,Car,20.1,32, 
+G78 ,Town Hall ,Legacy ,Taxi,31.8,6,
+G794 ,  hill farm ,standard,Taxi ,20.6,59,9.13
+G806,Retail Park ,RAPID, Car,24.3,27,3.48
+G657,Festival Site ,  standard ,Taxi ,34.5,99,10.24
+G661, Ring Road,FAST,Taxi,25.2,66,12.22
+G21,service area,  standard ,Taxi,15.8,69,8.58
+G470,Retail Park ,  fast , Van,35.2,37,16.46
+G340,Market Garage ,Legacy, Van,13.1,41,n/a
+G504,Service Area ,Rapid,Car,0.8,1440,23.08
+G577,TOWN HALL,FAST,VAN,0.1,89,21.34
+G273,  ring road ,Rapid,Taxi,8.5,108,22.46
+G143,Festival Site,RAPID,Car ,23.6,50,17.83
+G810,SERVICE AREA,Legacy,taxi,6.4,80,
+G783,hill farm, Fast,CAR,15.5,128,10.13
+G965 ,hill farm,Legacy,Car ,25.6,72,
+G443,Test Bay ,FAST,VAN,11.7,51,7.17
+G266 ,town hall,rapid,  car ,18.7,101,7.45
+ G283, Market Garage,fast,TAXI,15.3,66, 
+ G716,  ring road ,Rapid ,Van,14.0,61,
+G226,retail park,STANDARD,Taxi,23.5,9,22.06
+G20,Festival Site,Legacy,taxi,25.0,55,n/a
+ G149,Market Garage,Fast ,Van,23.7,47,17.95
+G564, Festival Site, Legacy,van,46.6,135,
+G154,Town Hall,Standard,taxi,16.0,99,22.47
+G537, Hill Farm,Legacy, Van,21.1,6,n/a
+G968,Market Garage ,Standard,Car,,164,15.65
+G494,retail park,legacy,Taxi,41.3,abc,n/a
+G160, Market Garage,Standard ,Car,22.5,91,
+G331,Market Garage,Rapid ,Van,49.5,92,23.89
+G158,Service Area,Standard ,Car,9.1,126,6.02
+G630, Service Area,  rapid ,Van ,21.9,33,14.06
+G612,Ring Road ,standard,Taxi,-4,64,11.09
+G798, Hill Farm,  fast ,Car,10.5,36,23.77
+G963,Market Garage, Legacy,Taxi,32.1,57,n/a
+ G371,Retail Park, Fast,taxi,0.8,41,12.86
+G325,  market garage ,Rapid ,van,44.1,22,13.49
+G637,Market Garage , Fast,Van,40.6,0,23.01
+G3,Town Hall,Rapid ,Van ,0.8, ,19.93
+G890, Retail Park,Standard, Van,14.9,60,17.27
+G452,Town Hall,Fast ,car,21.5,56,8.57
+ G766,Service Area,STANDARD,Van,0,134,N/A
+G241,festival site,legacy,Taxi,15.3,53,
+G472,Market Garage,  rapid ,Car,21.7,53,-3.00
+G859,Market Garage,Rapid ,Taxi,22.5,32,
+G447,MARKET GARAGE,  rapid ,Car,21.4,3000,23.88
+G297,Service Area, Rapid,Taxi,17.9,62,12.65
+G139,Market Garage,Legacy, Taxi,35.0,94,
+G517, Market Garage,legacy,  van ,0,67,n/a
+G66 ,Ring Road, Rapid,Taxi,12.6,120,23.66
+G695 ,  market garage ,Standard,Car,0.8,72,22.28
+G596 ,Ring Road,Fast,Taxi,21.8,69,10.39
+G925,retail park,Rapid,CAR,46.1,82,-3.00
+G43,  ring road ,  legacy , Taxi,39.9,13,
+ G664,Test Bay ,Fast,Taxi,17.6,84,21.33
+G725,Test Bay,standard,Van,16.3,56,18.54
+G23,Market Garage ,Standard, Van,--,92,9.37
+G394, Market Garage,legacy,Van,6.8,82,
+G19,Hill Farm, Standard,TAXI,28.2,113,23.05
+G837,Town Hall,Rapid,Van,33.2,0.5,12.22
+G846,Hill Farm ,FAST , Car,31.1,34,
+G215,Town Hall,Standard, Car,15.9,58,2.38
+G76, Hill Farm,Legacy,Car,23.5,42,
+G438,Test Bay,  rapid ,taxi,22.9,71,4.20
+G666,Service Area,fast,Van ,5.7,27,14.94
+G510,Festival Site,Standard,VAN,12 units,109,-3.00
+G25,  town hall ,rapid,TAXI,8.7,59,5.96
+G609,Retail Park,rapid,TAXI,29.9,6,5.71
+G942,  hill farm ,legacy,Van ,43.4,28,n/a
+G746,FESTIVAL SITE,Legacy,Van,27.4,111,
+G23,Market Garage ,Standard, Van,--,92,9.37
+G428,Town Hall,Rapid ,Van,34.5,51,
+G55,  hill farm ,  standard ,Van,30,90,21.16
+G122,Hill Farm,rapid,van,0.8,96,9.16
+ G371,Service Area,Rapid,taxi,12.7,57,9.89
+G329,Festival Site,  rapid ,Taxi ,13.1,60,13.39
+G802,Ring Road,rapid,  car ,23.8,112,8.23
+G362,hill farm,Fast,Van,abc,52,12 units
+G569 ,Festival Site,Fast ,  taxi ,14.3,43,3.91
+G23,FESTIVAL SITE,fast,Taxi,19.6,135,13.28
+G362 ,Town Hall,standard,VAN,14.7,76,17.40
+G423,MARKET GARAGE,RAPID,car,0.8,93,13.42
+G618,  market garage ,Fast,Van,27.0,81,6.96
+G825,  hill farm ,  fast ,TAXI,20.0,,2.62
+ G416,Town Hall,  standard ,VAN,0.8,54,-3.00

@@ -1,0 +1,29 @@
+{
+  "id": "count-exactly-one-in-three",
+  "number": 1189,
+  "title": "Count Windows with Exactly One 1",
+  "statement": "For every length-three window in a binary sequence, determine whether exactly one of its three entries equals 1. Count all such windows.\n\nWrite the class `ExactlyOneInThreeModel`.\n\nInput is a binary `torch.int32` tensor of shape `(B,L)` with `L >= 3`. Only complete windows are considered. Return an int32 count for each row.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.\n\nThis page runs your code on a small imitation of PyTorch, which has only what these rules allow.",
+  "topics": [
+    "PyTorch training",
+    "CNNs",
+    "activation functions"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`images.float().unsqueeze(1)` has the shape `(B, 1, L)` that `Conv1d` needs. Then a kernel looks at one window at a time.",
+    "The number of ones in a window, \\(s\\), is 0, 1, 2 or 3. You need a function of \\(s\\) that is 1 at 1 and 0 at the others: a tent made of ReLUs."
+  ],
+  "explanation": "\\(\\operatorname{ReLU}(s)-2\\operatorname{ReLU}(s-1)+\\operatorname{ReLU}(s-2)\\) goes up from 0 to 1, back down to 0, and stays there. A second layer adds the three channels with the weights 1, −2, 1. One ReLU can't do it: it never comes back down.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

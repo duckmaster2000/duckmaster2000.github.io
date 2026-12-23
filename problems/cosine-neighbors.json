@@ -1,0 +1,28 @@
+{
+  "id": "cosine-neighbors",
+  "number": 1144,
+  "title": "Cosine Neighbors with Excluded Self-Matches and Top-K Results",
+  "statement": "A table contains one embedding per row. For every embedding, compute its cosine similarity to every other embedding, identify its nearest different row, and return its top-k neighbors. Zero and nearly-zero embeddings require special handling.\n\nWrite `cosine_neighbors(V, k=2)`.\n\nThe input `V` is a finite two-dimensional NumPy array of shape `(n, d)`, where `n >= 2` and `d >= 1`. Use zero-based row indices.\n\n1. Compute the raw Euclidean length of every row: \\(\\displaystyle \\ell_i=\\sqrt{\\sum_{r=0}^{d-1}V_{i,r}^2}\\).\n   The returned `lengths` must contain these raw values, including values at or below the tolerance.\n2. Use `TOL = 1e-9`. Normalize row `i` by its length if `lengths[i] > TOL`; otherwise set the entire normalized row to zero. Call the result `W`.\n3. Compute the full similarity matrix: \\(\\displaystyle S=WW^T,\\qquad S_{i,j}=\\sum_{r=0}^{d-1}W_{i,r}W_{j,r}\\).\n4. For each row `i`, find `nearest[i]`, the index `j != i` with the largest similarity. On a tie, choose the smallest index.\n5. For every row, find the `k` best indices other than itself. Sort by descending similarity, breaking ties by ascending index. Return the corresponding similarity values in the same order.\n\nReturn, in this order:\n- `W`: float array `(n, d)`;\n- `lengths`: float array `(n,)`;\n- `S`: float array `(n, n)`;\n- `nearest`: integer array `(n,)`;\n- `topk_indices`: integer array `(n, k)`;\n- `topk_scores`: float array `(n, k)`.\n\n#### Rules\n\nOnly `import numpy as np`. You may not use `np.linalg`, the `@` operator, `np.dot`, `np.matmul`, `np.inner`, `np.vdot`, `np.tensordot`, or `np.einsum`. Equivalent array methods such as `W.dot(...)` are also prohibited. All other NumPy functionality is allowed. Do not modify `V`.\n\n`1 <= k < n`, and every number in `V` is finite.",
+  "topics": [
+    "NumPy",
+    "linear algebra"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Without `@` or `dot`, a product of matrices is a sum over a new axis: `(W[:, None, :] * W[None, :, :]).sum(axis=2)`.",
+    "To keep a row out of its own list, put `-np.inf` on the diagonal of a copy before you sort."
+  ],
+  "explanation": "After every row is divided by its length, a dot product is a cosine. Sorting the negated similarities with `kind=\"stable\"` keeps the smaller index first on a tie, and the nearest row is the first of that order.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

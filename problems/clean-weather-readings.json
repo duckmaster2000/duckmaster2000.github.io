@@ -1,0 +1,38 @@
+{
+  "id": "clean-weather-readings",
+  "number": 1169,
+  "title": "Weather Sensor Quality Control",
+  "statement": "A city operates weather stations that report temperature, humidity, and wind speed. The raw readings include repeated transmissions, malformed numbers, and sensor values outside plausible ranges.\n\n#### Data files\n\n- `readings.csv`: `reading_id`, `station_id`, `timestamp`, `temperature_c`, `humidity_pct`, `wind_kmh`.\n- `stations.csv`: `station_id`, `station_name`, `zone`.\n\nAll readings are strings. A reading ID may repeat. Numeric fields may be blank or nonnumeric. Station lookup IDs are unique.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(readings, stations)` returns a list with the six answers of Part A.\n- `clean(readings, stations)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of raw readings.\n2. Number of unique station IDs after stripping whitespace.\n3. Number of duplicate reading-ID copies.\n4. Number of nonblank `temperature_c` values that are not numbers.\n5. Percentage of readings with blank humidity.\n6. Number of rows whose station ID is absent from `stations.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `reading_id`, `station_id` and `timestamp`.\n2. Convert temperature, humidity, and wind speed to numeric using `errors=\"coerce\"`.\n3. Drop duplicate `reading_id` values, keeping the first.\n4. Remove rows with missing timestamp or missing temperature. Remove temperature below -60 or above 60. Keep rows with missing humidity or wind for imputation; but remove rows with a humidity outside [0,100] or a negative wind speed.\n5. For each `station_id`, compute median nonmissing humidity and wind speed among the remaining rows before filling. Fill missing values with that station median; if a station has no median, use the median of all remaining rows. Add `humidity_imputed` and `wind_imputed`: 1 where the value was filled in, else 0.\n6. Join station metadata, retaining all readings. Fill unmatched names and zones with `Unknown`.\n7. Add `temperature_f = temperature_c * 9/5 + 32` and `wind_category`: `Calm` for <5, `Breezy` for [5,20), `Windy` for >=20 km/h.\n8. Return the table with exactly these columns, in this order: `reading_id`, `station_id`, `station_name`, `zone`, `timestamp`, `temperature_c`, `temperature_f`, `humidity_pct`, `humidity_imputed`, `wind_kmh`, `wind_imputed`, `wind_category`. Sort by `timestamp`, then `reading_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Number of cleaned readings.\n2. Number of rows where either humidity or wind was imputed.\n3. Mean temperature in Celsius.\n4. Zone with highest mean wind speed (alphabetical tie break).\n5. `station_id` with lowest mean humidity (alphabetical tie break).\n6. Percentage of readings classified as `Windy`.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "readings.csv",
+      "stations.csv"
+    ],
+    "hidden": [
+      "readings.csv",
+      "stations.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `readings.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none.",
+    "Humidity and wind are filled in separately: a station can have a median for one and not for the other."
+  ],
+  "explanation": "A missing reading is filled in with what is usual at its own station; an impossible one removes the row. That is why the range filters let NaN through: `t[\"humidity_pct\"].isna() | t[\"humidity_pct\"].between(0, 100)`.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

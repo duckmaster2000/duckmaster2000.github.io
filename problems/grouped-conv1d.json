@@ -1,0 +1,29 @@
+{
+  "id": "grouped-conv1d",
+  "number": 1150,
+  "title": "Grouped Dilated Conv1D with Forward and Backward Passes",
+  "statement": "A signal-processing model applies grouped, dilated one-dimensional filters to a batch of multichannel signals. Implement both the forward cross-correlation and its full backward pass.\n\nWrite `conv1d_forward(X, filters, bias, stride=1, padding=0, dilation=1, groups=1)` and `conv1d_backward(dout, cache)`.\n\nShapes:\n- `X`: `(batch, in_channels, length)`;\n- `filters`: `(out_channels, in_channels/groups, kernel_size)`;\n- `bias`: `(out_channels,)`.\n\nRequire positive stride, dilation, and groups; `in_channels` and `out_channels` must both be divisible by groups. Apply symmetric zero padding. The effective kernel width is\n\\[\nK_{\\mathrm{eff}}=dilation\\,(kernel\\_size-1)+1.\n\\]\nThe output length is\n\\[\nL_{\\mathrm{out}}=\n\\left\\lfloor\\frac{length+2padding-K_{\\mathrm{eff}}}{stride}\\right\\rfloor+1.\n\\]\nThe operation is cross-correlation: do not reverse the filter. Each group sees only its corresponding input channels and produces its corresponding output channels.\n\nThe backward function receives arbitrary upstream derivatives of shape `(batch,out_channels,L_out)` and must return gradients for the original input, filters, and bias. Accumulate contributions correctly where receptive fields overlap. Padding must not appear in `dX`.\n\n#### Rules\n\nOnly NumPy. Do not use SciPy, PyTorch, `np.einsum`, `np.tensordot`, or a convolution library. Do not modify inputs. You may use explicit loops over groups, channels, and output positions.",
+  "topics": [
+    "NumPy",
+    "CNNs",
+    "backpropagation"
+  ],
+  "difficulty": 5,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "The input positions of output `t` are `t * stride + dilation * np.arange(kernel_size)` in the padded signal.",
+    "Going back, each output sends `dout * filter` to the positions it read. Add them up with `+=`, then cut the padding off."
+  ],
+  "explanation": "The backward pass uses the same positions as the forward pass, the other way: what an output read, it gives its gradient to. Inputs read by several outputs get the sum.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

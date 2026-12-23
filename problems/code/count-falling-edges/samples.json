@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The example",
+   "call": "model = FallingTransitionModel()\nmodel(torch.tensor([[1, 1, 0, 1, 0, 0],\n [0, 0, 0, 0, 0, 0],\n [1, 1, 1, 1, 1, 1],\n [1, 0, 1, 0, 1, 0]], dtype=torch.int32))",
+   "expected": "tensor([2, 0, 0, 3], dtype=torch.int32)"
+  },
+  {
+   "name": "Every row of 2 pixels",
+   "call": "model = FallingTransitionModel()\nmodel(torch.tensor([[0, 0],\n [0, 1],\n [1, 0],\n [1, 1]], dtype=torch.int32))",
+   "expected": "tensor([0, 0, 1, 0], dtype=torch.int32)"
+  }
+ ]
+}

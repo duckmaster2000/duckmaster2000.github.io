@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two epochs on four examples",
+   "call": "model = MiniBatchLogisticRegression(learning_rate=0.4, epochs=2, batch_size=2, seed=1)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1])",
+   "expected": "model.weights = [0.57857]\nmodel.bias = -0.106574\nmodel.loss_history = [0.5518, 0.519249]"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = MiniBatchLogisticRegression(learning_rate=0.4, epochs=2, batch_size=2, seed=1)\nmodel.fit(X, y)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.47338, 0.61586, 0.74088, 0.83605]\npredict(X) = [0, 1, 1, 1]"
+  }
+ ]
+}

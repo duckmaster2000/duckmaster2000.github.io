@@ -207,6 +207,91 @@
         "reinforce-and-the-best-baseline",
         "the-best-denoiser-for-gaussian-data"
       ]
+    },
+    {
+      "name": "Coding: NumPy",
+      "problems": [
+        "cosine-neighbors",
+        "multi-view-retrieval",
+        "distance-profiles",
+        "knn-regression",
+        "pca-by-power-iteration",
+        "weighted-softmax-loss",
+        "grouped-conv1d",
+        "class-aware-nms",
+        "stratified-batches",
+        "masked-layer-norm",
+        "top-k-top-p-filtering",
+        "masked-gaussian-nll"
+      ]
+    },
+    {
+      "name": "Coding: Logistic regression",
+      "problems": [
+        "logistic-regression-l2",
+        "class-weighted-logistic-regression",
+        "mini-batch-logistic-regression",
+        "multiclass-softmax-regression",
+        "logistic-regression-standardized",
+        "polynomial-logistic-regression",
+        "sample-weighted-logistic-regression",
+        "newton-logistic-regression",
+        "early-stopping-logistic-regression",
+        "focal-loss-logistic-regression",
+        "logistic-regression-best-threshold",
+        "cosine-schedule-logistic-regression"
+      ]
+    },
+    {
+      "name": "Coding: pandas",
+      "problems": [
+        "clean-retail-orders",
+        "clean-weather-readings",
+        "clean-food-deliveries",
+        "clean-energy-meters",
+        "clean-web-sessions",
+        "clean-parcel-shipments",
+        "clean-clinic-appointments",
+        "clean-housing-sales",
+        "clean-transit-taps",
+        "clean-course-activity",
+        "clean-ev-charging",
+        "clean-match-statistics"
+      ]
+    },
+    {
+      "name": "Coding: PyTorch",
+      "problems": [
+        "count-rising-edges",
+        "count-falling-edges",
+        "count-every-transition",
+        "count-equal-neighbours",
+        "count-isolated-ones",
+        "count-pattern-101",
+        "count-pattern-010",
+        "count-adjacent-ones",
+        "count-adjacent-zeros",
+        "count-exactly-one-in-three",
+        "count-exactly-two-in-three",
+        "count-pattern-0110"
+      ]
+    },
+    {
+      "name": "Coding: Regression projects",
+      "problems": [
+        "regress-smooth-curve",
+        "regress-changing-trend",
+        "regress-four-features",
+        "regress-saturating-response",
+        "regress-uneven-noise",
+        "regress-periodic-trend",
+        "regress-two-decays",
+        "regress-five-features",
+        "regress-local-bump",
+        "regress-spatial-surface",
+        "regress-mixed-scales",
+        "regress-many-frequencies"
+      ]
     }
   ]
 }

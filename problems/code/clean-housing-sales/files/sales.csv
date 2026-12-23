@@ -1,0 +1,163 @@
+sale_id,neighborhood,property_type,sale_price,bedrooms,floor_area_sqft,lot_area_sqft,sale_year
+H525,New Harbour, Apartment,712000,6,1918,3270,2019
+H441,Kings Park,House,705000,6,2344,4877,2010
+H95,orchard end,Apartment ,442000,2,1922,,12 units
+H619,Orchard End, Apartment,0,5,2041,1240,2002
+H13,Kings Park,  cabin ,121000,4,--,n/a,2003
+H299,Canal Side,Apartment,530000,2,1184,1941,2009
+H167,  riverside ,TOWNHOUSE,517000,2,1498,4636,2000
+H634,  station quarter ,house,531000,5,1463,3447,2020
+H470,Canal Side,Cabin,584000,45,?,,2019
+ H303,Kings Park,House ,571000,5,1521,4784,2007
+H549,NEW HARBOUR,House ,380000,1,1421,2201,2022
+H48, Canal Side,Townhouse,676000,1,1445,3692,2024
+H126,Market Hill,Townhouse,442000,1,721,5213,2019
+H452,Market Hill,Cabin,780000,4,1514,n/a,2018
+H257,Elm Grove,House,239000,4,1963,3376,1999
+H348,Station Quarter, House,452000,6,1461,2947,2017
+H636,  elm grove ,House,498000,,2710,2388,2013
+H152,Canal Side,CABIN,402000,?,1664,,2004
+H91,CANAL SIDE,apartment,489000,4,1595,500,1998
+ H505,Kings Park ,House,623000,4,1110,2945,2024
+ H137,Riverside, Apartment,483000,2,1184,3599,2022
+H143, Elm Grove, House,90000,2,1655,,1998
+H507,  station quarter ,House,abc,2,1372,,2000
+H29,Elm Grove,  townhouse ,752000,3,1922,4464,2000
+H155,  new harbour ,townhouse,233000,--,1999,,2016
+H211, Canal Side,Townhouse,585000,2,1389,5616,2010
+H515,  market hill , Cabin,478000,5,1421,n/a,2015
+H157,Station Quarter,Apartment ,387000,3,850,3336,2020
+H97,CANAL SIDE,Cabin,179000, ,1863,,1997
+H435,Kings Park ,Cabin,428000,2,1093,,2014
+H118, Orchard End,TOWNHOUSE,352000,,460,2876,2010
+H537,new harbour,Apartment,,5,1638,6125,2019
+H637,Riverside,  apartment ,412000,5,1223,5301,2005
+H278, Elm Grove,Apartment ,384000,5,902,,2012
+H382, Canal Side,House,165000,1,1613,6647,2011
+H235,New Harbour,Townhouse,632000,4,1023,2750,2010
+ H561,Canal Side ,APARTMENT,859000,5,1224,4085,2004
+H65,Market Hill,Townhouse,126000,1,654,3704,2002
+H246,  kings park , House, ,6,1904,4745,1066
+H14,new harbour,apartment,245000,3,1399,2606,2022
+H449,Canal Side ,House,653000,2,1462,,2010
+H509,Market Hill,Apartment ,573000,6,1659,4323,2010
+H588,elm grove,TOWNHOUSE,220000, ,1635,4674,2000
+H581,Kings Park,Apartment,176000,3,1813,4417,2019
+ H105,STATION QUARTER, Apartment,517000,5,720,5955,2022
+H292 ,New Harbour,CABIN,335000,abc,1845,,2014
+H36,  station quarter ,Apartment,,3,847,4016,2000
+H466,Elm Grove,Cabin,526000,5,380,,2001
+H595,elm grove,Townhouse,784000,N/A,1217,5502,2006
+H183,Elm Grove,cabin,562000,2,1221,,1999
+H492,station quarter,house,466000,3,2123,3115,2023
+H579,  orchard end ,  cabin ,186000,3,1086,,2018
+H483,Market Hill ,Townhouse,,ten,0,,2009
+H321,Market Hill,  apartment ,362000,4,969,6311,2010
+H418, Elm Grove,Townhouse ,432000,3,652,3668,2007
+H352,NEW HARBOUR,CABIN,174000,6,2162,,2002
+H421, Station Quarter,House ,348000,45,?,,2020
+H165,canal side,House,388000,2,1647,5653,2012
+H409,CANAL SIDE,cabin,392000,3,380,,2001
+H359 ,Elm Grove,APARTMENT,602000,5,523,,2025
+H195,CANAL SIDE,Townhouse ,508000,?,380,2711,1996
+H313,  canal side ,townhouse,497000,6,914,3403,2025
+H416,Canal Side ,  townhouse ,748000, , ,4063,2000
+H192 ,Riverside,  house ,648000,3,1937, ,ten
+H127,riverside,  cabin ,812000,?,1746,,1995
+H242,Station Quarter,Townhouse,--,2,2087, ,2005
+H141,Riverside,Apartment,193000,1,1802,5665,2011
+H407,canal side,HOUSE,661000,6,1712,5332,2015
+H288,Station Quarter,House,333000,5,1412,4499,2011
+H158, Orchard End,House ,756000,2,1546,2782,2016
+H305,Kings Park,Apartment,580000,6,1352,4801,2025
+H87, Market Hill, House,321000,5,1329,5276,1997
+H7,ELM GROVE,apartment,431000,4,,3921,2022
+H240, Elm Grove, House,249000,3,1307,1642,1998
+H142 ,Station Quarter ,Apartment,463000,2,1485,6727,2008
+H84,Kings Park ,HOUSE,659000,2,1413,3142,2014
+H264,canal side,Townhouse,791000,3,1085,5415,2022
+H558,  canal side ,  house ,796000,3,848, ,2024
+H163,STATION QUARTER,Townhouse,306000,5,1146,ten,2015
+H454,  elm grove ,Cabin ,417000,6,1328,n/a,2004
+H38,riverside,Cabin,-100000,5,1565,,
+H224,New Harbour,townhouse,821000,--,1772,,2012
+H399,canal side,House,420000,1,914,2233,2024
+H587,Orchard End,  townhouse ,556000,1,941,3943,
+H182,  canal side ,townhouse,abc,3,1446,2453,2007
+H391,Riverside,House,485000,2,1755,3926,2013
+ H258,  new harbour ,TOWNHOUSE,568000,1,810,500,1998
+H215,NEW HARBOUR,house,221000,6,1359,4670,2022
+H170,orchard end,Townhouse,462000,3,1398,4188,unknown
+H507 ,new harbour,Apartment,523000,6,1071,6277,2003
+H439 , Kings Park,Apartment,415000,1,1752,1105,2017
+H193,Elm Grove, Apartment,108000,1,1642, ,2023
+H69 ,Kings Park ,TOWNHOUSE,abc,-1,2089,2830,20244
+H135,Riverside,Townhouse,449000,4,803,3710,2012
+H8,Kings Park,Cabin,516000,2,927,,
+H552,NEW HARBOUR, House,497000,6,380,4421,2002
+ H401,ORCHARD END,  house ,90000,2,1344,2212,2009
+H292 ,orchard end,Apartment ,166000,6,1647,5110,2006
+H450,Market Hill ,House,572000,3,1534,2308,20244
+H63, Orchard End, Cabin,559000,6,1602,n/a,1996
+H474,Kings Park,HOUSE,288000,5,886,2157,1999
+H182 ,Market Hill,House,421000,4,1137,2334,2007
+H225,New Harbour, Townhouse,?,5,1320,6585,2025
+H343,Station Quarter,  house ,406000,5,1403,,2001
+H608,Market Hill,townhouse,540000,3,2271,2554,2023
+H390,Elm Grove,CABIN,434000,2,1500,n/a,1997
+H495,MARKET HILL,Townhouse ,330000,3,1214,5472,2024
+H479,NEW HARBOUR,  house ,634000,1,,5636,2024
+H301 ,Station Quarter ,Cabin,669000,2,1246,n/a,2020
+H72,  station quarter ,HOUSE,363000,--,2199,4254,1995
+H342,  new harbour ,HOUSE,N/A,3,1180,6197,2011
+H604,Market Hill ,Townhouse,520000,4,1601,2470,1997
+H94,Kings Park ,townhouse,487000,1,2409,3298,1997
+H306, New Harbour, House,109000,6,1438,7816,2014
+H596 ,Canal Side , Cabin,365000,1,0,,unknown
+H117,  riverside , Townhouse,493000,?,845,4248,2007
+H440,Station Quarter,APARTMENT,322000,2,1908,2362,2023
+H436, New Harbour,Townhouse,132000,6,1851,3093,1066
+H448,ELM GROVE,house,239000,2,1168,,2002
+H143,RIVERSIDE,Townhouse ,356000,2,762,2517,2021
+ H346,Canal Side ,apartment,abc,3,2161,5202,2015
+H524,Orchard End,APARTMENT,594000,2,2346,500,2023
+H249,Riverside,Apartment ,331000,6,2028,741,1998
+H74,Station Quarter,Apartment,416000,2,2149,4413,2017
+H609,RIVERSIDE,Apartment,592000,6,1674,,2007
+H334,Station Quarter,Townhouse,317000,4,1848,,2014
+H124,Elm Grove ,  apartment ,890000,3,1601,2272,2017
+H492, Market Hill,Townhouse,130000,4,1873,4694,2011
+H346 ,Market Hill,House ,664000,2,2655,2959,1997
+H423,MARKET HILL,  cabin ,432000,6,1549,,2012
+H249,Riverside,Apartment ,331000,6,2028,741,1998
+H342,  new harbour ,HOUSE,N/A,3,1180,6197,2011
+H77,Market Hill,HOUSE,371000,4,1195,,2020
+H1,Riverside, House,176000,N/A,1137,2355,2013
+ H639, Riverside,house,541000,,1681,,2018
+H424,Kings Park,apartment,578000,5,1833,4629,1997
+H154,riverside,  house ,358000,4,1376,7771,1999
+H379,Elm Grove,house,497000,6,2024,5319,1998
+H457,Canal Side, House,594000,3,1919,4140,2013
+H251 ,ELM GROVE,Townhouse,455000,5,1366,2481,2020
+H410,MARKET HILL,Apartment ,515000,5,1513,4634,2002
+H280,Canal Side,cabin,662000,6,1137,n/a,2016
+H587, Kings Park,House ,603000,5,799,1892,2015
+H70,Station Quarter,House,257000,3,929,,2015
+H411,  kings park ,Cabin,ten,6,1421,,2016
+H548, Orchard End,  cabin ,536000,2,1568,,2019
+H247 ,RIVERSIDE,Townhouse ,796000,4,1429,,2023
+H69 ,  riverside ,apartment,584000,5,1464,3093,2006
+H395,Orchard End ,Apartment ,400000,3,1467,,2002
+H131,KINGS PARK,Apartment,551000,12 units,923,3316,1066
+H87, Market Hill, House,321000,5,1329,5276,1997
+H635,Kings Park,CABIN,630000,2,0,,2011
+H317,New Harbour,Townhouse,507000,2,1907,12 units,2009
+H289,  elm grove ,Apartment,441000,,N/A,4867,2008
+H79,  station quarter ,House,551000,5,2161,5626,2009
+H492, Market Hill,Townhouse,130000,4,1873,4694,2011
+H433,Elm Grove,APARTMENT,628000,3,1784,,1995
+H253,Market Hill,  cabin ,225000,2,2244,n/a,2001
+H199, Market Hill,House,669000,5,1531,7023,abc
+H567,kings park,House ,687000,6,2516,4506,2000
+H237,Elm Grove,  cabin ,297000,2,1118,n/a,2006
+H445,Elm Grove,House,101000,6,1228,4728,1999

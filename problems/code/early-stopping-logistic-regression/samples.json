@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Up to 5 steps, patience 2",
+   "call": "model = EarlyStoppingLogisticRegression(learning_rate=0.4, max_steps=5, patience=2)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1],\n  [[0.5],\n   [1.5],\n   [2.5]],\n  [0, 1, 0])",
+   "expected": "model.weights = [0.2]\nmodel.bias = 0\nmodel.best_step = 1\nmodel.best_validation_loss = 0.75761"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = EarlyStoppingLogisticRegression(learning_rate=0.4, max_steps=5, patience=2)\nmodel.fit(X, y, X_valid, y_valid)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.5    , 0.54983, 0.59869, 0.64566]\npredict(X) = [1, 1, 1, 1]"
+  }
+ ]
+}

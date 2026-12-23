@@ -1,0 +1,7 @@
+station,district,station_type
+Central,Downtown,Metro
+City Hall,Downtown,Metro
+Harbour Front,Waterside,Ferry
+Museum,Waterside,Tram
+Lake Road,Suburbs,Tram
+West End,Suburbs,Bus

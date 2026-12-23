@@ -1,0 +1,28 @@
+{
+  "id": "knn-regression",
+  "number": 1147,
+  "title": "Distance-Weighted KNN Regression with Local Uncertainty",
+  "statement": "Implement a deterministic K-nearest-neighbor regressor. In addition to its prediction, report the selected neighbors, their distances, and the local weighted uncertainty. Exact-match queries require special treatment to avoid division by zero.\n\nWrite `knn_regression(X_train, y_train, X_query, k, power=2, tol=1e-12)`.\n\nInputs:\n- `X_train`: finite float array `(n,d)`, with `n >= 1`;\n- `y_train`: finite float array `(n,)`;\n- `X_query`: finite float array `(m,d)`;\n- `k`: integer with `1 <= k <= n`;\n- `power`: positive real number;\n- `tol`: nonnegative distance tolerance.\n\nFor each query, select the `k` training rows with the smallest squared Euclidean distance. Return their Euclidean distances in ascending order. Distance ties are resolved by smaller original training index.\n\nWeights are defined as follows:\n- If one or more selected distances are at most `tol`, those are exact matches: give them equal weights that sum to one, and the other selected neighbors weight zero.\n- Otherwise, assign unnormalized weight `1 / distance**power` and normalize the weights to sum to one.\n\nThe prediction is the weighted mean of selected targets. The local uncertainty is the weighted population variance of those targets around that prediction:\n\\[\nu_i=\\sum_{j=1}^k w_{i,j}(y_j-\\hat y_i)^2.\n\\]\n\nReturn:\n- `predictions`: float `(m,)`;\n- `neighbor_indices`: integer `(m,k)`;\n- `neighbor_distances`: float `(m,k)`;\n- `uncertainty`: float `(m,)`.\n\n#### Rules\n\nOnly NumPy. Do not use scikit-learn, SciPy, or external nearest-neighbor code. Do not mutate inputs. You may use matrix multiplication and `np.argpartition`, but final neighbor order must be deterministic.\n\n`m` may be zero: the outputs then have no rows.",
+  "topics": [
+    "NumPy",
+    "k-nearest neighbours"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Choose the `k` neighbors first, and look for exact matches only among them.",
+    "Fill the weights in two steps: 1 for the exact matches in the rows that have one, inverse distances in the others. Then divide each row by its sum."
+  ],
+  "explanation": "An exact match would have an infinite weight, so it takes all of it, shared with other exact matches. In every other row, nearer neighbors weigh more. The uncertainty is the variance under the same weights.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

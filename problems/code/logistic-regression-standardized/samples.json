@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two steps on four examples",
+   "call": "model = StandardizedLogisticRegression(learning_rate=0.4, steps=2, regularization=0.5)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1])",
+   "expected": "model.mean = [1.5]\nmodel.scale = [1.11803]\nmodel.weights = [0.30418]\nmodel.bias = 0"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = StandardizedLogisticRegression(learning_rate=0.4, steps=2, regularization=0.5)\nmodel.fit(X, y)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.39937, 0.46604, 0.53396, 0.60063]\npredict(X) = [0, 0, 1, 1]"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Degree 2, one step: one weight for each of x2, x1, x2², x1·x2, x1²",
+   "call": "model = PolynomialLogisticRegression(degree=2, learning_rate=0.5, steps=1)\nmodel.fit(\n  [[ 1. ,  2. ],\n   [ 0. ,  1. ],\n   [-1. ,  0.5]],\n  [1, 0, 1])",
+   "expected": "model.weights = [0.125  , 0.     , 0.27083, 0.125  , 0.16667]\nmodel.bias = 0.0833333"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = PolynomialLogisticRegression(degree=2, learning_rate=0.5, steps=1)\nmodel.fit(X, y)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.86216, 0.61755, 0.57877]\npredict(X) = [1, 1, 1]"
+  }
+ ]
+}

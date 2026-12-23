@@ -1,0 +1,20 @@
+{
+ "given": "matches\nmatch_id         home_team         away_team competition home_score away_score attendance   match_date\n   \"M25\"    \"Guest Eleven\"     \"river hawks\"   \" League\"        \"5\"        \"2\"        \" \" \"2025-01-28\"\n   \"M30\"  \"  river hawks \" \"  guest eleven \"       \"Cup\"        \"5\"        \"3\"     \"8658\" \"2025-07-04\"\n   \"M49\"     \"Silver Owls\"     \"Silver Owls\"   \" League\"       \"--\"       \"--\"     \"7619\" \"2025-03-22\"\n   \"M11\"    \" River Hawks\"     \"river hawks\"      \"Cup \"        \"0\"        \"0\"     \"5613\" \"2025-04-21\"\n   \"M48\"     \"Blue Comets\"  \"  river hawks \" \"  league \"        \"2\"        \"3\"         \"\" \"2025-06-23\"\n   \"M17\"     \"Blue Comets\"    \"River Hawks \"   \"League \"       \"-1\"       \"-2\"         \"\"           \"\"\n   \"M18\"     \"SILVER OWLS\"     \"SILVER OWLS\"    \"league\"        \"4\"        \"2\"     \"7646\" \"2025-06-27\"\n   \"M48\"     \"Blue Comets\"  \"  river hawks \" \"  league \"        \"2\"        \"3\"         \"\" \"2025-06-23\"\n    \"M6\" \"  guest eleven \"     \"blue comets\"       \"Cup\"       \"-1\"        \"4\"     \"2936\" \"2025-04-02\"\n\nteams\n         team      city conference\n\"River Hawks\" \"Ashford\"     \"East\"\n\"Blue Comets\"  \"Carlow\"     \"West\"\n\"Silver Owls\" \"Elmwood\"    \"North\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(matches, teams)",
+   "expected": "[9, 4, 1, 1, 44.4444, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(matches, teams)",
+   "expected": "match_id match_date competition    home_team home_city home_conference    away_team away_city away_conference  home_score  away_score  score_difference  total_score  result  attendance  attendance_imputed\n     M25 2025-01-28      league Guest Eleven   Unknown         Unknown  River Hawks   Ashford            East           5           2                 3            7 HomeWin        7646                   1\n     M11 2025-04-21         cup  River Hawks   Ashford            East  River Hawks   Ashford            East           0           0                 0            0    Draw        5613                   0\n     M48 2025-06-23      league  Blue Comets    Carlow            West  River Hawks   Ashford            East           2           3                -1            5 AwayWin        7646                   1\n     M18 2025-06-27      league  Silver Owls   Elmwood           North  Silver Owls   Elmwood           North           4           2                 2            6 HomeWin        7646                   0\n     M30 2025-07-04         cup  River Hawks   Ashford            East Guest Eleven   Unknown         Unknown           5           3                 2            8 HomeWin        8658                   0"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[5, 2, 5.2, 'East', 'league', 20]"
+  }
+ ]
+}

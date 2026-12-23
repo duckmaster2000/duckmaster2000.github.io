@@ -1,0 +1,39 @@
+{
+  "id": "regress-uneven-noise",
+  "number": 1196,
+  "title": "Regression with Input-Dependent Noise",
+  "statement": "Train a model that predicts an unknown number from the given inputs. What counts is how well it does on inputs it hasn't seen, not how small the training error is.\n\n#### Data\n\nEach example has three real-valued features. The conditional mean of the target is nonlinear in the inputs. Observation noise is heteroscedastic: its variance changes with one input feature, although the evaluation metric is mean squared error. Your goal is to predict the conditional mean, not the noise realization. Avoid allowing a few high-noise observations to dominate model selection.\n\n`x` is a list of 400 rows of three numbers in `train.json` and of 100 rows in `valid.json`, and `y` a list of as many targets. 200 more examples are kept back for the test.\n\n#### Your code\n\nThe file runs once from top to bottom: load the data and train the model there. Then the tests call `predict(test_path)`, where `test_path` is a JSON file with only `\"x\"`. It returns a plain list with one number for each input, in the same order.\n\n- Compare several models or settings on the validation data, and print what you find: Run shows it.\n- Work out every mean, scale or other statistic from the training data, never from the test inputs.\n- `predict` uses the trained model; it must not train anything, or read `train.json` or `valid.json`.\n- You may import NumPy, pandas, scikit-learn, SciPy and Python's standard library. PyTorch isn't available here.\n\n#### Score\n\nThe score compares your mean squared error with that of always answering the mean of the training targets:\n\n\\[\n100\\max\\left(0,\\,1-\\frac{MSE_{\\text{model}}}{MSE_{\\text{mean}}}\\right).\n\\]\n\nA score of 85 passes.",
+  "topics": [
+    "model selection",
+    "regularization",
+    "bias and variance"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas",
+      "scikit-learn"
+    ],
+    "files": [
+      "train.json",
+      "valid.json"
+    ],
+    "hidden": [
+      "test.json"
+    ],
+    "seconds": 60
+  },
+  "answer": {},
+  "hints": [
+    "With large noise, 100 validation examples can favor a model by luck. Cross-validation over all 500 is steadier.",
+    "A smooth model, such as `KernelRidge` with an RBF kernel, averages over neighbors instead of following single points."
+  ],
+  "explanation": "The noise can't be predicted, so no model reaches 100. The solution chooses the smoothness of a kernel ridge model with 5-fold cross-validation, where every example is used for checking once.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

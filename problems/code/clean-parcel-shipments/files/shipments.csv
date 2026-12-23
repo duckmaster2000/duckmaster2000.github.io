@@ -1,0 +1,163 @@
+shipment_id,depot,service,weight_kg,promised_days,actual_days,shipping_cost
+P360,castle yard,Express,15.1,7,9,39.27
+P611 ,River Park ,  freight ,5.8,7,8,
+P358,Airport,Standard,0.2,4,3,39.18
+P120, Mill Road,Freight,0,4,5,
+P174,River Park , Standard,8.5,5,3,-4.50
+P296,RIVER PARK,Economy,7.6,1,2,29.21
+P447,RIVER PARK,EXPRESS,15.6,6,9,-4.50
+P285,temporary site,Standard,3.9,4,5,25.75
+P287,airport,Standard ,1.1,4,2,22.82
+P270,Dock Street ,EXPRESS,6.5,7,5,
+P552,river park,ECONOMY,-1,3,abc,3.08
+P298,Castle Yard ,Express,0,3,4,5.57
+P585, North Gate,Standard,10.2,2,3,3.11
+P608,  temporary site ,Freight,1.1,4,4,
+P528,OLD DEPOT, Express,1.5,6,3,37.55
+P172,  river park ,Freight,8.2,6,1,
+ P527,Old Depot,Express,1.0,--,8,21.05
+P609,Mill Road, Standard,4.0,4,1,8.09
+P269,mill road,Freight,0.5,0,6,
+ P59,Airport,  express ,4.9,1,9,11.97
+P500,  mill road ,economy,0.2,7,8,5.30
+P537, Airport,Economy,1.3,7,3,6.94
+P424,Castle Yard ,Standard ,7.6,2,5,12.48
+ P241,North Gate,  express ,0.9,5,7,8.82
+P579,castle yard,Freight,4.9,6,6,n/a
+P347,Temporary Site ,  standard ,3.9,3,8,16.96
+P45,  mill road ,Express,5.1,5,365,
+P51 ,Castle Yard,Standard, ,7,5,14.45
+P89,AIRPORT,Freight,0.2,7,abc,n/a
+P532, Old Depot,express,4.1,2,8,34.40
+P170,north gate,freight,0.2,5,2,n/a
+P209,AIRPORT,Economy ,1.2,5,3,38.02
+P533,  mill road ,Freight ,7.0,6,0,
+P315, River Park,  economy ,7.3,2,8,
+P88, Mill Road, Freight,2.4,4,3,n/a
+P390 ,North Gate,EXPRESS,14.2,2,1,19.85
+P171,castle yard,Freight,3.6,1,6,
+P552 ,airport,Economy,2.8,5,7,32.44
+P426,  mill road ,FREIGHT,10.5,3,8,
+P463,North Gate,economy,1.4,5,3,7.26
+P406,Airport , Freight,7.1,1,5,
+P562,north gate,  economy ,0.2,,2,8.97
+P231,Temporary Site,  standard ,13.7,1,3,10.14
+P545,Temporary Site ,Economy, ,3,1,20.66
+P3,north gate,Standard,11.5,4,3,34.22
+P398,  north gate , Economy,11.6,1,7,
+P217,mill road,Standard,9.1,4,7,16.56
+P430,DOCK STREET, Economy,1.9,0,3,28.91
+P79,Airport,Economy,7.5,6,6,27.62
+P365,North Gate,Express ,0.2,4,3, 
+ P628,Mill Road ,FREIGHT,9.1,4,6,
+P248,TEMPORARY SITE,Standard,14.5,3,7,24.36
+P69 ,Old Depot,Express,3.0,2,9,3.77
+P483,Temporary Site ,Freight ,2.9,2,4,n/a
+P294,North Gate, Economy,18.5, ,6,33.57
+P310,  mill road ,Economy,3.2,7,8,34.24
+P638,mill road,Express,9.0,7,1,28.08
+P420, River Park, Express,9.3,6,7,--
+P328, Dock Street,Freight ,13.5,4,3,n/a
+P121,Airport , Economy,11.9,2,abc,37.07
+P582,  dock street ,Express ,0.2,2,7,31.86
+P483,Temporary Site ,Freight ,2.9,2,4,n/a
+P90, Castle Yard,Standard, ,7,2,6.90
+P452,  dock street ,  economy ,0.6,3,5,7.39
+P238, Airport,  express ,10.2,7,5,
+P319, Dock Street,  economy ,14.5,N/A,7,37.16
+P566,  north gate ,standard,11.7,3,3, 
+P604,North Gate, Freight,11.1,1,abc,
+P296,temporary site, Economy,9.5,7,6,15.02
+P37,Temporary Site,EXPRESS,5.5,6, ,12.63
+P63, Dock Street,Freight,6.9,1,2,
+P541 ,Dock Street,Standard,16.6,2,1,
+ P580,OLD DEPOT,Standard,0.2,ten,8,25.12
+P128,North Gate ,Express ,3.5,--,1,
+P251,  temporary site ,Freight,10.9,0,8,n/a
+P367,DOCK STREET, Express,11.7,7,7,22.93
+P170, Castle Yard,economy,8.0,1,4,36.53
+P110,North Gate ,  freight ,7.3,5,3,n/a
+P636,Old Depot,Freight,1.8,4,8,n/a
+P503,RIVER PARK,Freight,8.6,2,7,
+P10,Dock Street,Express,3.1,4,5, 
+ P115,River Park,express,6.2,0,2,10.58
+P233,airport,Standard,10.4,1,9,
+P517,Dock Street,standard,3.3,1,9,5.31
+P336,Old Depot ,Economy,5.1,4,,
+P472,AIRPORT,Standard ,10.4,2,4,15.36
+P155,Temporary Site,Economy,3.2,6,2,
+P228 , River Park,Express,-1,3,9,21.87
+P275,North Gate ,  express ,7.6,,2,-4.50
+P124,DOCK STREET,Standard,0.2,0,2,25.88
+P191,NORTH GATE, Standard,6.3,2,1,15.07
+P371,old depot, Freight,7.3,3,9,
+P152,TEMPORARY SITE,FREIGHT,8.2,5,6,
+P401,TEMPORARY SITE, Standard,abc,2,365,29.75
+P509,Castle Yard ,Express,-1,4,2,7.83
+P627, River Park,Economy,4.6,7,3,39.77
+P15,Mill Road ,Economy,7.2,4,1,-4.50
+P550,MILL ROAD,  economy ,7.2,5,N/A,18.50
+P112, Temporary Site,Economy,11.7,4,8,18.78
+P476,Old Depot ,economy,unknown,5, , 
+P103,Temporary Site ,Express ,0,3,2,28.05
+P476,Old Depot ,economy,unknown,5, , 
+P574,Old Depot,Express,5.7,7,3,
+P244,North Gate,STANDARD,3.1,2,1,23.40
+P323,DOCK STREET,freight,3.6,5,1,
+P94,  river park ,Express,unknown,,4,15.68
+P531,AIRPORT,economy,1.4,1,5,5.56
+P188,OLD DEPOT,Economy ,0.2,1,1,31.55
+P16,old depot,Standard,5.2,2,4,5.77
+ P34,TEMPORARY SITE,Standard,9.6,5,6,27.66
+P245,airport,  freight ,11.2,1,abc,
+P396, Mill Road,standard,10.7,2,8,16.77
+P388,temporary site,Standard,3.6,6,2,24.07
+P374,  temporary site ,Freight,9.4,1,7,n/a
+P161,mill road,Freight,1.4,6,1,
+P252,Airport,express,1.4,2,4, 
+P504,temporary site,Express,5.4,4,8,27.74
+ P147, Airport,Freight,10.8,4,9,
+P518,CASTLE YARD,Standard,2.0,5,2,15.10
+ P348,Dock Street,Standard,5.7,4,7,15.23
+P402,NORTH GATE,Standard,5.6,6,5,11.55
+P257,Dock Street,EXPRESS,4.7,3,3,
+P91,Old Depot,freight,16.6,3,8,
+P604 , River Park,Standard,1.8,5,8,25.93
+ P277,Old Depot,express,16.0,4,7,--
+P349, Castle Yard,freight,5.6,?,-2,
+P195,NORTH GATE,  freight ,12.3,5,4,
+P85,North Gate,  economy ,12.2,7,9,
+P227 ,RIVER PARK,Freight,10.7,2,3,
+ P493,Old Depot,Freight,11.0,3,8,
+P350,Mill Road,freight,1.4,5,4,
+P220,Castle Yard,FREIGHT,7.5,2,5,
+P216,Dock Street ,express,11.1,--,3,17.56
+P330,Airport,express,6.4,6,1,
+P14,Mill Road,Freight ,16.3,6,6,
+P536,Mill Road,Economy,0.2,6,8,29.81
+P77,MILL ROAD,Standard ,1.4,5,2,4.05
+P436, Temporary Site,  freight ,8.7,12 units,9,
+P196,Temporary Site,Express,5.4,5,5,
+P168,dock street,STANDARD,9.9,4,5,5.20
+P357,airport,Express,13.2,7,9,32.18
+P366,Castle Yard,  freight ,10.2,7,2,
+P373,Airport,Economy,1.5,7,2,31.19
+P300,Temporary Site,Standard,9.1,6,3,28.23
+P320,CASTLE YARD,Freight,7.2,6,5,
+ P2, North Gate,  express ,0.2,2, ,-4.50
+P320,Castle Yard ,Express ,0.2,5,6,18.63
+P595,Castle Yard,  express ,0.2,1,N/A,39.41
+P428 ,  airport ,FREIGHT,3.6,0,6,
+P89 ,dock street,express,10.0,5,1,33.60
+P441,  mill road ,Freight,0.2,5,5,n/a
+P68,Temporary Site,Standard,9.3,2,9,18.29
+P245 ,Dock Street,Economy ,3.6,6,7,39.08
+P539,  airport ,  freight ,0,3,7,
+P224,  river park ,Freight,2.6,7,9,n/a
+P224,  river park ,Freight,2.6,7,9,n/a
+P114,mill road, Express,7.8,6,1,
+P606, River Park,Standard ,5.3,4,6,28.08
+P606, River Park,Standard ,5.3,4,6,28.08
+P131,river park, Express,0.2,3,8,9.84
+P343,Airport,Economy,8.8,4,4,24.11
+P131,OLD DEPOT,  standard ,5.1,6,2,11.20

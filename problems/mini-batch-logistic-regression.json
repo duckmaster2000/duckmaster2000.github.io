@@ -1,0 +1,29 @@
+{
+  "id": "mini-batch-logistic-regression",
+  "number": 1158,
+  "title": "Mini-Batch Logistic Regression with Reproducible Shuffling",
+  "statement": "Implement a binary logistic regression estimator trained with shuffled mini-batch gradient descent.\n\nWrite the class `MiniBatchLogisticRegression`. The starter code has its methods.\n\nInitialize weights and bias to zero on every `fit`. At the start of `fit`, make one generator, `rng = np.random.default_rng(seed)`. At the start of each epoch, take the order of the examples from `rng.permutation(n)`. Split the permutation into batches, including a final smaller batch. For each batch, compute the mean binary cross-entropy gradient over its own examples plus the L2 gradient `regularization * weights`; do not regularize the bias. Update weights and bias simultaneously.\n\nStore `weights`, `bias`, and `loss_history`, where `loss_history[e]` is the full-training-set regularized objective after epoch e. Return probabilities and labels as one-dimensional arrays.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`, and no global random numbers (`np.random.seed`, `np.random.shuffle`). The sigmoid must be stable for very large and very negative logits.",
+  "topics": [
+    "logistic regression",
+    "NumPy",
+    "optimization"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Make the generator once, before the first epoch. Made again in every epoch, it would give the same order each time.",
+    "`order[i:i + batch_size]` is right for the last, smaller batch too."
+  ],
+  "explanation": "Each update uses the mean gradient over its own batch, so in the smaller last batch every example counts for more. One generator for the whole fit gives a new order each epoch and the same run for the same seed.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

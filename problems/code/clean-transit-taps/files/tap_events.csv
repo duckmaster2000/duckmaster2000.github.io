@@ -1,0 +1,163 @@
+event_id,station,route_code,rider_category,passengers,fare,event_time
+E300,Central,T7,member,5,3.43,2025-03-04 00:45
+E189, Depot Gate,T5,  adult , ,1.38,2025-03-02 07:30
+E527,City Hall,T3,Student ,abc,8.47,2025-06-01 02:45
+E211,West End,T5 ,Staff,5,,2025-06-15 05:30
+E105 ,Depot Gate,T8,STUDENT,2,9.07,2025-06-14 12:00
+E61,Depot Gate,T9,STUDENT,1,3.46,2025-05-08 15:30
+E95,Central,T6,MEMBER,4,,2025-07-04 13:00
+E474, Pop Up Stop,T5,,1,5.22,2025-02-05 02:00
+E38,west end,T7 , Member,3,6.66,2025-05-13 16:45
+E400,Pop Up Stop,T3,  member ,1,3.88,2025-09-05 01:45
+E322,City Hall,T9,member,2,8.84, 2025-03-18 21:00
+E502,Lake Road,T1,Staff ,6,n/a,2025-03-03 14:00
+ E624,CITY HALL,T5,  student ,5,10.36,2025-07-14 14:30
+E244,HARBOUR FRONT,T6, ,4,8.56,2025-08-13 18:30
+E109,Pop Up Stop,T3,Adult,6,10.30,2025-06-15 02:45
+E385,Lake Road ,T4, Staff,8,,2025-09-25 03:45
+E284, Pop Up Stop,T8,Member,1,11.00,2025-06-14 07:00
+E82,pop up stop,T1 ,Student,6,8.83,2025-05-24 05:00
+E186,  lake road ,T1, Adult,4,8.90,2025-01-09 23:15
+E73,Museum,T2,Student,3,10.55, 
+E505,Lake Road,T5,Staff,5,,2025-03-22 21:45
+E382 ,City Hall,T7,member,2,8.74, 2025-04-17 04:15
+E629,Harbour Front,T7,,0,12.55,2025-04-17 17:15
+E386,Lake Road,T2,Adult,5,2.00,2025-06-27 08:00
+E326,West End ,T1,  member ,2,12 units,2025-03-01 03:45
+E24,Pop Up Stop ,T4,Adult,2,11.42,2025-03-03 03:30
+ E374, Museum,T4,STUDENT,8,13.99,2025-08-07 17:45
+E445,West End,T9,ADULT,5,8.59,2025-06-18 01:45
+E73,Museum,T2,Student,3,10.55, 
+E190,Museum ,T8,Adult,1,9.67,2025-03-14 22:15
+E470,pop up stop,T9, Member,2,7.69, 2025-03-16 15:15
+E22,City Hall,T1,Student ,2,2.35,2025-07-14 12:45
+E325 ,MUSEUM,T5,,1,6.98,2025-03-14 15:30
+E243,Harbour Front ,T5,  student ,1,11.22,2025-06-17 07:30
+E219,pop up stop,T2,Member,1,12.39,2025-06-05 20:15
+E69,Central,T4,STUDENT,1,10.83,2025-03-01 01:00
+E480,HARBOUR FRONT,T4,Adult,1,N/A,2025-01-04 17:30
+E145, Museum,T8, Member,,3.76,2025-07-14 10:00
+E307,  city hall ,T2,staff,-1,n/a,2025-08-10 01:45
+E158,Harbour Front,T6,Staff,8,,2025-05-09 18:00
+E11,Central,T1,,8,7.34,2025-03-04 07:15
+E581,City Hall,T8,Staff,1,, 2025-02-01 08:15
+E418,Central ,T9,Student ,6,2.50,2025-07-13 05:15
+E497,pop up stop,T7 , ,3, ,2025-01-12 15:45
+E495,Harbour Front,T9, Adult,2,2.49,2025-02-25 14:45
+E459,City Hall ,T8, Staff,1,,2025-07-28 15:15
+E567,Harbour Front ,T1,staff,abc,n/a,2025-08-05 08:30
+E554,Pop Up Stop,T3,ADULT,1, ,2025-08-18 13:15
+E354, Pop Up Stop,T3,  student ,4,3.05,2025-02-02 23:30
+E74,Depot Gate,T8,Member,8,7.75,2025-03-16 23:15
+E234,Harbour Front ,T8,adult,1,7.39,2025-02-25 23:00
+E578,Museum ,T8,  student ,6,2.99,2025-06-15 14:15
+E404,CENTRAL,T9,Staff,2,,2025-03-16 05:00
+E57,Pop Up Stop,T8,STUDENT,8,13.11,2025-05-22 20:00
+E196,Depot Gate,T1, Adult,1,10.81,2025-03-01 14:45
+E241,Harbour Front,T7,Student,1,13.79,2025-01-10 18:15
+E580, Central,T7,Adult,2,,2025-06-19 13:00
+E155,WEST END,T7,Member,8,10.06,2025-06-21 20:45
+ E116, Central,T8,member,8,10.07,2025-06-04 12:30
+E305,pop up stop,T1,  staff ,6,, 
+E328,City Hall,T4,Adult ,8, ,2025-06-19 00:15
+E416,city hall,T5, Adult,1,, 2025-09-20 09:00
+E58,Pop Up Stop,T6 ,Staff ,1,n/a,2025-06-21 11:30
+E547,depot gate,T7,Adult,2,13.46,2025-01-28 17:15
+ E331,Museum,T5 ,  member ,1,3.36,2025-07-14 09:15
+E259,CITY HALL,T2,  member ,6,12.47,2025-01-19 04:45
+E35,Pop Up Stop,T8,,2,4.05,2025-06-13 04:30
+E457,Museum,T5,Member,1,9.37,2025-08-27 06:15
+E140,Lake Road,T5,Member,2,10.01, 2025-07-12 23:00
+E627,Lake Road,T2,Student,1, ,2025-02-09 07:00
+E527 ,DEPOT GATE,T8,member,1,1.19,2025-03-17 00:45
+E607,Pop Up Stop,T9,  student ,4,4.99,2025-02-04 11:30
+E615,  harbour front ,T7, Staff,3,,2025-07-26 10:00
+E191,Pop Up Stop,T4,,unknown,9.41,2025-05-11 12:45
+E395,  west end ,T5,staff,3,,2025-03-14 15:45
+E220,west end,T2,Student,1,8.73,2025-04-11 09:15
+E462,CENTRAL,T1,MEMBER,1,6.09,2025-02-23 12:30
+E197,Pop Up Stop ,T7,,1,2.80,2025-07-24 22:00
+E47,City Hall,T8,Member ,5,9.41,2025-06-08 00:45
+E184,Central,T9,Staff ,4,,2025-08-25 14:00
+E258,Harbour Front,T8, Member,3,6.07,2025-09-22 09:30
+E398 ,harbour front,T8,  student ,0,2.64,2025-03-18 21:30
+E491 , Central,T7 ,  staff ,2,,2025-06-07 23:00
+E323,WEST END,T2, Member,1,5.48,2025-05-11 10:00
+E77,CITY HALL,T8,Member,5,3.49, 2025-01-18 09:15
+E56,Lake Road,T9, Staff,2,n/a,2025-09-26 19:30
+E349,Harbour Front,T4,Adult,8,,2025-01-07 07:30
+E513,Museum,T8,  student ,3,9.00,2025-07-21 23:30
+E195,Pop Up Stop ,T8 ,Member,5,5.09,2025-05-27 11:00
+E115,WEST END,T6,Adult ,1,3.99,2025-07-18 22:15
+E565,Pop Up Stop ,T3,member,2,12.85,2025-08-28 08:15
+E421,West End,T6,Adult,1,1.21,2025-06-19 04:30
+E438,City Hall ,T1, Student,1,7.50,2025-05-06 12:45
+E626,  west end ,T4,MEMBER,1,12.47,2025-05-25 03:15
+E433,City Hall ,T8,student,999,10.71,2025-01-12 22:45
+E573,Central,T6,Student,4,7.65,2025-05-01 18:30
+E302,Pop Up Stop,T3,Member ,2,-2.50,2025-03-22 19:00
+E617 ,  city hall ,T5,Member ,4,5.20,2025-02-06 09:30
+E134,Pop Up Stop,T2,MEMBER,6,-2.50,2025-04-09 01:15
+E78,LAKE ROAD,T4,Adult,-1,12.76,2025-01-28 11:00
+E28, Lake Road,T5,MEMBER,1,4.81,2025-07-18 03:45
+E388,City Hall,T4,STUDENT,2,4.63,2025-04-04 01:45
+E157,Depot Gate,T6, Staff,6,,2025-09-05 00:00
+E476,City Hall,T5,STUDENT,2,,2025-03-23 19:00
+E87,WEST END,T3,Adult,3,7.32,2025-06-10 10:00
+E414,lake road,T5 ,Adult ,0,,2025-05-01 14:30
+E72,West End,T1,Adult,3,5.12,2025-06-18 22:15
+E185, Lake Road,T4, Member,5,9.32,2025-03-13 10:00
+E282,Depot Gate,T6,,6,5.53,2025-03-04 11:30
+E276, Pop Up Stop,T5,STAFF,2,,2025-06-14 07:00
+E111,  city hall ,T5,STUDENT,2,2.29,
+E544,City Hall,T1,Staff,4,n/a,2025-06-13 21:15
+E77,Museum ,T9,Adult,1,6.32,2025-02-12 09:30
+E348,LAKE ROAD,T5, Member,8,,2025-07-08 23:45
+E510,West End ,T1,  adult ,1,2.25,2025-08-08 00:30
+E283,Lake Road,T1,Student,1,9.13,2025-03-28 19:30
+E236,West End,T5,  staff ,8,,2025-02-17 10:15
+E104,central,T6, Student,2,4.37,2025-05-27 09:00
+E31, Harbour Front,T8,Member,1,12.83,2025-03-07 20:30
+E416,  central ,T4,  adult ,1,11.03,2025-01-20 13:30
+E177,City Hall ,T1,STAFF,8,,2025-09-16 01:00
+E496,central,T3,adult,2,12.38,2025-07-09 05:00
+E340,CENTRAL,T8,Student,8,13.15,2025-01-08 15:15
+E485,DEPOT GATE,T7, Student,2,4.05,2025-02-01 03:45
+E567 ,LAKE ROAD,T5,Student,2,4.93,2025-03-25 10:15
+E625,CENTRAL,T7,ADULT,5,,2025-08-25 15:15
+E71,Harbour Front ,T5,Student,1,9.35,2025-04-14 13:15
+E114,Central ,T9,,1,4.84,2025-03-04 23:15
+E166,museum,T3,STAFF,5,,2025-04-28 00:15
+ E524,Depot Gate,T3,Adult,5,, 2025-03-16 17:30
+E372,HARBOUR FRONT,T4,  member ,4,10.44, 2025-08-05 00:30
+E514 ,  depot gate ,T8, Student,5,,2025-08-19 00:15
+E208,HARBOUR FRONT,T7,Staff,1,n/a,2025-05-26 14:45
+E207,MUSEUM,T5,,8,2.44,2025-09-08 05:00
+E332,Lake Road,T4,Adult,1,10.71,2025-09-21 20:00
+E621,Lake Road ,T4,staff,2,,2025-01-03 04:30
+E450,  harbour front ,T1,Staff,2,n/a,2025-07-08 16:00
+E313,Lake Road ,T4,Student ,1,1.25,2025-03-13 16:15
+ E232,  lake road ,T8,Student,2,3.99,2025-06-13 02:30
+E222,central,T9,Staff,5,n/a,2025-01-23 21:45
+E83,  central ,T8,Adult ,1,7.16,2025-06-13 04:30
+E638,CENTRAL,T2,Member,2,12.35,2025-04-27 23:00
+E372,Museum,T9,Adult,2,12.74,2025-01-18 20:30
+E77,CITY HALL,T8,Member,5,3.49, 2025-01-18 09:15
+E362,West End ,T8 ,Member,abc,4.35,2025-05-14 18:15
+E201,City Hall,T4,Staff ,1,,2025-06-09 17:15
+ E413, Pop Up Stop,T8,STAFF,3,,2025-09-10 22:15
+ E397,POP UP STOP,T4 , Staff,5,n/a,2025-03-02 02:00
+E89,West End ,T6,Adult,1,7.79,2025-09-06 11:15
+E412,  city hall ,T9,,,9.12,2025-01-02 08:45
+E362 , Pop Up Stop,T7,Adult,1,9.97,2025-02-25 10:15
+E280,pop up stop,T2, Student,1,8.56,2025-03-20 05:30
+E313,Lake Road ,T4,Student ,1,1.25,2025-03-13 16:15
+E32,MUSEUM,T1,Member,4,1.71,2025-08-17 09:45
+E613,Depot Gate ,T3, Student,8,13.66,2025-02-01 15:00
+E362 ,Depot Gate ,T9,ADULT,6,3.43,2025-01-08 16:30
+E177, Harbour Front,T4,Adult,1,11.76,2025-01-02 06:45
+E313,Lake Road ,T4,Student ,1,1.25,2025-03-13 16:15
+E426,Lake Road ,T9,  adult ,,3.21,2025-01-28 11:45
+E444, City Hall,T4,Adult ,5,12.25,2025-01-03 19:30
+E187,Depot Gate,T6,Member,2,,2025-04-28 15:45
+E199, Lake Road,T3,,1,1.64,2025-04-14 15:00

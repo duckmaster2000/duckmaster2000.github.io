@@ -5,7 +5,7 @@
 // The website gets every problem in one file, problems/bank.json, built when the site is published, together with
 // the class folders of the Problemset tab (problemset/folders.json).
 
-export const TYPES = { number: 'Number', choice: 'Multiple choice', code: 'Code output', formula: 'Formula', explain: 'Explain why' };
+export const TYPES = { number: 'Number', choice: 'Multiple choice', code: 'Code output', formula: 'Formula', explain: 'Explain why', program: 'Coding' };
 export const SOURCES = { 'hand-written': 'Hand-written', olympiad: 'Past olympiad', ai: 'AI-written' };
 export const LEVELS = { 1: 'Warm-up', 2: 'Easy', 3: 'Medium', 4: 'Hard', 5: 'Very hard' };
 // The USAAIO round a problem prepares for.  A problem without "round" is a Round 1 problem.
@@ -111,6 +111,8 @@ export function allTopics(problems) {
 }
 
 export const checkable = p => (p.answer.parts || []).length > 0;
+// A coding problem: an editor and tests on its own page (ide.js), with its files in problems/code/<id>/.
+export const isCoding = p => p.type === 'program';
 
 // A problem's page, from inside problemset/: ?p=1001 for the bank's problems, ?p=<id> for your own.
 export const pageKey = p => (p.number ? String(p.number) : p.id);
@@ -130,6 +132,13 @@ export function problemError(p, id = p && p.id) {
   if (![1, 2, 3, 4, 5].includes(p.difficulty)) return 'difficulty must be a whole number from 1 to 5';
   if (p.round !== undefined && ![1, 2, 3].includes(p.round)) return 'round must be 1, 2 or 3';
   if (!Object.hasOwn(TYPES, p.type)) return `type must be one of ${Object.keys(TYPES).join(', ')}`;
+  if (p.type === 'program') {
+    const c = p.code;
+    const names = v => Array.isArray(v) && v.every(x => typeof x === 'string' && /^[\w-]+(\.[\w-]+)*$/.test(x));
+    if (!c || typeof c !== 'object' || !names(c.packages)) return 'a coding problem needs “code” with a list of “packages”';
+    if (!names(c.files ?? []) || !names(c.hidden ?? [])) return '“files” and “hidden” in “code” must be lists of file names';
+    if (c.seconds !== undefined && !(isNum(c.seconds) && c.seconds >= 1 && c.seconds <= 300)) return '“seconds” in “code” must be a number from 1 to 300';
+  }
   const a = p.answer;
   if (!a || typeof a !== 'object' || !Array.isArray(a.parts ?? [])) return 'the answer must have a list of parts';
   const parts = a.parts ?? [];
@@ -152,7 +161,7 @@ export function problemError(p, id = p && p.id) {
       return `${bad}: the kind must be number, vector, choice or text`;
     }
   }
-  if (!parts.length && !(typeof a.text === 'string' && a.text.trim())) return 'the answer needs parts that can be checked, or a model answer';
+  if (p.type !== 'program' && !parts.length && !(typeof a.text === 'string' && a.text.trim())) return 'the answer needs parts that can be checked, or a model answer';
   if ('text' in a && typeof a.text !== 'string') return 'the model answer must be text';
   if (!Array.isArray(p.hints ?? []) || !(p.hints ?? []).every(h => typeof h === 'string' && h.trim())) return 'hints must be a list of texts';
   if (typeof (p.explanation ?? '') !== 'string') return 'the explanation must be text';

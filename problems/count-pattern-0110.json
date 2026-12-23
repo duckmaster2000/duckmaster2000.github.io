@@ -1,0 +1,29 @@
+{
+  "id": "count-pattern-0110",
+  "number": 1191,
+  "title": "Count the Pattern 0110",
+  "statement": "A binary trace contains a match whenever a length-four window is exactly `0,1,1,0`. Count all matching windows, including overlapping matches if they occur.\n\nWrite the class `Pattern0110Model`.\n\nInput is binary `torch.int32` of shape `(B,L)` with `L >= 4`. Return an int32 tensor `(B,)`. Only windows fully inside each sequence are considered.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.\n\nThis page runs your code on a small imitation of PyTorch, which has only what these rules allow.",
+  "topics": [
+    "PyTorch training",
+    "CNNs",
+    "activation functions"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`images.float().unsqueeze(1)` has the shape `(B, 1, L)` that `Conv1d` needs. Then a kernel looks at one window at a time.",
+    "Punish the two ends and reward the two in the middle. The match gives 2, so which bias leaves 1?"
+  ],
+  "explanation": "The match gives 2 − 1 = 1. A wrong pixel takes away 1, so a near match gives 0 and ReLU removes the rest.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

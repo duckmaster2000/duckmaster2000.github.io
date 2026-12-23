@@ -1,0 +1,29 @@
+{
+  "id": "pca-by-power-iteration",
+  "number": 1148,
+  "title": "Top-K PCA with Deflation, Reconstruction and Explained Variance",
+  "statement": "A dataset contains correlated features. Compute its top principal components using power iteration rather than a full eigendecomposition, then project and reconstruct the data. Return enough information to verify orthogonality and explained variance.\n\nWrite `pca_decompose(X, k, steps=1000, tol=1e-10, seed=0)`.\n\n`X` is a finite float array `(n,d)`, with `n >= 2`. Require `1 <= k <= min(d,n-1)`, `steps >= 1`, and `tol > 0`.\n\n1. Compute the feature mean and centered matrix `Xc`.\n2. Estimate the top `k` eigenvectors of the sample covariance \\(\\displaystyle C=X_c^TX_c/(n-1)\\)\n   using power iteration with deflation. Do not explicitly construct `C`; compute covariance-vector products as `Xc.T @ (Xc @ v)/(n-1)`.\n3. Orthogonalize each new component against previously found components after every covariance-vector product. Normalize it to unit length.\n4. Stop an individual component when the smaller of `||v_new-v_old||` and `||v_new+v_old||` is at most `tol`, or when `steps` iterations have been used.\n5. Fix the sign of each component so its largest-magnitude coordinate is nonnegative.\n6. Compute each eigenvalue using the Rayleigh quotient with the original covariance operator. Sort components by descending eigenvalue.\n7. Compute scores, reconstruction using the top-k components, and explained-variance ratios relative to the total sample variance.\n\nReturn:\n- `mean`: `(d,)`;\n- `components`: `(d,k)`, columns are orthonormal directions;\n- `eigenvalues`: `(k,)`, descending;\n- `scores`: `(n,k)`;\n- `reconstruction`: `(n,d)`;\n- `ratios`: `(k,)`, each selected eigenvalue divided by the total sample variance, or 0 when that variance is 0.\n\n#### Degenerate cases\n\nIf the residual covariance operator for a requested component has norm at most `tol`, complete the remaining component columns with deterministic orthonormal vectors obtained by orthogonalizing standard basis vectors against the components already found. Assign those completed directions eigenvalue zero. This rule also handles an entirely constant dataset. The output must contain finite values.\n\n#### Rules\n\nOnly NumPy. Do not call `np.linalg.eig`, `eigh`, `eigvals`, `eigvalsh`, `svd` or `svdvals`. Do not form the covariance matrix. Draw the starting vectors from `np.random.default_rng(seed)`; do not use NumPy's global random numbers.",
+  "topics": [
+    "NumPy",
+    "linear algebra",
+    "dimensionality reduction"
+  ],
+  "difficulty": 5,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Multiplying by \\(C\\) stretches the direction of largest variance the most, so repeated products turn toward it.",
+    "After each product, take away the parts along the components already found: `v -= Q @ (Q.T @ v)`. Doing it twice keeps them orthogonal to roundoff."
+  ],
+  "explanation": "Power iteration finds the direction of largest variance. Removing the found directions from every product (deflation) makes the next largest win. `Xc.T @ (Xc @ v)` gives the covariance product in \\(O(nd)\\) without the \\(d\\times d\\) matrix.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

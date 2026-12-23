@@ -1,0 +1,29 @@
+{
+  "id": "masked-gaussian-nll",
+  "number": 1155,
+  "title": "Masked Diagonal-Gaussian NLL with Analytic Gradients",
+  "statement": "A regression model predicts an independent Gaussian distribution for each output coordinate. Some target coordinates are missing. Compute the masked negative log-likelihood and its exact gradients with respect to the predicted mean and log variance.\n\nWrite `masked_gaussian_nll(target, mean, log_variance, mask=None)`.\n\n`target`, `mean`, and `log_variance` are finite float arrays with identical shape `(n,d)`, where `n >= 1` and `d >= 1`. `log_variance` stores the natural logarithm of variance, not standard deviation. `mask` is an optional Boolean array `(n,d)`; True means the target coordinate is observed. If omitted, all coordinates are observed.\n\nFor every observed coordinate, define\n\\[\n\\ell_{i,j}=\\frac12\\left[\n\\log(2\\pi)+s_{i,j}\n+(y_{i,j}-\\mu_{i,j})^2e^{-s_{i,j}}\n\\right].\n\\]\nThe overall loss is the mean over all observed scalar coordinates, not the mean of per-row means. `per_example[i]` is the mean loss over observed coordinates in row `i`; if a row has no observed coordinates, define its per-example loss to be zero. If the entire batch has no observed coordinates, raise `ValueError`.\n\nReturn:\n- `loss`: Python float;\n- `per_example`: float `(n,)`;\n- `grad_mean`: float `(n,d)`;\n- `grad_log_variance`: float `(n,d)`.\n\nFor `N` total observed coordinates, the gradients on observed entries are\n\\[\n\\frac{\\partial L}{\\partial\\mu_{i,j}}\n=\\frac{\\mu_{i,j}-y_{i,j}}{N}e^{-s_{i,j}},\n\\quad\n\\frac{\\partial L}{\\partial s_{i,j}}\n=\\frac{1}{2N}\\left[1-(y_{i,j}-\\mu_{i,j})^2e^{-s_{i,j}}\\right].\n\\]\nBoth gradients must be exactly zero on masked entries.\n\n#### Rules\n\nOnly NumPy. Do not modify inputs or clip log variances. Inputs use log variances in `[-15,15]`.",
+  "topics": [
+    "NumPy",
+    "probability",
+    "calculus"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Set the terms of missing coordinates to zero, then divide by the number that are there.",
+    "A row with nothing observed would divide by zero: divide by `np.maximum(count, 1)`."
+  ],
+  "explanation": "With the log variance as the parameter, the variance is always positive and the gradient stays simple. The loss divides by all observed coordinates, so rows with more of them count more.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

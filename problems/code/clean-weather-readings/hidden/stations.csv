@@ -1,0 +1,7 @@
+station_id,station_name,zone
+S1,Harbour,Coast
+S2,Lighthouse,Coast
+S3,Old Town,Centre
+S4,Station Square,Centre
+S5,Hill Top,Uplands
+S6,Reservoir,Uplands

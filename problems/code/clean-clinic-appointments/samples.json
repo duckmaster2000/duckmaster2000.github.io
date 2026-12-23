@@ -1,0 +1,20 @@
+{
+ "given": "appointments\nappointment_id           clinic patient_group      visit_type wait_minutes appointment_status   charge\n          \"A9\"  \"Bridge House \"      \" Child\"      \" Checkup\"           \"\"                 \"\"  \"76.41\"\n         \"A48\"  \"Bridge House \"       \"Adult\" \"Consultation \"         \"60\"        \"Completed\"       \"\"\n          \"A2\"     \"Oak Street\"    \"  child \"       \"Checkup\"         \"13\"       \"Cancelled \"       \"\"\n         \"A61\"    \"MOBILE UNIT\"       \"Adult\"      \" Checkup\"       \"1000\"        \"Cancelled\" \"101.12\"\n         \"A31\" \"  mobile unit \"       \"adult\"       \"Checkup\"          \"?\"        \"COMPLETED\"  \"63.11\"\n         \"A70\"   \"Mobile Unit \"       \"Child\"  \"Consultation\"         \"94\"       \"Cancelled \"  \"76.15\"\n         \"A17\"     \"OAK STREET\"      \" Adult\"  \"consultation\"          \"9\"                \" \"  \"34.16\"\n         \"A70\"   \"Mobile Unit \"       \"Child\"  \"Consultation\"         \"94\"       \"Cancelled \"  \"76.15\"\n         \"A67\"       \"BAY VIEW\"      \"Adult \"  \"Consultation\"         \"31\"        \"Completed\" \"161.58\"\n\nclinics\n        clinic  region clinic_type\n  \"Oak Street\" \"North\"   \"General\"\n    \"Bay View\" \"South\"   \"General\"\n\"Bridge House\"  \"East\"   \"General\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(appointments, clinics)",
+   "expected": "[9, 4, 1, 1, 22.2222, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(appointments, clinics)",
+   "expected": "appointment_id       clinic   region clinic_type patient_group   visit_type  wait_minutes appointment_status  charge  charge_imputed wait_band  charge_per_wait_min\n           A17   Oak Street    North     General         adult consultation             9            unknown   34.16               0       Low              3.79556\n            A2   Oak Street    North     General         child      checkup            13          cancelled   76.15               1       Low              5.85769\n           A48 Bridge House     East     General         adult consultation            60          completed   76.15               1      High              1.26917\n           A67     Bay View    South     General         adult consultation            31          completed  161.58               0  Moderate              5.21226\n           A70  Mobile Unit Unmapped    Unmapped         child consultation            94          cancelled   76.15               0      High             0.810106"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[5, 2, 41.4, 'Unmapped', 87.01, 40]"
+  }
+ ]
+}

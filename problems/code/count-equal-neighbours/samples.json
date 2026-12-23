@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The example",
+   "call": "model = EqualPairCountModel()\nmodel(torch.tensor([[0, 0, 1, 1, 0, 1],\n [0, 1, 0, 1, 0, 1],\n [1, 1, 1, 1, 1, 1]], dtype=torch.int32))",
+   "expected": "tensor([2, 0, 5], dtype=torch.int32)"
+  },
+  {
+   "name": "Every row of 2 pixels",
+   "call": "model = EqualPairCountModel()\nmodel(torch.tensor([[0, 0],\n [0, 1],\n [1, 0],\n [1, 1]], dtype=torch.int32))",
+   "expected": "tensor([1, 0, 0, 1], dtype=torch.int32)"
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "clean-food-deliveries",
+  "number": 1170,
+  "title": "Food Delivery Order Analysis",
+  "statement": "A delivery platform wants to analyze delivery duration and customer charges. Its order export contains repeated order rows, inconsistent restaurant names, and invalid duration or fee values.\n\n#### Data files\n\n- `deliveries.csv`: `delivery_id`, `restaurant`, `customer_type`, `distance_km`, `duration_min`, `delivery_fee`, `tip`.\n- `restaurants.csv`: `restaurant`, `cuisine`, `service_zone`.\n\nRestaurant lookup names are unique and standardized. Numbers may be missing or invalid.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(orders, restaurants)` returns a list with the six answers of Part A.\n- `clean(orders, restaurants)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Row count.\n2. Distinct restaurant names after strip + title.\n3. Duplicate `delivery_id` copies.\n4. Number of nonblank `duration_min` values that are not numbers.\n5. Percentage of blank `delivery_fee` values.\n6. Number of distinct standardized restaurant names absent from `restaurants.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `delivery_id`; standardize restaurant using strip + title; strip and lowercase `customer_type`.\n2. Convert `distance_km`, `duration_min`, `delivery_fee`, and tip to numeric.\n3. Keep first `delivery_id`.\n4. Remove rows with missing/nonpositive distance or duration, duration > 240, or a negative `delivery_fee` or `tip`. A missing tip becomes 0.0. Keep missing delivery fee for imputation.\n5. Fill missing `delivery_fee` with the median among rows of the same `customer_type`. Compute medians before filling; use global median if a type has no observed fee. Add `fee_imputed`.\n6. Join restaurant metadata; fill missing cuisine and `service_zone` with `Unmapped`.\n7. Create `speed_kmh = 60*distance_km/duration_min`, `total_paid = delivery_fee + tip`, and `duration_band`: `Fast` for <=20 min, `Standard` for >20 and <=45, `Slow` for >45.\n8. Return the table with exactly these columns, in this order: `delivery_id`, `restaurant`, `cuisine`, `service_zone`, `customer_type`, `distance_km`, `duration_min`, `delivery_fee`, `fee_imputed`, `tip`, `speed_kmh`, `total_paid`, `duration_band`. Sort by `delivery_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Number of retained deliveries.\n2. Number of imputed delivery fees.\n3. Total customer payment (`total_paid`).\n4. Cuisine with highest mean delivery duration (alphabetical tie break).\n5. Mean delivery speed for `member` customers.\n6. Percentage of deliveries in the `Slow` band.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "deliveries.csv",
+      "restaurants.csv"
+    ],
+    "hidden": [
+      "deliveries.csv",
+      "restaurants.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `orders.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none.",
+    "A comparison with NaN is False. Use that to remove missing distances, and `isna() | ...` to keep missing fees."
+  ],
+  "explanation": "A missing tip means no tip, so it becomes 0. A missing fee was charged but not recorded, so it is estimated from the same type of customer, and flagged.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

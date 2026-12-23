@@ -1,0 +1,20 @@
+{
+ "given": "lines\nline_id order_id             product       category quantity unit_price discount\n  \"L33\"    \"O35\"   \"Wireless Mouse \"         \"Home\"    \"ten\"    \"-5.00\"      \"?\"\n  \" L4\"    \"O13\"         \" Yoga Mat\"      \"  home \"      \"6\"      \"N/A\"       \"\"\n  \"L46\"    \"O19\"    \"Wireless Mouse\" \"Electronics \"      \"3\"    \"31.87\"    \"0.2\"\n   \"L7\"    \"O47\"         \"Yoga Mat \" \"Electronics \"      \"3\"    \"32.45\"       \"\"\n  \"L32\"     \"O4\"         \" Yoga Mat\"  \"Electronics\"      \"2\"     \"8.11\"    \"1.5\"\n  \"L68\"    \"O53\" \"  wireless mouse \"  \"Electronics\"     \"12\"    \"50.77\"    \"0.3\"\n  \"L60\"   \"O35 \"          \"Notebook\"  \"ELECTRONICS\"      \"1\"        \" \"       \"\"\n  \"L21\"     \"O5\"     \"Travel Pillow\"         \"HOME\"     \"12\"    \"32.59\"       \"\"\n  \"L68\"    \"O53\" \"  wireless mouse \"  \"Electronics\"     \"12\"    \"50.77\"    \"0.3\"\n\nproducts\n         product    department\n     \"Desk Lamp\"        \"Home\"\n\"Wireless Mouse\" \"Accessories\"\n      \"Notebook\"  \"Stationery\"\n      \"Yoga Mat\"    \"Outdoors\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(lines, products)",
+   "expected": "[9, 4, 1, 1, 11.1111, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(lines, products)",
+   "expected": "line_id order_id        product  department    category  quantity  unit_price  discount  discount_imputed  gross_revenue  net_revenue\n    L21       O5  Travel Pillow     Unknown        home        12       32.59      0.25                 1         391.08       293.31\n    L46      O19 Wireless Mouse Accessories electronics         3       31.87       0.2                 0          95.61       76.488\n    L68      O53 Wireless Mouse Accessories electronics        12       50.77       0.3                 0         609.24      426.468\n     L7      O47       Yoga Mat    Outdoors electronics         3       32.45      0.25                 1          97.35      73.0125"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[4, 2, 869.279, 'electronics', 191.989, 75]"
+  }
+ ]
+}

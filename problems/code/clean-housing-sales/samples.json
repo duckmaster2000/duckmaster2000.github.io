@@ -1,0 +1,20 @@
+{
+ "given": "sales\nsale_id      neighborhood  property_type sale_price bedrooms floor_area_sqft lot_area_sqft sale_year\n   \"H2\"       \"Riverside\"   \"Apartment \"   \"710000\"      \"2\"          \"2022\"        \"4638\"    \"2021\"\n  \"H18\" \"station quarter\"    \"Apartment\"         \"\"      \"6\"          \"1683\"            \"\"    \"2025\"\n  \"H15\"     \"MARKET HILL\"        \"House\"   \"441000\"      \"6\"          \"1310\"            \"\"    \"2020\"\n  \"H18\" \"station quarter\"    \"Apartment\"         \"\"      \"6\"          \"1683\"            \"\"    \"2025\"\n  \"H69\"  \"  market hill \"    \"APARTMENT\"   \"300000\"       \"\"          \"1509\"        \"4201\"    \"2013\"\n   \"H6\"     \"NEW HARBOUR\"   \" Apartment\"  \"-100000\"      \"6\"           \"969\"            \"\"    \"2002\"\n  \"H61\"     \"New Harbour\"    \"apartment\"   \"717000\"      \"2\"          \"1342\"        \"6207\"    \"2018\"\n  \"H51\"       \"riverside\"        \"House\"   \"507000\"      \"6\"          \"1147\"        \"2726\" \"unknown\"\n  \"H19\"       \"Riverside\" \"  apartment \"      \"N/A\"      \"5\"          \"1173\"        \"3443\"    \"2017\"\n\nareas\n     neighborhood planning_zone borough\n      \"Riverside\"      \"Zone A\"  \"East\"\n    \"Market Hill\"      \"Zone B\"  \"East\"\n\"Station Quarter\"      \"Zone C\" \"North\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(sales, areas)",
+   "expected": "[9, 4, 1, 1, 44.4444, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(sales, areas)",
+   "expected": "sale_id neighborhood planning_zone borough property_type  sale_price  bedrooms  floor_area_sqft  lot_area_sqft  lot_area_imputed  sale_year  price_per_sqft price_band\n    H15  Market Hill        Zone B    East         House      441000         6             1310           4638                 1       2020         336.641        Mid\n     H2    Riverside        Zone A    East     Apartment      710000         2             2022           4638                 0       2021         351.137    Premium\n    H61  New Harbour       Unknown Unknown     Apartment      717000         2             1342           6207                 0       2018         534.277    Premium\n    H69  Market Hill        Zone B    East     Apartment      300000       NaN             1509           4201                 0       2013         198.807        Mid"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[4, 1, 575500, 'Apartment', 'Zone B', 50]"
+  }
+ ]
+}

@@ -1,0 +1,163 @@
+activity_id,learner_id,course,activity_type,watch_minutes,completion_pct,device
+C555,U22,Guest Lectures,Reading,97,100,Phone
+C496,U42,intro to python,LIVE,1,,Phone 
+C215,U15,Data Structures ,  quiz ,44,45,Phone
+C439,U43,Data Structures,Live,-3,n/a, Tablet
+C21 ,U8,creative writing,QUIZ,14,33,tablet
+C532,U20,Pilot Course,Quiz,7,9,Phone
+C334,U13,  linear algebra ,Reading,56,60,laptop
+C590,,  creative writing ,LIVE,2,n/a,Tablet 
+C619,U38,Data Structures ,QUIZ,12,67,
+C105,U39,Intro To Python,  video ,1,100,laptop
+C30,U15,Intro To Python, Live,28,, Tablet
+C100,U7,NUMBER THEORY,video,27,21,laptop
+C158,U4,Data Structures,Live,1,,laptop
+C117,U28,Data Structures,Video,37,100,Phone
+C104,U1,Intro To Python,video,13, ,  phone 
+C575 ,U4 ,  guest lectures ,reading,36,45,  phone 
+C42,U15,Pilot Course,Live,35,n/a,
+C400,U13,World History,Reading,10, ,Tablet
+C632,U19,Guest Lectures,Live,54,n/a,Laptop
+C287,U21,Guest Lectures,Video,55,72,Tablet
+ C475,U40,guest lectures,READING,1,54,Tablet 
+C123,U8, Pilot Course,live,72,,Tablet
+C407,U2, Pilot Course,reading,130,98,phone
+C319,U40,  pilot course ,Reading,12,89, Tablet
+C19,U24,Data Structures,reading,16,100,  phone 
+C156,U34,  number theory , Video,28,79, Laptop
+C457 ,U29,Intro To Python,Reading ,11,99, Tablet
+C470,U18,  world history ,Reading,37,33,TABLET
+C161,U12, Data Structures,Video,abc,, Phone
+C73,U20,Intro To Python,Live,25,,Tablet 
+C274,U30,NUMBER THEORY, Live,5,,Phone
+C43,U11,DATA STRUCTURES,Video,5,45,tablet
+C347,U7,Number Theory ,Video ,10,,Tablet
+C306,U22,Creative Writing,QUIZ,9,-5, Laptop
+C234,U6,  number theory ,Quiz,23,60,Laptop 
+C346,,  number theory ,reading,31,100,Phone
+C510,U22,Number Theory,LIVE,75,, Phone
+C467,U21,Intro To Python, Live,52,n/a,Laptop
+C81,U10,Creative Writing,live,32,,Phone
+C325,U41, Linear Algebra,Reading,5000,95,Tablet
+C262,U9,Intro To Python,Quiz,36,100, Phone
+C529,U42 , Intro To Python, Video,abc,,Phone 
+C68 ,U2,  intro to python ,Quiz,14,100,Laptop 
+C547,U9, World History,Live,44,n/a, Laptop
+C527,U35,Data Structures,Reading,11,89,phone
+C62,U4,data structures, Quiz,42,82,Laptop
+C178,U32,Number Theory,Quiz,5,48,  phone 
+C369,U34,Linear Algebra,live,128,,  tablet 
+C206,U20,data structures, Video,52,83, Laptop
+C92,U11,Linear Algebra,  quiz ,65,100,tablet
+C458,U35,Intro To Python,quiz,6,96,Phone
+C553,U27,LINEAR ALGEBRA,Reading,45,100,Laptop 
+C535,U44, Creative Writing, Live,49,,Laptop 
+C589,U15,Creative Writing,Quiz,44,17,Phone
+C115,U21,Number Theory,LIVE,44,n/a,Laptop
+C161 ,U44,  number theory ,Quiz,17,100,Tablet 
+C372,U26,NUMBER THEORY, Quiz,24,100,laptop
+C61,U43,PILOT COURSE,Video,6,91,Phone
+C316,U31, Intro To Python,Reading,19,,  laptop 
+C562,U45,Linear Algebra, Live,10,,  laptop 
+C461,,Creative Writing ,quiz,26,, Tablet
+C222,U38,INTRO TO PYTHON,VIDEO,1,,phone
+C142 ,U5,World History , Live,33,,Phone
+C515,U24,  pilot course ,Quiz,2,100, 
+C399,U2, Number Theory, Live,15,,  laptop 
+C506,U31 ,intro to python,  quiz ,51, ,
+C415,U32,linear algebra,  live ,28,n/a,phone
+ C491,U32,PILOT COURSE,Reading,21,100,Laptop 
+C507,U2,Creative Writing,VIDEO,12,7,Phone 
+C163,U28,Creative Writing ,video,33,90, Tablet
+C125,U22,CREATIVE WRITING, Video,-3,,  laptop 
+C480, ,Data Structures,Reading,17,54,laptop
+C477,U9 ,world history,VIDEO,18,-5,Tablet 
+C11 ,U20,  data structures ,  quiz ,15,100,PHONE
+ C9,U14,intro to python,VIDEO,unknown,,Laptop
+C51,U10,Linear Algebra ,Reading,8,68, 
+C161 ,U4, Number Theory, Video,28,100, Laptop
+C114,U33 , World History,quiz,10,51,  phone 
+C235,U2,Intro To Python, Reading,5000,,tablet
+C340,U35,DATA STRUCTURES,Live ,5000,,  tablet 
+C12,U37,  data structures ,  video ,0,88,Laptop
+C573,U39,pilot course,Video ,87,82,Phone
+C349,U23,  world history , Live,-3,n/a,Tablet 
+ C434,U31,Number Theory ,  video ,109,69,laptop
+C99,U42,Intro To Python,QUIZ,3,44,Tablet
+ C141,U37,Linear Algebra,LIVE,91,, Phone
+C58,U7,Linear Algebra,Video,41,12 units,Tablet
+C428,U2,Pilot Course ,VIDEO,12,,tablet
+C514,U18, Linear Algebra, Quiz,72,44,laptop
+C562,U45,Linear Algebra, Live,10,,  laptop 
+ C273,U4,  intro to python ,VIDEO, ,75,TABLET
+C276,U4,Linear Algebra,Quiz,25, ,
+C344,U44,PILOT COURSE,Quiz,2,abc,PHONE
+C519,U41,Intro To Python ,Live,1,n/a,Phone
+C171,U30,World History,Live,14,n/a,Laptop
+C116 ,U42,Guest Lectures ,Video,135,,Laptop 
+C566,U20,Guest Lectures , Quiz,14,100,laptop
+C256,U9,intro to python,Quiz,66,60,Tablet
+C92,U23, Guest Lectures,video,35,100,Laptop
+C138 ,U3,Intro To Python,QUIZ,36,96,Tablet 
+C591,U33,data structures, Live,9,,Tablet 
+C557,U43,Guest Lectures,reading,50,45, Laptop
+C552,U21,  data structures ,Reading ,78,81,  laptop 
+C430,U11, World History,Quiz,59,100,  phone 
+C28,U26,Guest Lectures,QUIZ,7,88,
+C526,U39,Creative Writing,Live,45,,Laptop
+C148,U4,Creative Writing,LIVE,71,,  laptop 
+C174,U44,PILOT COURSE,READING,31,100,
+C70,U41,Intro To Python ,Video,2,100,Laptop
+C539,U5,World History,Video,12,100,Laptop
+C172 ,U16,pilot course,  quiz ,43,92,
+C60,U44,Creative Writing, Reading,49,100,TABLET
+C259,U37,LINEAR ALGEBRA,reading,6,,tablet
+C493,U26, Linear Algebra,  video ,4,98,Laptop
+C282,U42,Creative Writing ,Quiz,14,50, 
+C546,U32,Linear Algebra, Quiz,20,88,LAPTOP
+C361,U6,guest lectures,Quiz,35,92, 
+C233,U35,Pilot Course,Quiz,19,85,phone
+C602 ,U7,  number theory ,Live,2,,LAPTOP
+C118,U33,Guest Lectures, Reading,6,,TABLET
+C147,U8,Pilot Course,Live,47,n/a, Tablet
+C39,U28, Pilot Course,Video,abc,90,PHONE
+C107,U43,Number Theory, Video,34,100,Tablet
+C370,U37,Pilot Course, Live,45,n/a,Tablet 
+C31,U16,Pilot Course,Live,29,, Tablet
+C462,U8 ,Linear Algebra, Quiz,8,49,Laptop 
+C598,U14,Data Structures,Quiz,13,52,  laptop 
+C511,,Data Structures ,  video ,,9,Tablet 
+C181,U31,linear algebra,Reading,5,97,Tablet
+C577,U18,Linear Algebra ,  video ,1,18,Tablet
+C354,, Guest Lectures,READING,16, ,Tablet
+C39 ,U29,Guest Lectures, Reading,44,89,  tablet 
+C134,U31,intro to python,VIDEO,14,78,Laptop
+C282,U42,Creative Writing ,Quiz,14,50, 
+C167,U31,  intro to python , Reading,20,-5,tablet
+C529 ,U39, Intro To Python,Video,22,94, Phone
+C471,U23 ,  data structures ,Video,209,94,Phone 
+C561,U21,Pilot Course,Reading,11,41,PHONE
+C445,U5,world history,quiz,17,100,tablet
+C597,U7 ,world history, Video,--,65,  phone 
+C78,,Data Structures,  reading ,12,100,Laptop
+C364,U32,DATA STRUCTURES, Video,101,100,Phone
+C208,U2,PILOT COURSE,VIDEO,43,44, Tablet
+C189,U21, Intro To Python,video,33,41,Laptop
+C269,U27,Guest Lectures,Live,43,n/a, Phone
+C438,U20,  pilot course ,video,1,, Tablet
+C482,U29,Guest Lectures,Live,12,,TABLET
+C80,U36,Data Structures,Quiz,4,100,Laptop
+C400,U16,Data Structures,Reading,2,100,Tablet 
+C193 ,U9,Guest Lectures,video,12,9,Laptop
+C271,U22 ,CREATIVE WRITING,Quiz,0,68,Tablet 
+C581 ,U32,LINEAR ALGEBRA,Reading,16,100,Laptop
+C147,U8,Pilot Course,Live,47,n/a, Tablet
+C242,U3,Data Structures,  reading ,35,100,Tablet
+C638,U1,linear algebra,live,28,,
+C595,U13 ,Creative Writing,Video,148,22, Tablet
+C78,U43,data structures,Quiz,4,100,phone
+C370,U37,Pilot Course, Live,45,n/a,Tablet 
+C185,U21,PILOT COURSE,Quiz ,5000,57,Phone 
+C332,U13,World History,Video,abc,100,  phone 
+C332 ,U34,Guest Lectures,reading,48,100, Laptop
+C429,U32,Creative Writing,READING,42,62,TABLET

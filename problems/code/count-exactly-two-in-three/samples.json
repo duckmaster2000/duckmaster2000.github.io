@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The example",
+   "call": "model = ExactlyTwoInThreeModel()\nmodel(torch.tensor([[1, 1, 0, 1, 0, 1],\n [1, 0, 0, 0, 1, 1],\n [1, 1, 1, 1, 1, 1]], dtype=torch.int32))",
+   "expected": "tensor([3, 1, 0], dtype=torch.int32)"
+  },
+  {
+   "name": "Every row of 3 pixels",
+   "call": "model = ExactlyTwoInThreeModel()\nmodel(torch.tensor([[0, 0, 0],\n [0, 0, 1],\n [0, 1, 0],\n [0, 1, 1],\n [1, 0, 0],\n [1, 0, 1],\n [1, 1, 0],\n [1, 1, 1]], dtype=torch.int32))",
+   "expected": "tensor([0, 0, 0, 1, 0, 1, 1, 0], dtype=torch.int32)"
+  }
+ ]
+}

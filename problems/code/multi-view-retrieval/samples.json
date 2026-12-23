@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The example: only the shared view counts",
+   "call": "multi_view_retrieval(\n  [[[1., 0.],\n    [0., 0.]]],\n  [[[0., 1.],\n    [1., 0.]],\n  \n   [[1., 0.],\n    [0., 1.]]],\n  [1., 1.],\n  2)",
+   "expected": "scores = [[0., 1.]]\ntop_indices = [[1, 0]]\ntop_scores = [[1., 0.]]\nbest = [1.]\nmargin = [1.]"
+  },
+  {
+   "name": "Two shared views with different weights",
+   "call": "multi_view_retrieval(\n  [[[1., 0.],\n    [0., 2.]]],\n  [[[2., 0.],\n    [1., 0.]],\n  \n   [[0., 1.],\n    [0., 1.]],\n  \n   [[1., 1.],\n    [0., 3.]]],\n  [3., 1.],\n  2)",
+   "expected": "scores = [[0.75   , 0.25   , 0.78033]]\ntop_indices = [[2, 0]]\ntop_scores = [[0.78033, 0.75   ]]\nbest = [0.78033]\nmargin = [0.03033]"
+  }
+ ]
+}

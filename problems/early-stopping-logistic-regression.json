@@ -1,0 +1,29 @@
+{
+  "id": "early-stopping-logistic-regression",
+  "number": 1164,
+  "title": "Early-Stopping Logistic Regression",
+  "statement": "Implement a binary classifier that selects the best epoch using a separate validation set.\n\nWrite the class `EarlyStoppingLogisticRegression`. The starter code has its methods.\n\nStart weights and bias at zero. After every full-batch training update, calculate validation binary cross-entropy (without the regularization penalty). The best loss starts at infinity, so the first update is always an improvement. After that, an update is an improvement only if its validation loss is strictly less than the best previous loss minus `min_delta`. Save a copy of weights and bias on improvement. Stop after `patience` consecutive non-improving updates or after `max_steps` total updates. Restore the best saved parameters before returning.\n\nStore `weights`, `bias`, `best_step` (1 for the first update) and `best_validation_loss`. Raise `ValueError` when `patience` is below 1.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`. The validation data may only be used to choose the step. The sigmoid and the loss must be stable.",
+  "topics": [
+    "logistic regression",
+    "regularization",
+    "model selection"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Save `w.copy()`: if you update `w` in place, a saved `w` would change with it.",
+    "The validation loss from the logits, \\(\\log(1+e^{z})-yz\\), is `np.logaddexp(0, z) - y * z`, and never infinite."
+  ],
+  "explanation": "Once the validation loss stops improving, more steps only fit the training set better. Going back to the best copy means that the `patience` steps after it cost time, not quality.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

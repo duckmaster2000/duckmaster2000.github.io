@@ -1,0 +1,29 @@
+{
+  "id": "class-weighted-logistic-regression",
+  "number": 1157,
+  "title": "Class-Weighted Logistic Regression",
+  "statement": "In an imbalanced dataset, positive and negative mistakes may have different importance. Implement a weighted binary logistic regression class.\n\nWrite the class `WeightedLogisticRegression`. The starter code has its methods.\n\nUse per-example loss\n\\[\n\\ell_i=-a y_i\\log p_i-(1-y_i)\\log(1-p_i),\n\\]\nwhere `a=positive_weight`, plus `l2/2 * ||w||^2`. Average the weighted data loss over the number of examples, not the sum of class weights. The intercept is unregularized. Derive exact gradients.\n\nEvery `fit` call resets parameters to zero and performs exactly the specified number of full-batch updates. `predict` returns int labels: 1 where the probability is at least `threshold`. Store `weights` and `bias`. The constructor or `fit` raises `ValueError` when `positive_weight` is not positive or `l2` is negative.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`. The sigmoid must be stable for very large and very negative logits.",
+  "topics": [
+    "logistic regression",
+    "NumPy",
+    "evaluation metrics"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "The weight multiplies the error of each positive example: \\(p-y\\) becomes \\(a(p-1)\\) where \\(y=1\\).",
+    "A stable sigmoid uses \\(1/(1+e^{-z})\\) where \\(z\\ge0\\) and \\(e^{z}/(1+e^{z})\\) elsewhere."
+  ],
+  "explanation": "The gradient is that of ordinary logistic regression with each \\(p_i-y_i\\) multiplied by its weight, divided by the number of examples (not by the sum of the weights).",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

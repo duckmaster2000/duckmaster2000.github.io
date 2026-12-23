@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two steps on three examples, three classes",
+   "call": "model = SoftmaxRegressionGD(learning_rate=0.4, steps=2, regularization=0.5)\nmodel.fit(\n  [[0., 1.],\n   [1., 0.],\n   [2., 2.]],\n  [0, 1, 2],\n  3)",
+   "expected": "model.W = [[-0.20844,  0.02604,  0.1824 ],\n [ 0.02604, -0.20844,  0.1824 ]]\nmodel.b = [ 0.01893,  0.01893, -0.03786]"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = SoftmaxRegressionGD(learning_rate=0.4, steps=2, regularization=0.5)\nmodel.fit(X, y, 3)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [[0.34534, 0.27316, 0.3815 ],\n [0.27316, 0.34534, 0.3815 ],\n [0.20736, 0.20736, 0.58527]]\npredict(X) = [2, 2, 2]"
+  }
+ ]
+}

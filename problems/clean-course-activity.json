@@ -1,0 +1,38 @@
+{
+  "id": "clean-course-activity",
+  "number": 1177,
+  "title": "Online Course Engagement Cleaning",
+  "statement": "An online learning platform wants to analyze learner engagement. Session exports contain duplicated activity records, inconsistent course labels, and invalid watch-time or completion values.\n\n#### Data files\n\n- `activity.csv`: `activity_id`, `learner_id`, `course`, `activity_type`, `watch_minutes`, `completion_pct`, `device`.\n- `courses.csv`: `course`, `subject_area`, `difficulty`.\n\nCourse lookup names are unique and standardized.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(activity, courses)` returns a list with the six answers of Part A.\n- `clean(activity, courses)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of activity rows.\n2. Distinct standardized course names.\n3. Duplicate `activity_id` copies.\n4. Number of nonblank `watch_minutes` values that are not numbers.\n5. Percentage of blank device fields.\n6. Number of distinct standardized courses absent from `courses.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `activity_id` and `learner_id`; standardize course with strip + title; strip and lowercase `activity_type` and `device`; replace blank device with `unknown`.\n2. Convert `watch_minutes` and `completion_pct` to numeric.\n3. Keep first occurrence of `activity_id`.\n4. Remove missing `learner_id`, missing/nonpositive `watch_minutes`, `watch_minutes` > 1000, or a `completion_pct` outside [0,100]. Keep missing `completion_pct`.\n5. Fill missing `completion_pct` with median for the same `activity_type`; use global median if the group has no valid values. Compute before filling; add `completion_imputed`.\n6. Join course metadata; fill unmatched `subject_area` and difficulty with `Unknown`.\n7. Add `watch_band`: `Brief` <10 minutes, `Regular` [10,45), `Extended` >=45. Add `completed_flag` equal to 1 iff `completion_pct` >= 90.\n8. Return the table with exactly these columns, in this order: `activity_id`, `learner_id`, `course`, `subject_area`, `difficulty`, `activity_type`, `watch_minutes`, `completion_pct`, `completion_imputed`, `completed_flag`, `device`, `watch_band`. Sort by `activity_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Retained activity rows.\n2. Number of imputed completion values.\n3. Number of distinct learners.\n4. Subject area with highest mean completion percentage (alphabetical tie break).\n5. Mean `watch_minutes` for completed rows.\n6. Percentage of rows in `Extended`.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "activity.csv",
+      "courses.csv"
+    ],
+    "hidden": [
+      "activity.csv",
+      "courses.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `activity.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none.",
+    "`completed_flag` uses the completion after it was filled in."
+  ],
+  "explanation": "The bands have a closed lower and an open upper end, so 10 is Regular and 45 is Extended. Conditions in order do this: `np.select([m < 10, m < 45], [\"Brief\", \"Regular\"], \"Extended\")`.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two steps, and the threshold with the best F1",
+   "call": "model = ThresholdLogisticRegression(learning_rate=0.4, steps=2)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1],\n  [[0.5],\n   [1. ],\n   [1.5],\n   [2.5]],\n  [0, 1, 1, 1])",
+   "expected": "model.weights = [0.33158]\nmodel.bias = -0.0294178\nmodel.threshold = 0.574972"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = ThresholdLogisticRegression(learning_rate=0.4, steps=2)\nmodel.fit(X, y, X_valid, y_valid)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.49265, 0.57497, 0.65334, 0.72419]\npredict(X) = [0, 1, 1, 1]"
+  }
+ ]
+}

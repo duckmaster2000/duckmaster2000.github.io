@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Six of one class and three of another, in batches of 3",
+   "call": "stratified_batches([0, 0, 1, 0, 0, 1, 0, 1, 0], 3)",
+   "expected": "class_values = [0, 1]\nclass_counts = [[2, 1],\n [2, 1],\n [2, 1]]"
+  },
+  {
+   "name": "drop_last leaves out the short batch",
+   "call": "stratified_batches([5, 5, 2, 5, 2, 5, 5], 3, drop_last=True)",
+   "expected": "class_values = [2, 5]\nclass_counts = [[1, 2],\n [1, 2]]"
+  }
+ ]
+}

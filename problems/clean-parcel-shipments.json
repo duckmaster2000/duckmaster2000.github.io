@@ -1,0 +1,37 @@
+{
+  "id": "clean-parcel-shipments",
+  "number": 1173,
+  "title": "Parcel Shipment Delay Analysis",
+  "statement": "A logistics company wants to compare shipping delays across depots and service classes. The raw export includes duplicated shipment events and invalid weights or delivery durations.\n\n#### Data files\n\n- `shipments.csv`: `shipment_id`, `depot`, `service`, `weight_kg`, `promised_days`, `actual_days`, `shipping_cost`.\n- `depots.csv`: `depot`, `region`, `depot_type`.\n\nDepot names in the lookup are standardized and unique.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(shipments, depots)` returns a list with the six answers of Part A.\n- `clean(shipments, depots)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of shipment rows.\n2. Distinct standardized depot names.\n3. Duplicate `shipment_id` copies.\n4. Number of nonblank `actual_days` values that are not numbers.\n5. Percentage of blank `shipping_cost` values.\n6. Number of distinct standardized depots not in `depots.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `shipment_id`; standardize depot with strip + title; strip and lowercase `service`.\n2. Convert `weight_kg`, `promised_days`, `actual_days`, `shipping_cost` to numeric.\n3. Keep first occurrence of `shipment_id`.\n4. Remove missing/nonpositive weight, `promised_days`, or `actual_days`; also remove `actual_days` > 90 and a negative `shipping_cost`. Keep missing cost for imputation.\n5. Fill missing `shipping_cost` using median within service; compute before filling, falling back to global median. Add `cost_imputed`.\n6. Join depot metadata; fill unmatched region and `depot_type` with `Unknown`.\n7. Create `delay_days = actual_days-promised_days`, `delay_flag` equal to 1 iff `delay_days` > 0, and `weight_band`: `Light` <=2 kg, `Medium` >2 and <=10, `Heavy` >10.\n8. Return the table with exactly these columns, in this order: `shipment_id`, `depot`, `region`, `depot_type`, `service`, `weight_kg`, `promised_days`, `actual_days`, `delay_days`, `delay_flag`, `shipping_cost`, `cost_imputed`, `weight_band`. Sort by `shipment_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Number of retained shipments.\n2. Number with imputed shipping cost.\n3. Mean `delay_days` (negative values are early deliveries).\n4. Region with highest late-delivery percentage (alphabetical tie break).\n5. Mean `shipping_cost` for `express` service.\n6. Percentage of shipments in `Heavy` band.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "depots.csv",
+      "shipments.csv"
+    ],
+    "hidden": [
+      "depots.csv",
+      "shipments.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `shipments.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none."
+  ],
+  "explanation": "Early deliveries have a negative delay, so the mean delay and the share of late parcels say different things. The flag counts the late ones: its mean is the late share.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

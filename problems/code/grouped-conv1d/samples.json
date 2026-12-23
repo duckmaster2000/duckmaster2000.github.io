@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The example",
+   "call": "conv1d_forward([[[1., 3., 2.]]], [[[1., 2.]]], [0.])",
+   "expected": "Y = [[[7., 7.]]]"
+  },
+  {
+   "name": "The example's gradients, for dout = [1, 1]",
+   "call": "Y, cache = conv1d_forward(X, filters, bias)\nconv1d_backward(np.ones((1, 1, 2)), cache)",
+   "expected": "dX = [[[1., 3., 2.]]]\ndfilters = [[[4., 5.]]]\ndbias = [2.]"
+  }
+ ]
+}

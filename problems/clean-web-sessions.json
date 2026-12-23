@@ -1,0 +1,38 @@
+{
+  "id": "clean-web-sessions",
+  "number": 1172,
+  "title": "Website Session Funnel Preparation",
+  "statement": "An analytics team is preparing website-session records for conversion analysis. Session exports contain duplicates, inconsistent device labels, and malformed durations or revenue fields.\n\n#### Data files\n\n- `sessions.csv`: `session_id`, `visitor_id`, `landing_page`, `device`, `duration_sec`, `pages_viewed`, `converted`, `revenue`.\n- `pages.csv`: `landing_page`, `page_group`.\n\nLookup landing pages are standardized and unique.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(sessions, pages)` returns a list with the six answers of Part A.\n- `clean(sessions, pages)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of session rows.\n2. Number of distinct standardized landing pages.\n3. Duplicate `session_id` copies.\n4. Number of nonblank `duration_sec` values that are not numbers.\n5. Percentage of blank device values.\n6. Number of distinct standardized landing pages absent from `pages.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `session_id` and `visitor_id`; standardize `landing_page` using strip + title; strip and lowercase `device`.\n2. Replace blank device with `unknown`. Convert `duration_sec`, `pages_viewed`, converted, revenue using numeric coercion.\n3. Keep the first row for each `session_id`.\n4. Remove rows with missing `visitor_id`, missing/nonpositive duration, `pages_viewed` < 1, converted not in {0,1}, or a negative revenue. A missing revenue is allowed.\n5. Fill missing revenue with the median revenue among rows with the same device and converted value; if no such median exists, use the global median. Compute medians before filling. Add `revenue_imputed`.\n6. Join `page_group`; fill unmatched values with `Other`.\n7. Create `pages_per_minute = 60*pages_viewed/duration_sec`, `session_band`: `Short` <60 sec, `Medium` [60,300), `Long` >=300 sec.\n8. Return the table with exactly these columns, in this order: `session_id`, `visitor_id`, `landing_page`, `page_group`, `device`, `duration_sec`, `pages_viewed`, `converted`, `revenue`, `revenue_imputed`, `pages_per_minute`, `session_band`. Sort by `session_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Retained sessions.\n2. Number of imputed revenue values.\n3. Conversion rate as a percentage.\n4. Device with highest conversion rate (alphabetical tie break).\n5. Mean revenue among converted sessions.\n6. Percentage of sessions in the `Long` band.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "pages.csv",
+      "sessions.csv"
+    ],
+    "hidden": [
+      "pages.csv",
+      "sessions.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `sessions.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none.",
+    "`groupby([\"device\", \"converted\"])` makes one group for each pair."
+  ],
+  "explanation": "Converted sessions earn far more than others, so a median by device alone would give most converted sessions too little. The group needs both columns.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

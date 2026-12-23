@@ -1,0 +1,29 @@
+{
+  "id": "multiclass-softmax-regression",
+  "number": 1159,
+  "title": "Multiclass Softmax Regression",
+  "statement": "Implement a linear classifier for `C` classes using the softmax cross-entropy objective.\n\nWrite the class `SoftmaxRegressionGD`. The starter code has its methods.\n\n`X` has shape `(n,d)` and labels are integer IDs in `[0,num_classes)`. Use logits `X @ W + b`, a row-wise stable softmax, and mean cross-entropy plus `regularization/2 * sum(W**2)`. Bias is not regularized. Derive exact gradients for `W` and `b`.\n\nReset `W` to zeros of shape `(d,C)` and `b` to zeros of shape `(C,)` on every fit. Perform exactly `steps` full-batch updates. `predict_proba` returns `(m,C)` and `predict` returns integer argmax labels. Ties go to the smallest class ID. Store the parameters as `W` and `b`. `fit` raises `ValueError` when a label is not in `[0,num_classes)`.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`.",
+  "topics": [
+    "softmax and cross-entropy",
+    "NumPy",
+    "logistic regression"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "With one-hot labels `Y`, the gradient for `W` is \\(X^T(P-Y)/n\\), and for `b` the mean of \\(P-Y\\) over the rows.",
+    "Take the largest logit off each row before `exp`."
+  ],
+  "explanation": "This is logistic regression with one column of weights for each class. `argmax` returns the first of equal values, which is the tie rule asked for.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}
