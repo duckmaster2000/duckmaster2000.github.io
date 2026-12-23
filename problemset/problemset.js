@@ -20,7 +20,7 @@
 
 import {
   TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, lectureManifest, allTopics, problemError,
-  checkPart, partPlaceholder, isCoding, markdown, solutionHTML, progress, pageHref, pageKey, keptClassFolders, siteClassFolders,
+  checkPart, partPlaceholder, isCoding, markdown, solutionHTML, progress, pageHref, pageKey, keptClassFolders, siteClassFolders, isOnline, hostOf,
 } from './problems.js';
 import { FREE, makeIde, fillSamples, fillSolution, solutionBox } from './ide.js';
 import { editorHTML, wireEditor, readEditor, slugOf } from './editor.js';
@@ -184,6 +184,9 @@ function nav(search) {
   window.scrollTo(0, 0);
 }
 
+// A problem on another site has no place in a mock test (test.js leaves it out).
+const testable = list => list.filter(p => !isOnline(p));
+
 function testLink(ids, title) {
   const q = new URLSearchParams({ set: ids.join(','), title });
   return `test.html?${q}`;
@@ -346,7 +349,7 @@ function probRow(p, ctx, i, n) {
   ].filter(Boolean).join('');
   return `<tr data-id="${esc(p.id)}"${s && s.state === 'solved' ? ' class="solved"' : ''}>
       <td class="c-num"><a href="${href}" data-nav>${p.number || '<span class="tag" title="Your own, kept in this browser">Yours</span>'}</a></td>
-      <td class="c-name"><a href="${href}" data-nav>${esc(p.title)}</a><span class="tags">${esc(ROUNDS[roundOf(p)])} · ${p.topics.map(esc).join(', ')}</span></td>
+      <td class="c-name"><a href="${href}" data-nav>${esc(p.title)}</a>${isOnline(p) ? ` <span class="tag" title="On ${esc(hostOf(p.link))}">Online</span>` : ''}<span class="tags">${esc(ROUNDS[roundOf(p)])} · ${p.topics.map(esc).join(', ')}</span></td>
       <td class="c-level"><span class="level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span></td>
       <td class="c-mark">${markHTML(p.id)}</td>
       ${editing ? `<td class="c-tools">${tools}</td>` : ''}
@@ -380,7 +383,7 @@ function folderView(ref) {
       `${kind === 'shared' && canRemove(folder) ? `<button type="button" class="btn-quiet" data-act="remove-shared" data-ref="${esc(ref)}">Take down</button>` : ''}
       ${editable ? `<button type="button" class="btn-quiet" data-act="folder-dialog" data-ref="${esc(ref)}">Rename or delete</button>
       <button type="button" class="btn-quiet bordered" data-act="add" data-ref="${esc(ref)}">Add problems</button>` : ''}
-      ${list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), folder.name))}">Test yourself</a>` : ''}`)}
+      ${testable(list).length ? `<a class="btn-quiet bordered" href="${esc(testLink(testable(list).map(p => p.id), folder.name))}">Test yourself</a>` : ''}`)}
     ${list.length ? probTable(list, { ref, editable }) : `<p class="ps-quiet">${editable ? 'Empty. Use “Add problems”.' : 'This folder is empty.'}</p>`}`;
 }
 
@@ -417,7 +420,7 @@ function allView(q) {
   const ids = list.map(p => p.id);
   listShown = { title, ids };
   return `${titleRow(esc(title), list.length === all.length ? esc(countLine(ids)) : `${list.length} of ${all.length} problems`,
-      `<a class="btn-quiet bordered" id="test-these" href="${esc(testLink(list.map(p => p.id), title === 'All problems' ? 'Practice test' : title))}"${list.length ? '' : ' hidden'}>Test yourself on these</a>`)}
+      `<a class="btn-quiet bordered" id="test-these" href="${esc(testLink(testable(list).map(p => p.id), title === 'All problems' ? 'Practice test' : title))}"${testable(list).length ? '' : ' hidden'}>Test yourself on these</a>`)}
     <form class="filters" id="filters" role="search">
       <input type="search" name="q" value="${esc(q.get('q') || '')}" placeholder="Search by name, text or number" aria-label="Search problems">
       <select name="round" aria-label="Round"><option value="">Every round</option>${Object.entries(ROUNDS).map(([k, v]) => `<option value="${k}"${k === q.get('round') ? ' selected' : ''}>${v}</option>`).join('')}</select>
@@ -441,8 +444,8 @@ function applyFilters() {
   saveList();
   $('results').innerHTML = list.length ? probTable(list) : '<p class="ps-quiet">No problem matches. Try fewer filters.</p>';
   $('shown-count').textContent = list.length === total ? countLine(list.map(p => p.id)) : `${list.length} of ${total} problems`;
-  $('test-these').hidden = !list.length;
-  $('test-these').href = testLink(list.map(p => p.id), title === 'All problems' ? 'Practice test' : title);
+  $('test-these').hidden = !testable(list).length;
+  $('test-these').href = testLink(testable(list).map(p => p.id), title === 'All problems' ? 'Practice test' : title);
   document.querySelector('.folder-title').textContent = title;
   document.title = `${title} · Problemset`;
 }
@@ -502,7 +505,7 @@ function setView(q) {
   listShown = { title, ids: list.map(p => p.id) };
   const leftOut = missing ? `<p class="ps-quiet">${missing === 1 ? 'One problem of this list is' : `${missing} problems of this list are`} no longer in the bank and ${missing === 1 ? 'is' : 'are'} left out.</p>` : '';
   return `${titleRow(esc(title), esc(countLine(list.map(p => p.id))),
-      list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), title))}">Test yourself</a>` : '')}
+      testable(list).length ? `<a class="btn-quiet bordered" href="${esc(testLink(testable(list).map(p => p.id), title))}">Test yourself</a>` : '')}
     ${list.length ? probTable(list) + leftOut : '<p class="ps-quiet">None of these problems are in the bank any more.</p>'}`;
 }
 
@@ -538,21 +541,28 @@ function bodyHTML(p) {
   const parts = p.answer.parts || [];
   const hints = p.hints || [];
   const self = !parts.length;
-  return `<div class="md statement">${markdown(p.statement)}</div>
+  // on another site, with nothing to check or compare here: open it there, then say whether it was solved
+  const away = isOnline(p) && self && !(p.answer.text || '').trim();
+  const hasSolution = !away || !!(p.explanation || '').trim();
+  const selfMark = (question, no) => `<div class="self-mark"><span>${question}</span>
+      <button type="button" class="btn-quiet bordered" data-act="self" data-id="${esc(p.id)}" data-ok="1">Yes</button>
+      <button type="button" class="btn-quiet bordered" data-act="self" data-id="${esc(p.id)}" data-ok="0">${no}</button></div>`;
+  return `${isOnline(p) ? `<p class="prob-online"><a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Open the problem ↗</a>
+      <span>on ${esc(hostOf(p.link))}</span></p>` : ''}
+    ${p.statement.trim() ? `<div class="md statement">${markdown(p.statement)}</div>` : ''}
     <form class="answer" data-id="${esc(p.id)}" autocomplete="off">
-      ${self ? `<label class="part part-written"><span>Your answer <small>(only for you: compare it with the model answer)</small></span>
+      ${away ? '' : self ? `<label class="part part-written"><span>Your answer <small>(only for you: compare it with the model answer)</small></span>
         <textarea rows="5" data-written="1">${esc(st.written)}</textarea></label>` : parts.map((part, k) => partInput(p, part, k, st)).join('')}
       <div class="prob-actions">
         ${self ? '' : '<button type="submit" class="btn">Check</button>'}
         ${st.hints < hints.length ? `<button type="button" class="btn-quiet bordered" data-act="hint" data-id="${esc(p.id)}">${hints.length > 1 ? `Hint ${st.hints + 1} of ${hints.length}` : 'Hint'}</button>` : ''}
-        ${st.shown ? '' : `<button type="button" class="btn-quiet" data-act="solution" data-id="${esc(p.id)}">${self ? 'Show the model answer' : 'Show the answer'}</button>`}
+        ${st.shown || !hasSolution ? '' : `<button type="button" class="btn-quiet" data-act="solution" data-id="${esc(p.id)}">${away ? 'Show the explanation' : self ? 'Show the model answer' : 'Show the answer'}</button>`}
       </div>
+      ${away && !st.marked ? selfMark('Did you solve it?', 'Not yet') : ''}
       <p class="feedback ${st.noteKind}" role="status">${esc(st.note)}</p>
     </form>
     ${st.hints ? `<ol class="hints">${hints.slice(0, st.hints).map((h, k) => `<li><span class="n">Hint ${k + 1}</span><div class="md">${markdown(h)}</div></li>`).join('')}</ol>` : ''}
-    ${st.shown ? solutionHTML(p) + (self && !st.marked ? `<div class="self-mark"><span>Did you have it?</span>
-      <button type="button" class="btn-quiet bordered" data-act="self" data-id="${esc(p.id)}" data-ok="1">Yes</button>
-      <button type="button" class="btn-quiet bordered" data-act="self" data-id="${esc(p.id)}" data-ok="0">Not quite</button></div>` : '') : ''}`;
+    ${st.shown ? solutionHTML(p) + (self && !away && !st.marked ? selfMark('Did you have it?', 'Not quite') : '') : ''}`;
 }
 
 // A coding problem has its editor beside the statement (ide.js); here are the samples, the hints and the answer.
@@ -659,7 +669,7 @@ async function problemView(key) {
   const mans = await Promise.all(inLectures.map(x => manifest(x.l.slug)));
   const inFolders = [...classFolders.map(f => ({ f, ref: `c-${f.id}` })), ...ws.folders.map(f => ({ f, ref: `m-${f.id}`, mine: true }))]
     .filter(t => t.f.problems.includes(p.id));
-  const facts = [esc(ROUNDS[roundOf(p)]), `<span class="level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span>`, esc(TYPES[p.type])];
+  const facts = [esc(ROUNDS[roundOf(p)]), `<span class="level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span>`, isOnline(p) && !p.statement && !(p.answer?.parts || []).length ? 'Online' : esc(TYPES[p.type])];
   if (isMine(p.id)) facts.push('<span class="tag">Yours</span>');
   else if (p.status !== 'approved') facts.push('<span class="tag" title="The answer has not been checked by a teacher yet">Answer not checked yet</span>');
   const step = (q, dir) => (q ? `<a class="pp-step" href="${esc(pageHref(q))}" data-nav data-step="${dir}" title="${esc(q.title)}">${dir < 0 ? '← ' : ''}${dir < 0 ? 'Previous' : 'Next'}${q.number ? ` <span>${q.number}</span>` : ''}${dir > 0 ? ' →' : ''}</a>` : '');

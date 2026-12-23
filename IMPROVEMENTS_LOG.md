@@ -1070,7 +1070,8 @@ not be fixed. This file stays in the repository; the website build leaves it out
     an unfinished one is kept. A teacher can also change the code of the bank's problems, and deleting one removes its
     files. A test made from a folder has the problems written in this browser (it left them out as "no longer in the
     bank"). The Model builder opens on the tab last used. The Individual tab already started empty (the note
-    about that was out of date). Tests: coding_mock_test, coding_form_test, coding_teacher_test, checks_unit (new).
+    about that was out of date). Tests: coding_mock_test, coding_form_test, coding_teacher_test, link_test,
+    tab_ind_test, checks_unit (new).
 
 ## Ideas for bigger or visible changes (not made)
 

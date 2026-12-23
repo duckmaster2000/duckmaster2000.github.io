@@ -121,7 +121,7 @@ function savedForm() {
 // The problems written in this browser: a test has them when its folder or its address does.
 function ownProblems() {
   const { mine } = read('prep.problemset.v1', {});
-  return Object.entries(mine && typeof mine === 'object' ? mine : {}).filter(([id, p]) => id.startsWith('my-') && p && !problemError(p, id)).map(([, p]) => p);
+  return Object.entries(mine && typeof mine === 'object' ? mine : {}).filter(([id, p]) => id.startsWith('my-') && p && !p.link && !problemError(p, id)).map(([, p]) => p);
 }
 
 function ownFolders() {
@@ -142,7 +142,7 @@ function formView(q) {
   const saved = savedForm();
   const withProblems = lectures.filter(l => (l.problems || []).length);
   const topics = allTopics(published);
-  const folders = [...classFolders.map(f => ({ key: `c-${f.id}`, name: f.name, ids: f.problems })),
+  const folders = [...classFolders.map(f => ({ key: `c-${f.id}`, name: f.name, ids: f.problems.filter(id => bank.has(id)) })),
     ...ownFolders().map(f => ({ key: `m-${f.id}`, name: f.name, ids: f.problems.filter(id => bank.has(id)) }))].filter(f => f.ids.length);
   let cover = saved.cover || (withProblems.length ? 'lectures' : 'topics');
   const chosen = new Set(saved.chosen || []);
@@ -973,7 +973,8 @@ async function main() {
     $('notice').hidden = false;
     return;
   }
-  published = data.problems;
+  // a problem on another site can't be part of a timed test here
+  published = data.problems.filter(p => !p.link);
   const known = new Set(published.map(p => p.id));
   bank = new Map([...published, ...ownProblems()].map(p => [p.id, p]));
   classFolders = keptClassFolders(known) || data.folders;
