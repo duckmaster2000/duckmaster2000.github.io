@@ -265,14 +265,18 @@ export function toTfModel(graph, an, datasetShape) {
   const internal = inShape.length === 3 ? [inShape[1], inShape[2], inShape[0]] : inShape;
   const input = tf.input({ shape: internal });
   const sym = { [an.inputId]: input };
+  const inner = {};
   for (const id of an.order.slice(1)) {
     const node = byId[id];
     const def = BLOCK[node.type];
     const ins = incoming(graph, id).filter((e) => e.from in sym).map((e) => sym[e.from]);
     const x = def.multiIn ? ins : ins[0];
-    sym[id] = def.tf(x, paramsFor(node, datasetShape), an.inShapes[id], an.shapes[id]);
+    const record = {};
+    sym[id] = def.tf(x, paramsFor(node, datasetShape), an.inShapes[id], an.shapes[id], record);
+    if (record.inner) inner[id] = record.inner;
   }
   const model = tf.model({ inputs: input, outputs: sym[an.outputId] });
   model.builderSym = sym; // each block's output, to look inside the trained model (filters, feature maps)
+  model.builderInner = inner; // a reusable block's insides: { sym, inner, graph, an }
   return model;
 }

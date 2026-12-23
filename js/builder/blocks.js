@@ -580,16 +580,21 @@ BLOCKS.push({
   },
   count: (s, p) => customAnalysis(p, one(s)).an.total,
   summary: (p) => `${Math.max(0, (p.def && p.def.nodes ? p.def.nodes.length : 1) - 1)} blocks · width ${p.width}`,
-  tf(x, p, s) {
+  // record: filled with what's inside ({ sym, inner, graph, an }), so the page can show what each block learned
+  tf(x, p, s, _out, record) {
     const { graph, an } = customAnalysis(p, one(s));
     const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]));
     const sym = { [an.inputId]: x };
+    const inner = {};
     for (const id of an.order.slice(1)) {
       const node = byId[id];
       const def = BLOCK[node.type];
       const ins = graph.edges.filter((e) => e.to === id && e.from in sym).map((e) => sym[e.from]);
-      sym[id] = def.tf(def.multiIn ? ins : ins[0], cleanParams(node.type, node.params), an.inShapes[id], an.shapes[id]);
+      const rec = {};
+      sym[id] = def.tf(def.multiIn ? ins : ins[0], cleanParams(node.type, node.params), an.inShapes[id], an.shapes[id], rec);
+      if (rec.inner) inner[id] = rec.inner;
     }
+    if (record) record.inner = { sym, inner, graph, an };
     return sym[p.def.outputId];
   },
   // As the exported code writes it when one class fits every use (see codegen.js).

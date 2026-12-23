@@ -1461,6 +1461,48 @@ function learnedSection(node) {
   const kids = [];
   if (isConv) kids.push(...filterView(layer, node));
   if (trained.ds.kind === 'image') kids.push(...featureView(layer, node));
+  if (node.type === 'Custom') kids.push(...insideView(trainer.model.builderInner && trainer.model.builderInner[node.id], node.id, 0));
+  return kids;
+}
+
+/*
+  Inside a reusable block, after training: a row of buttons, one per Conv2d (and per block that gives out an
+  image), and the chosen one's filters and feature maps. Blocks inside blocks open the same way.
+*/
+const insidePick = {};   // a reusable block's id (with its path) -> the inner block chosen
+function insideView(record, path, depth, name) {
+  if (!record || depth > 4) return [];
+  const { sym: syms, inner, graph, an: a } = record;
+  const imageData = trained.ds.kind === 'image';
+  const counts = {};
+  const choices = [];
+  for (const id of a.order) {
+    const n = graph.nodes.find((x) => x.id === id);
+    if (!n || n.type === 'Input' || a.status[id] !== 'ok' || !syms[id]) continue;
+    counts[n.type] = (counts[n.type] || 0) + 1;
+    const image = a.shapes[id].length === 3;
+    if (n.type === 'Conv2d' || n.type === 'Custom' || (image && imageData)) {
+      choices.push({ id, node: n, label: (n.type === 'Custom' ? blockLabel(n) : BLOCK[n.type].label) + ' ' + counts[n.type], shape: a.shapes[id] });
+    }
+  }
+  // Number a type only when it's there more than once.
+  for (const c of choices) if (counts[c.node.type] === 1) c.label = c.label.replace(/ 1$/, '');
+  if (!choices.length) return [];
+  const pickId = insidePick[path] && choices.some((c) => c.id === insidePick[path]) ? insidePick[path] : (choices.find((c) => c.node.type === 'Conv2d') || choices[0]).id;
+  const chosen = choices.find((c) => c.id === pickId);
+  const layer = { sym: syms[pickId], shape: chosen.shape };
+  const key = `${path}/${pickId}`;
+  const kids = [
+    el('h3', { text: depth ? `Inside ${name}` : 'Inside this block', style: { marginTop: '18px' } }),
+    el('div', { class: 'inside-pick', role: 'group', 'aria-label': 'Block inside to look at' }, choices.map((c) => el('button', {
+      type: 'button', class: 'inside-btn', 'aria-pressed': String(c.id === pickId), text: c.label,
+      style: { '--c': CATEGORY[BLOCK[c.node.type].cat].color },
+      onclick: () => { insidePick[path] = c.id; renderInspectorInfo(); },
+    }))),
+  ];
+  if (chosen.node.type === 'Conv2d') kids.push(...filterView(layer, chosen.node));
+  if (imageData && chosen.shape.length === 3) kids.push(...featureView(layer, { id: key, type: chosen.node.type }));
+  if (chosen.node.type === 'Custom') kids.push(...insideView(inner[pickId], key, depth + 1, chosen.label));
   return kids;
 }
 
