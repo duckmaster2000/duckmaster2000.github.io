@@ -784,6 +784,10 @@ h1, h2, h3, p { margin: 0; }
 .chal-kicker { display: block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
 .chal-body { padding: 0 12px 12px; }
 .chal-brief { color: var(--ink-2); line-height: 1.45; }
+/* the description of a network to implement */
+.chal-steps { margin: 8px 0 0; padding-left: 20px; color: var(--ink-2); line-height: 1.45; list-style: decimal; }
+.chal-steps li + li { margin-top: 4px; }
+.chal-steps li::marker { color: var(--faint); font-variant-numeric: tabular-nums; }
 .chal-rules { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 5px; }
 .chal-rules li { display: flex; gap: 8px; align-items: baseline; color: var(--muted); line-height: 1.4; }
 .chal-rules li.ok { color: var(--ink-2); }

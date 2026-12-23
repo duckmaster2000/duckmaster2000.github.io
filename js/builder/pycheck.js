@@ -861,6 +861,7 @@ function tensorMethod(name, x, args, ctx, line) {
     }
     case 'flatten': {
       const a = bind('x.flatten', [['start_dim', 0], ['end_dim', -1]], args, line);
+      if (a.start_dim === 2) fail('I can\u2019t follow x.flatten(2). Write the sizes instead: x.view(x.size(0), channels, -1).', line);
       if (a.start_dim !== 1) fail('x.flatten() also flattens the batch. Use x.flatten(1).', line);
       return t.apply(layer('Flatten', {}, line, null, 'x.flatten'), x, line);
     }
@@ -924,12 +925,12 @@ export function readCode(src, datasetShape) {
       } else if ((m = text.match(/^class\s+(\w+)\s*(?:\((.*)\))?\s*:$/))) {
         const base = (m[2] || '').trim();
         const cls = { kind: 'class', name: m[1], line, methods: {}, isModule: /(^|\.)Module$/.test(base) };
-        for (const sub of st.body) {
+        // The builder's exported Reshape helper is read as a Reshape block, so its *shape isn't looked at.
+        if (cls.isModule && /^(Reshape|View)$/.test(cls.name)) cls.reshapeHelper = true;
+        for (const sub of cls.reshapeHelper ? [] : st.body) {
           const d = sub.text.match(/^def\s+(\w+)\s*\((.*)\)\s*(?:->.*)?:$/);
           if (d) cls.methods[d[1]] = { name: d[1], params: parseParams(d[2], sub.line), body: sub.body, line: sub.line };
         }
-        // The builder's exported Reshape helper is read as a Reshape block.
-        if (cls.isModule && /^(Reshape|View)$/.test(cls.name)) cls.reshapeHelper = true;
         if (cls.isModule && !cls.reshapeHelper && !cls.methods.forward) fail(`${cls.name} has no forward method.`, line);
         ctx.globals[cls.name] = cls;
         classes.push(cls);
@@ -1044,7 +1045,7 @@ function friendlyError(n, msg) {
 /* ------------------------------------------------------------ comparison */
 
 // What a block is, in PyTorch terms, for comparing two models.
-function key(node, an) {
+export function layerKey(node, an) {
   const def = BLOCK[node.type];
   if (node.type === 'Input') return 'input';
   if (node.type === 'Add') return 'add';
@@ -1070,7 +1071,7 @@ function signature(graph, an) {
     const ins = graph.edges.filter((e) => e.to === id && e.from in an.shapes).map((e) => sig(e.from));
     if (skip(n)) return (memo[id] = ins[0]);
     if (n.type === 'Add') ins.sort();
-    return (memo[id] = key(n, an) + (ins.length ? '(' + ins.join(',') + ')' : ''));
+    return (memo[id] = layerKey(n, an) + (ins.length ? '(' + ins.join(',') + ')' : ''));
   };
   return sig(an.outputId);
 }
@@ -1083,10 +1084,10 @@ export function compareModels(code, graph, an) {
   for (let i = 1; i < Math.max(mine.length, theirs.length); i++) {
     const a = theirs[i];
     const b = mine[i];
-    if (!a) return { same: false, line: b.line, text: `The workspace model ends after ${theirs.length - 1} layers, but your code goes on with ${pretty(key(b, code.an))}.` };
-    if (!b) return { same: false, line: mine.at(-1).line, text: `Your code stops after ${mine.length - 1} layers. The workspace model goes on with ${pretty(key(a, an))}.` };
-    const ka = key(a, an);
-    const kb = key(b, code.an);
+    if (!a) return { same: false, line: b.line, text: `The workspace model ends after ${theirs.length - 1} layers, but your code goes on with ${pretty(layerKey(b, code.an))}.` };
+    if (!b) return { same: false, line: mine.at(-1).line, text: `Your code stops after ${mine.length - 1} layers. The workspace model goes on with ${pretty(layerKey(a, an))}.` };
+    const ka = layerKey(a, an);
+    const kb = layerKey(b, code.an);
     if (ka !== kb) return { same: false, line: b.line, text: `Layer ${i} should be ${pretty(ka)}, but your code has ${pretty(kb)}.` };
   }
   return { same: false, text: 'The layers are the same, but they\u2019re connected differently. Check the skip connections.' };

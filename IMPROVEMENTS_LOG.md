@@ -1072,6 +1072,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     bank"). The Model builder opens on the tab last used. The Individual tab already started empty (the note
     about that was out of date). Tests: coding_mock_test, coding_form_test, coding_teacher_test, link_test,
     tab_ind_test, checks_unit (new).
+126. **Networks to implement (asked for):** The Model builder has a fourth kind of challenge, "Implement it": 18 networks
+    to build from their description, from softmax regression to LeNet-5, residual blocks, Inception, DCGAN and a small
+    U-Net. They can be built with blocks or written as PyTorch in the Code tab, which checks against the challenge
+    while one is open. Every layer is checked, and the first one that differs is named (with its line, in code). Other ways
+    to build the same network are accepted where there is a common one, such as a 5×5 convolution for LeNet's C5; harmless changes of
+    order, such as pooling before ReLU, are not. Also fixed: the Code tab refused the builder's own code for a model
+    with a Reshape block; putting code in the workspace gave the Input the dataset's shape even when the code was
+    written for another; the challenge card covered the model when there was room beside it. Tests: chal_unit,
+    build_chal_test (new).
 
 ## Ideas for bigger or visible changes (not made)
 
