@@ -1001,3 +1001,7 @@ pre.io.err { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); 
 }
 .ps-shelf-head .ps-sub { margin: 0; }
 .folder-card.is-shared .folder-card-count { color: var(--muted); }
+
+/* A problem on another site: open it there */
+.prob-online { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 16px; }
+.prob-online span { color: var(--muted); font-size: 0.88rem; }

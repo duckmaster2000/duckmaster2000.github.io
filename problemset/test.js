@@ -802,7 +802,8 @@ async function main() {
     return;
   }
   // A coding problem needs its own page, with the editor and the tests: it can't be in a mock test.
-  bank = new Map(data.problems.filter(p => !isCoding(p)).map(p => [p.id, p]));
+  // a coding problem, or one on another site, can't be part of a timed test here
+  bank = new Map(data.problems.filter(p => !isCoding(p) && !p.link).map(p => [p.id, p]));
   const known = new Set(bank.keys());
   classFolders = keptClassFolders(known) || data.folders;
   wire();
