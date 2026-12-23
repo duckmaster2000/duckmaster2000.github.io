@@ -921,6 +921,8 @@
     var select = el('select', { name: 'folder' },
       none && el('option', { value: '' , text: none }),
       choices.map(function (f) { return el('option', { value: f.id, text: f.name + ' (' + itemCount(f) + ')' }); }));
+    // a lesson to suggest or publish: their first folder, not "None", so the folder goes with it
+    if (kind !== 'change' && choices.length) select.value = choices[0].id;
     var message = el('textarea', { name: 'message', rows: '4', maxlength: '4000' });
     var error = el('p', { class: 'form-error', role: 'alert', hidden: true });
     var submit = el('button', { type: 'submit', class: 'btn', text: submitLabel });
