@@ -66,6 +66,7 @@
             <span class="tb-sep"></span>
             <button type="button" class="tb-btn text danger" id="clear-btn">Clear</button>
             <span class="tb-spacer"></span>
+            <button type="button" class="tb-btn text" id="chal-btn" title="Fix broken models, hit accuracy targets on a budget, and solve shape puzzles">Challenges</button>
             <button type="button" class="tb-btn text" id="file-btn" aria-haspopup="menu" aria-expanded="false">File</button>
             <button type="button" class="btn-small" id="code-btn">PyTorch code</button>
             <div class="menu" id="file-menu" role="menu" hidden>
@@ -80,6 +81,7 @@
                 <div class="nodes" id="nodes"></div>
             </div>
             <div class="ws-status" id="model-status"></div>
+            <div class="chal-card" id="chal-card" role="region" aria-label="Challenge" aria-live="polite" hidden></div>
             <div class="ws-empty" id="ws-empty" hidden>
                 <p>Drag blocks here to build a model.</p>
                 <p>Or start from a template in the menu above.</p>
@@ -117,6 +119,19 @@
         </div>
         <p class="code-note" id="code-note"></p>
         <pre class="code" id="code-text"></pre>
+    </div>
+</dialog>
+
+<dialog id="chal-dialog" class="sheet wide" aria-labelledby="chal-title">
+    <div class="sheet-body">
+        <div class="sheet-row">
+            <h2 id="chal-title" class="sheet-title">Challenges</h2>
+            <span class="chal-count" id="chal-count"></span>
+            <span class="tb-spacer"></span>
+            <button type="button" class="btn-quiet" data-close>Close</button>
+        </div>
+        <p class="code-note">Starting one replaces the workspace model; Undo brings yours back. Every target has been reached with the builder’s default settings.</p>
+        <div class="chal-list" id="chal-list"></div>
     </div>
 </dialog>
 

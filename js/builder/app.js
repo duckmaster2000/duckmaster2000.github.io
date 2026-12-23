@@ -10,6 +10,7 @@ import { analyze, tidy, uid, incoming, outgoing, createsCycle } from './graph.js
 import { toPyTorch } from './codegen.js';
 import { TEMPLATES } from './templates.js';
 import { readCode, compareModels } from './pycheck.js';
+import { CHALLENGES, CHALLENGE, KINDS, checkRules } from './challenges.js';
 import { toTrainingScript } from './scriptgen.js';
 import { BUILT_IN, loadBuiltIn, imagesFromFiles, parseCsv, tableFromCsv, drawSample } from './data.js';
 import { Trainer, OPTIMIZERS, LOSSES, lossOptions, checkModel, ensureBackend } from './train.js';
@@ -17,6 +18,7 @@ import { Trainer, OPTIMIZERS, LOSSES, lossOptions, checkModel, ensureBackend } f
 const STORE = 'prep.builder.v1';
 const CODE_STORE = 'prep.builder.code.v1';
 const HISTORY_STORE = 'prep.builder.history.v1';
+const CHALLENGE_STORE = 'prep.builder.challenges.v1';
 const NODE_W = 216;
 const NODE_H = 58;
 const ROW = 96;
@@ -33,6 +35,7 @@ const state = {
   cifarSize: 10000,
   normalize: true,
   showShapes: true,          // live shape checking on the blocks
+  challenge: null,           // id of the challenge being worked on
   train: {
     optimizer: 'adam', lr: 0.001, batchSize: 64, epochs: 3, limit: 0, earlyStop: false, patience: 3,
     loss: 'ce', smoothing: 0, gamma: 2, margin: 1,
@@ -120,7 +123,7 @@ function save() {
       const builtIn = BUILT_IN.some((d) => d.id === state.datasetId);
       localStorage.setItem(STORE, JSON.stringify({
         v: 1, graph: state.graph, view: state.view, datasetId: builtIn ? state.datasetId : 'mnist',
-        cifarSize: state.cifarSize, normalize: state.normalize, showShapes: state.showShapes, train: state.train,
+        cifarSize: state.cifarSize, normalize: state.normalize, showShapes: state.showShapes, train: state.train, challenge: state.challenge,
       }));
     } catch (e) { /* storage full or blocked: the model still works for this visit */ }
   }, 250);
@@ -138,6 +141,7 @@ function restore() {
     if ([10000, 20000, 30000, 40000, 50000].includes(raw.cifarSize)) state.cifarSize = raw.cifarSize;
     state.normalize = raw.normalize !== false;
     state.showShapes = raw.showShapes !== false;
+    if (CHALLENGE[raw.challenge]) state.challenge = raw.challenge;
     if (raw.train) readTrain(raw.train, state.train);
     return true;
   } catch (e) {
@@ -226,6 +230,7 @@ function changed(rebuildInspector) {
   renderStatus();
   if (rebuildInspector) renderInspector(); else renderInspectorInfo();
   if (state.tab === 'train') renderTrainChecks();
+  renderChallenge();
   updateUndoButtons();
   save();
 }
@@ -382,9 +387,13 @@ function fitView() {
   const minY = Math.min(...nodes.map((n) => n.y));
   const maxY = Math.max(...nodes.map((n) => n.y + NODE_H));
   const pad = 40;
+  // Leave room on the right for the challenge card, when there's space for both.
+  const card = $('#chal-card');
+  const reserve = card && !card.hidden && r.width > 760 ? card.offsetWidth + 24 : 0;
+  const w = r.width - reserve;
   // Fit, but never so small that the text can't be read; tall models then start at the top.
-  const z = Math.min(1.1, Math.max(0.8, Math.min((r.width - pad * 2) / (maxX - minX), (r.height - pad * 2) / (maxY - minY))));
-  state.view = { z, x: r.width / 2 - ((minX + maxX) / 2) * z, y: Math.max(pad, r.height / 2 - ((minY + maxY) / 2) * z) };
+  const z = Math.min(1.1, Math.max(0.8, Math.min((w - pad * 2) / (maxX - minX), (r.height - pad * 2) / (maxY - minY))));
+  state.view = { z, x: w / 2 - ((minX + maxX) / 2) * z, y: Math.max(pad, r.height / 2 - ((minY + maxY) / 2) * z) };
   if ((maxY - minY) * z > r.height - pad * 2) state.view.y = pad - minY * z;
   applyView();
   save();
@@ -1303,14 +1312,14 @@ function renderTrain() {
   const t = state.train;
   const running = trainer.running;
   const opt = (label, node, hint) => el('label', { class: 'field' }, el('span', { class: 'field-label', text: label }), node, hint ? el('small', { class: 'field-hint', text: hint }) : null);
-  const set = (k, parse) => (e) => { const v = parse(e.target.value); if (v !== null) { t[k] = v; save(); } };
+  const set = (k, parse) => (e) => { const v = parse(e.target.value); if (v !== null) { t[k] = v; save(); renderChallenge(); } };
   fill(pane,
     el('h2', { class: 'p-title', text: 'Train' }),
     el('p', { class: 'p-help', text: 'Trains the model in this browser. Each run starts from new random weights.' }),
     el('div', { id: 'train-checks' }),
     el('div', { class: 'p-section' },
       el('div', { class: 'fields-2' },
-        opt('Optimizer', el('select', { disabled: running, onchange: (e) => { t.optimizer = e.target.value; t.lr = OPTIMIZERS[t.optimizer].lr; save(); renderTrain(); } },
+        opt('Optimizer', el('select', { disabled: running, onchange: (e) => { t.optimizer = e.target.value; t.lr = OPTIMIZERS[t.optimizer].lr; save(); renderTrain(); renderChallenge(); } },
           Object.entries(OPTIMIZERS).map(([k, o]) => el('option', { value: k, selected: k === t.optimizer, text: o.label })))),
         opt('Learning rate', el('input', { type: 'number', step: 'any', min: 0.00001, max: 5, value: t.lr, disabled: running, onchange: set('lr', (v) => (+v > 0 && +v <= 5 ? +v : null)) })),
         opt('Batch size', el('select', { disabled: running, onchange: set('batchSize', Number) }, [16, 32, 64, 128, 256, 512].map((b) => el('option', { value: b, selected: b === t.batchSize, text: b })))),
@@ -1401,6 +1410,9 @@ async function startTraining() {
   trainView = { ds, backend, batches: [], epochs: [], latest: null, done: null, best: null, epochsTotal: state.train.epochs, started: Date.now() };
   const graph = JSON.parse(JSON.stringify(state.graph));
   const analysis = analyze(graph, ds.shape);
+  const runSettings = Object.assign({ normalize: state.normalize }, state.train);
+  const runChallenge = state.challenge;
+  if (runChallenge) { challengeRun = { running: true }; renderChallenge(); }
   // Smoothed with a bias-corrected moving average, so early values aren't pulled toward zero.
   let ema = 0;
   let emaAcc = 0;
@@ -1445,6 +1457,7 @@ async function startTraining() {
   }
   recordRun(trainView, graph, analysis);
   renderTrain();
+  if (runChallenge && runChallenge === state.challenge) await checkChallengeRun(trainView, graph, analysis, runSettings);
 }
 
 // After Stop: test the weights as they are, partway through an epoch.
@@ -2069,6 +2082,188 @@ function useCodeModel(result) {
   toast('Your code is now the workspace model. Undo brings back the old one.');
 }
 
+/* ------------------------------------------------------------- challenges */
+
+/*
+  A challenge loads a model and settings, and shows a card in the workspace
+  that ticks its rules off as you edit. Train challenges are checked when a
+  run ends, on the whole test set; shape puzzles are checked as you go.
+  Solved challenges are remembered in this browser.
+*/
+let challengeRun = null;   // { running } | { acc, epochs, ok, text } for the active challenge's last run
+let hintsShown = 0;
+let showAnswer = false;
+let cardOpen = true;
+let puzzleHidShapes = false; // a shape puzzle switched shape checking off, and should switch it back on
+
+function setShowShapes(on) {
+  state.showShapes = on;
+  $('#shapes-btn').setAttribute('aria-pressed', String(on));
+}
+
+function loadProgress() {
+  try { const p = JSON.parse(localStorage.getItem(CHALLENGE_STORE) || '{}'); return p && typeof p === 'object' ? p : {}; } catch (e) { return {}; }
+}
+function saveProgress(p) {
+  try { localStorage.setItem(CHALLENGE_STORE, JSON.stringify(p)); } catch (e) { /* full: it still works for this visit */ }
+}
+function markSolved(id, extra) {
+  const p = loadProgress();
+  const was = p[id] || {};
+  const best = extra && Number.isFinite(extra.acc) ? Math.max(extra.acc, was.best || 0) : was.best;
+  p[id] = Object.assign({}, was, { done: true, time: was.time || Date.now() }, best !== undefined ? { best } : {});
+  saveProgress(p);
+}
+
+function openChallenges() {
+  const p = loadProgress();
+  const box = $('#chal-list');
+  const solved = CHALLENGES.filter((c) => p[c.id] && p[c.id].done).length;
+  $('#chal-count').textContent = `${solved} of ${CHALLENGES.length} solved`;
+  fill(box, KINDS.map((k) => el('section', { class: 'chal-group' },
+    el('h3', { class: 'chal-kind', text: k.label }),
+    el('p', { class: 'field-hint', style: { margin: '0 0 8px' }, text: k.note }),
+    CHALLENGES.filter((c) => c.kind === k.id).map((c) => {
+      const done = p[c.id] && p[c.id].done;
+      const active = state.challenge === c.id;
+      return el('div', { class: 'chal-item' + (done ? ' done' : '') },
+        el('div', { class: 'chal-item-body' },
+          el('div', { class: 'chal-item-top' },
+            el('b', { text: c.title }),
+            el('span', { class: 'chal-level lv-' + c.level.toLowerCase(), text: c.level }),
+            done ? el('span', { class: 'chal-done', text: '✓ Solved' + (p[c.id].best ? ` · best ${pct(p[c.id].best)}` : '') }) : null),
+          el('p', { class: 'chal-brief', text: c.brief })),
+        el('button', { type: 'button', class: active ? 'btn-quiet bordered' : 'btn-small', text: active ? 'Restart' : done ? 'Try again' : 'Start', onclick: () => startChallenge(c.id) }));
+    }))));
+  $('#chal-dialog').showModal();
+}
+
+function startChallenge(id) {
+  const ch = CHALLENGE[id];
+  if (!ch) return;
+  if (trainer.running) { toast('Stop training before starting a challenge.'); return; }
+  checkpoint();
+  state.graph = ch.start();
+  state.sel = null;
+  state.challenge = id;
+  challengeRun = null;
+  hintsShown = 0;
+  showAnswer = false;
+  cardOpen = true;
+  if (ch.dataset) state.datasetId = ch.dataset;
+  if (ch.settings) Object.assign(state.train, ch.settings);
+  state.normalize = true;
+  // Shape puzzles hide the shapes, so the blocks don't give the answer away.
+  if (ch.kind === 'shape' && state.showShapes) {
+    setShowShapes(false);
+    puzzleHidShapes = true;
+  } else if (ch.kind !== 'shape' && puzzleHidShapes) {
+    setShowShapes(true);
+    puzzleHidShapes = false;
+  }
+  an = analyze(state.graph, datasetShape());
+  tidy(state.graph, an);
+  if ($('#chal-dialog').open) $('#chal-dialog').close();
+  changed(true);
+  fitView();
+  if (state.tab === 'train') renderTrain();
+  if (state.tab === 'data') renderData();
+  toast(ch.kind === 'shape' ? `${ch.title}: shape checking is off for this puzzle. Undo brings back your model.` : `${ch.title}: the model and settings are loaded. Undo brings back your model.`);
+}
+
+function leaveChallenge() {
+  state.challenge = null;
+  challengeRun = null;
+  if (puzzleHidShapes) {
+    setShowShapes(true);
+    puzzleHidShapes = false;
+    changed(true);
+  }
+  renderChallenge();
+  save();
+}
+
+// Ticks for the card: the rules, the epoch limit and the accuracy target.
+function challengeChecks(ch) {
+  const items = checkRules(ch, state.graph, an, { datasetId: state.datasetId, optimizer: state.train.optimizer, showValues: state.showShapes || ch.kind !== 'shape' });
+  if (ch.target) {
+    const maxE = ch.target.maxEpochs;
+    items.push({ ok: state.train.epochs <= maxE, text: `At most ${maxE} epoch${maxE === 1 ? '' : 's'} (Train tab: ${state.train.epochs})` });
+  }
+  return items;
+}
+
+function renderChallenge() {
+  const card = $('#chal-card');
+  if (!card) return;
+  const ch = state.challenge && CHALLENGE[state.challenge];
+  if (!ch) { card.hidden = true; return; }
+  card.hidden = false;
+  const items = challengeChecks(ch);
+  let solved = false;
+  if (ch.kind === 'shape') {
+    solved = items.every((i) => i.ok);
+    if (solved && !(loadProgress()[ch.id] || {}).done) { markSolved(ch.id); toast(`Challenge solved: ${ch.title}`); }
+  } else solved = !!(challengeRun && challengeRun.ok);
+  const tick = (i) => el('li', { class: i.ok ? 'ok' : 'no' }, el('span', { class: 'chal-tick', 'aria-hidden': 'true', text: i.ok ? '✓' : '○' }), el('span', { text: i.text }));
+  let result = null;
+  if (ch.target) {
+    const want = `Test accuracy of at least ${pct(ch.target.accuracy)} on the whole test set`;
+    let line;
+    if (!challengeRun) line = el('li', { class: 'no' }, el('span', { class: 'chal-tick', text: '○' }), el('span', {}, want, el('small', { text: 'Train it in the Train tab. It’s checked when training ends.' })));
+    else if (challengeRun.running) line = el('li', { class: 'no' }, el('span', { class: 'chal-tick', text: '…' }), el('span', { text: challengeRun.checking ? 'Checking on the whole test set…' : 'Training…' }));
+    else line = el('li', { class: challengeRun.ok ? 'ok' : 'bad' }, el('span', { class: 'chal-tick', text: challengeRun.ok ? '✓' : '✗' }), el('span', {}, want, el('small', { text: challengeRun.text })));
+    result = line;
+  }
+  const hints = ch.hints.slice(0, hintsShown);
+  fill(card,
+    el('div', { class: 'chal-head' },
+      el('button', { type: 'button', class: 'chal-title', 'aria-expanded': String(cardOpen), onclick: () => { cardOpen = !cardOpen; renderChallenge(); } },
+        el('span', { class: 'chal-kicker', text: (KINDS.find((k) => k.id === ch.kind) || {}).label + ' · ' + ch.level }),
+        el('b', { text: (solved ? '✓ ' : '') + ch.title })),
+      el('button', { type: 'button', class: 'btn-quiet', title: 'Stop this challenge (keeps the model)', 'aria-label': 'Leave the challenge', text: '×', onclick: leaveChallenge })),
+    cardOpen ? el('div', { class: 'chal-body' },
+      solved ? el('p', { class: 'chal-solved', text: ch.kind === 'shape' ? 'Solved! All the rules pass.' : `Solved! ${challengeRun.text}` }) : null,
+      el('p', { class: 'chal-brief', text: ch.brief }),
+      el('ul', { class: 'chal-rules' }, items.map(tick), result),
+      hints.length ? el('ol', { class: 'chal-hints' }, hints.map((h) => el('li', { text: h }))) : null,
+      showAnswer || solved ? el('p', { class: 'chal-answer' }, el('b', { text: solved ? 'How it works: ' : 'One answer: ' }), ch.solution) : null,
+      el('div', { class: 'p-row' },
+        hintsShown < ch.hints.length && !solved ? el('button', { type: 'button', class: 'btn-quiet bordered', text: `Hint ${hintsShown + 1} of ${ch.hints.length}`, onclick: () => { hintsShown++; renderChallenge(); } }) : null,
+        !showAnswer && !solved ? el('button', { type: 'button', class: 'btn-quiet', text: 'Show an answer', onclick: () => { showAnswer = true; renderChallenge(); } }) : null,
+        el('button', { type: 'button', class: 'btn-quiet', text: 'All challenges', onclick: openChallenges }))) : null);
+}
+
+// After a run: checks the trained model on the whole test set against the challenge.
+async function checkChallengeRun(v, graph, analysis, settings) {
+  const ch = CHALLENGE[state.challenge];
+  if (!ch || !ch.target) return;
+  const epochs = v.epochs.filter((e) => !e.partial).length;
+  const fail = (text) => { challengeRun = { ok: false, text }; renderChallenge(); };
+  if (v.done === 'error') return fail('Training stopped with an error.');
+  if (v.done === 'diverged') return fail('The loss blew up (NaN), so the model didn’t learn.');
+  if (!epochs) return fail('Train for at least one full epoch to be checked.');
+  const rules = checkRules(ch, graph, analysis, { datasetId: v.ds.id, optimizer: settings.optimizer });
+  const broken = rules.filter((r) => !r.ok);
+  if (broken.length) return fail(`The trained model breaks a rule: ${broken.map((r) => r.text).join('; ')}.`);
+  if (settings.epochs > ch.target.maxEpochs) return fail(`It was trained for up to ${settings.epochs} epochs; the limit is ${ch.target.maxEpochs}.`);
+  challengeRun = { running: true, checking: true };
+  renderChallenge();
+  let res;
+  try {
+    res = await trainer.evaluate(v.ds, settings.normalize, v.ds.test.n);
+  } catch (e) {
+    return fail('Couldn\u2019t check the model: ' + e.message);
+  }
+  if (!res) return fail('The check was stopped.');
+  const acc = res.testAcc;
+  const ok = acc >= ch.target.accuracy;
+  const desc = `${pct(acc)} on all ${fmtInt(res.n)} test images after ${epochs} epoch${epochs === 1 ? '' : 's'}, with ${fmtInt(analysis.total)} parameters.`;
+  challengeRun = { ok, acc, epochs, text: ok ? desc : `${desc} Not quite: keep going.` };
+  if (ok) { markSolved(ch.id, { acc }); toast(`Challenge solved: ${ch.title}`); }
+  renderChallenge();
+}
+
 /* -------------------------------------------------------------- code view */
 
 function highlight(code) {
@@ -2223,11 +2418,14 @@ function init() {
   const shapesBtn = $('#shapes-btn');
   shapesBtn.setAttribute('aria-pressed', String(state.showShapes));
   shapesBtn.addEventListener('click', () => {
+    puzzleHidShapes = false;
     state.showShapes = !state.showShapes;
     shapesBtn.setAttribute('aria-pressed', String(state.showShapes));
     changed(true);
     toast(state.showShapes ? 'Shape checking is on.' : 'Shape checking is off. Shapes and shape mistakes are hidden until you switch it back on.');
   });
+  $('#chal-btn').addEventListener('click', openChallenges);
+  $('#chal-dialog').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === $('#chal-dialog')) $('#chal-dialog').close(); });
   $('#tidy-btn').addEventListener('click', () => { checkpoint(); tidy(state.graph, an); changed(false); fitView(); });
   $('#fit-btn').addEventListener('click', fitView);
   $('#zoom-in').addEventListener('click', () => zoomAt(1.2));
@@ -2294,6 +2492,7 @@ function init() {
 
   renderPalette();
   changed(true);
+  renderChallenge();
   if (hadSaved) applyView(); else requestAnimationFrame(fitView);
   showTab('block');
 }
@@ -2301,4 +2500,4 @@ function init() {
 init();
 
 // For tests and the curious: window.builder.state, .analysis()
-window.builder = { trainer, state, analysis: () => an, loadTemplate, pickDataset, ensureDataset, addBlock, connect: (a, b) => { const ok = connect(a, b); changed(true); return ok; } };
+window.builder = { startChallenge, challengeRun: () => challengeRun, trainer, state, analysis: () => an, loadTemplate, pickDataset, ensureDataset, addBlock, connect: (a, b) => { const ok = connect(a, b); changed(true); return ok; } };

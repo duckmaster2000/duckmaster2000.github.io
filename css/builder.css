@@ -705,6 +705,56 @@ h1, h2, h3, p { margin: 0; }
 .check-item.ok .line-link { background: var(--bg-raised); color: var(--ink-2); }
 .line-link:hover { text-decoration: underline; }
 
+/* --------------------------------------------------------------- challenges */
+
+.chal-card {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  width: min(330px, calc(100% - 24px));
+  max-height: calc(100% - 64px);
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  font-size: 0.84rem;
+}
+:root[data-theme="light"] .chal-card { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12); }
+.chal-head { display: flex; align-items: flex-start; gap: 4px; padding: 8px 6px 6px 12px; }
+.chal-title { flex: 1; min-width: 0; text-align: left; }
+.chal-title b { display: block; font-family: var(--serif); font-size: 1.02rem; font-weight: 600; color: var(--ink); }
+.chal-kicker { display: block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
+.chal-body { padding: 0 12px 12px; }
+.chal-brief { color: var(--ink-2); line-height: 1.45; }
+.chal-rules { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 5px; }
+.chal-rules li { display: flex; gap: 8px; align-items: baseline; color: var(--muted); line-height: 1.4; }
+.chal-rules li.ok { color: var(--ink-2); }
+.chal-rules li small { display: block; color: var(--faint); font-size: 0.76rem; margin-top: 1px; }
+.chal-tick { flex: none; width: 14px; text-align: center; font-weight: 700; }
+.chal-rules li.ok .chal-tick { color: var(--ok); }
+.chal-rules li.bad .chal-tick, .chal-rules li.bad { color: var(--danger); }
+.chal-hints { margin: 0 0 10px; padding: 8px 10px 8px 28px; border-radius: var(--radius); background: var(--accent-soft); color: var(--ink-2); line-height: 1.45; }
+.chal-hints li + li { margin-top: 4px; }
+.chal-answer { margin: 0 0 10px; padding: 8px 10px; border-radius: var(--radius); background: var(--bg-sunken); color: var(--ink-2); line-height: 1.45; }
+.chal-solved { margin-bottom: 8px; padding: 7px 10px; border-radius: var(--radius); background: rgba(143, 199, 138, 0.14); color: var(--ok); font-weight: 600; }
+.chal-card .p-row .btn-quiet { padding: 4px 9px; font-size: 0.8rem; }
+.chal-count { color: var(--muted); font-size: 0.85rem; }
+.chal-list { overflow-y: auto; padding-right: 4px; }
+.chal-group + .chal-group { margin-top: 18px; }
+.chal-kind { margin-bottom: 2px; font-family: var(--serif); font-size: 1.1rem; font-weight: 600; }
+.chal-item { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.chal-item-body { flex: 1; min-width: 0; }
+.chal-item-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.chal-item .chal-brief { margin-top: 2px; font-size: 0.84rem; color: var(--muted); }
+.chal-level { padding: 0 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; background: var(--bg-hover); color: var(--ink-2); }
+.chal-level.lv-starter { background: rgba(143, 199, 138, 0.15); color: var(--ok); }
+.chal-level.lv-intermediate { background: var(--accent-soft); color: var(--accent); }
+.chal-level.lv-hard { background: var(--danger-soft); color: var(--danger); }
+.chal-done { font-size: 0.76rem; font-weight: 600; color: var(--ok); }
+
 /* ------------------------------------------------------------------ history */
 
 .runs { display: grid; gap: 6px; }
@@ -814,6 +864,7 @@ h1, h2, h3, p { margin: 0; }
   .stage { height: 62vh; }
   .panel { border-left: 0; border-top: 1px solid var(--line); min-height: 60vh; }
   .code-input { height: 320px; }
+  .chal-card { position: relative; top: auto; right: auto; margin: 8px; width: auto; max-height: none; }
 }
 
 /* Phones: the tabs get a row of their own under the brand. */
