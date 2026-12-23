@@ -1,0 +1,163 @@
+line_id,order_id,product,category,quantity,unit_price,discount
+L215,O35,Yoga Mat, Clearance,9,20.82,
+L544,O6,Bluetooth Speaker ,clearance,8,57.37,n/a
+L541,O7,Desk Lamp,Electronics,5,81.53,0.1
+L130,O4,Water Bottle, Office,1,47.83,0.2
+L568,O50 ,  yoga mat , Home,4,33.40,-0.1
+L64,O19,Water Bottle,Home, ,78.15,0.2
+L546,O17,GARDEN HOSE, Sports,3,56.74,0
+L347,O9,Yoga Mat,Clearance,6,45.34,
+L27 ,O20,Wireless Mouse , Sports,1,29.79, 
+L400,O6,  desk lamp ,Electronics ,12,32.26,
+L448,O50,Notebook, Clearance,5,45.24,n/a
+L69,O26,Desk Lamp,Sports,0,53.53,0.15
+L52,O18,Yoga Mat,CLEARANCE,4,42.76,n/a
+L556,O42,Garden Hose,ELECTRONICS,2,5.99,0.3
+L179,O41,Wireless Mouse,Clearance,12,66.43,
+ L506,O9, Usb Cable, Electronics,5,7.55,0.2
+L134 ,O33,  yoga mat ,Sports,7, ,0.2
+L200,O43,Desk Lamp,Clearance ,7,76.00,n/a
+L50,O51,wireless mouse,Home ,7,70.71,0.3
+L124,O2,  garden hose ,home,abc,21.65,0.15
+L342,O51,Bluetooth Speaker,SPORTS,10,50.19,0.25
+L162,O39 ,Bluetooth Speaker ,Office,12,45.50,--
+L283,O49,DESK LAMP,Electronics,12,37.85,0.05
+L307,O51, Desk Lamp, Sports,7,,
+L507,O30 ,  bluetooth speaker ,Electronics,5,10.15,0.2
+L456,O25,bluetooth speaker,office,6,-5.00,
+L156,O42, Desk Lamp,Electronics,5,89.70,
+L507,O30 ,  bluetooth speaker ,Electronics,5,10.15,0.2
+ L144,O10,Usb Cable,Sports,7,28.71,0.25
+L254 ,O25,Wireless Mouse,Home ,8,82.03,0.1
+L150,O15,WATER BOTTLE,Electronics,11,-5.00,0.25
+L466,O38,Wireless Mouse,Home,12,9.04,0.2
+L408,O43,Desk Lamp,,4,84.40,0.1
+L93,O25,Travel Pillow,Electronics ,5,-5.00,0.1
+L495,O44,Notebook,Office,2,44.52, 
+L117,O58,  garden hose , ,4,67.44,0.05
+ L246,O14,Desk Lamp,Sports ,,81.48,0.25
+L258,O59,TRAVEL PILLOW,office,9,83.98,0.2
+ L98,O29,Bluetooth Speaker,SPORTS,2,59.74,0.3
+L627,O13,TRAVEL PILLOW,Sports,5,7.30,0.2
+L104,O16,  yoga mat , Clearance,7,64.52,
+L444,O6,Garden Hose,Office,6,41.60,ten
+L40,O42,Garden Hose,Clearance ,6,89.11,
+L225,O17, Coffee Mug, Office,5,34.39,
+L51,O43, Bluetooth Speaker,Clearance,9,19.30,n/a
+L403,O54,bluetooth speaker,,2,7.53,0.05
+L356 ,O43,Yoga Mat,Clearance,7,39.16,
+L580,O49,usb cable,,8,74.38,0.2
+L632,O13,garden hose,Office,1,84.60,unknown
+L344,O25 , Desk Lamp,Office ,12,34.25, 
+L6,O10,WIRELESS MOUSE,Sports,9,85.45,0.25
+L526,O13,Water Bottle,ELECTRONICS,11,33.74,0.3
+ L366,O18,Water Bottle,Clearance,10,-5.00,
+L216,O36,Desk Lamp, Electronics,ten,76.33,0.25
+L477,O22,Notebook ,OFFICE,7,-5.00,0.2
+L206,O42,Garden Hose, Clearance,5,44.26,n/a
+L542,O2,Garden Hose,sports,1,63.65,0.1
+L520,O3,Bluetooth Speaker,Electronics ,7,21.92,0.15
+L2,O56,Coffee Mug,  clearance ,2,45.39,
+L496,O17,usb cable, Office,2,11.68,0.05
+L352,O18,Yoga Mat ,,4,32.00, 
+L423,O13,garden hose,Electronics ,12,14.67,0
+L152,O38,usb cable,home,8,10.48, 
+ L637,O30,Water Bottle,sports,8,49.01,0.25
+L124 ,O3,Coffee Mug,SPORTS,8,66.06,0.15
+L60,O33,usb cable,HOME,12,21.48,
+L282,O23,Coffee Mug,  office ,5,46.57,0
+L379,O36,GARDEN HOSE,Home,7,7.55,-0.1
+L183,O8,Wireless Mouse,home,9,54.53,
+L406,O23 ,Travel Pillow ,  clearance ,1,24.71,
+L543,O47,  coffee mug ,Electronics,7,55.99, 
+L385,O42,Desk Lamp,Clearance,0,62.70,
+L428 ,O19,usb cable, Clearance,3,35.69,
+L236,O43,  usb cable , Electronics,4,67.94,0.3
+L413,O41 ,Wireless Mouse ,  office ,11,36.60,0.3
+L113 ,O34, Usb Cable,  clearance ,9,43.57,
+L537,O48, Garden Hose,Electronics,6,62.43,
+L198,O3,notebook,Home,11,59.90, 
+L569 ,O25,Notebook,  clearance ,10,3.18,n/a
+L139,O13,Desk Lamp, ,4,75.76,0.1
+L38 ,O6,WIRELESS MOUSE,,11,75.84,0.2
+L203,O49 ,yoga mat,SPORTS,1,31.29,0.15
+L607,O58,  travel pillow , Office,6,30.41,?
+L169,O30,Desk Lamp ,  electronics ,12,8.86,-0.1
+L209,O36,Bluetooth Speaker,Clearance ,5,5.42,
+L199,O44, Wireless Mouse,Electronics,12,65.00,
+L126,O8,Coffee Mug ,  home ,2,9.42,0.15
+L149,O16,garden hose, Office,5,15.24,0.15
+ L527,O51,notebook, Clearance,5,54.96,
+L462,O48,  garden hose ,  sports ,4,19.46,0.3
+L243,O13, Usb Cable,CLEARANCE,2,49.91,
+L503,O44,Coffee Mug,Sports,5, ,0.3
+L49,O18,  yoga mat ,CLEARANCE,8,36.55,
+L335,O19,  coffee mug ,clearance,10,26.02,n/a
+L413,O51,Notebook,Electronics,2,12.81,0.3
+L560,O34,Desk Lamp, ,2,19.71,0
+L172,O34,Desk Lamp ,  home ,9,60.92,0.3
+L54,O22,coffee mug,  sports ,1,83.97,0.25
+L486,O26,  notebook ,,2,12 units,-0.1
+L6,O10,WIRELESS MOUSE,Sports,9,85.45,0.25
+L554,O46,  coffee mug ,Sports,11,62.17,0
+L297,O34, Usb Cable,sports,10,69.99,
+L259,O13 ,Yoga Mat ,Electronics,9,63.61,0
+L473,O22,  yoga mat ,ELECTRONICS,6,-5.00,0.2
+L97,O16,Garden Hose,  home ,6,60.17,0.2
+L20,O49,Desk Lamp,Sports,9,12.94,0
+L356 ,O55,BLUETOOTH SPEAKER,Sports ,12,4.87,0.3
+L435,O17,Usb Cable,  clearance ,?,73.80,
+L317,O17,coffee mug,Sports,7,58.08,0.1
+L412,O37,NOTEBOOK,office,2,6.92,0.2
+L255,O17,COFFEE MUG, Office,7,45.01,0.3
+L397,O20 ,Water Bottle,SPORTS,6,65.64,0.15
+L185,O34,Usb Cable,,6,29.42,
+L471,O10, Desk Lamp,Home ,4,53.16,0.15
+L364,O53, Travel Pillow, Home,8,88.07,-0.1
+ L366,O13,  bluetooth speaker ,ELECTRONICS,1,18.30,0.05
+ L437,O17, Bluetooth Speaker,Clearance,4,54.31,
+L270,O19,GARDEN HOSE,  office ,3,58.86,unknown
+L308,O60,  bluetooth speaker , Electronics,6,,0.25
+L13,O54,USB CABLE,Clearance,4,84.96,
+L420,O11 ,  travel pillow ,Office,,49.08,0.3
+L459,O22,Water Bottle,,abc,27.93, 
+L581,O3,Water Bottle,Electronics,,30.51,0.1
+L411,O38,  water bottle ,,7,12.19,0.25
+L467,O6,Water Bottle,Home ,7,76.04,0.25
+L107,O58,water bottle,  office ,2,4.91,0.3
+L261,O54 ,DESK LAMP,Office,9,7.26,0.1
+L217,O16,wireless mouse,Office ,abc,71.86,0
+L122 ,O9, Usb Cable, Sports,8,62.41,0
+L318,O23,Coffee Mug ,Electronics,3,53.56,0.25
+L165,O26,WATER BOTTLE,Home,4,81.89,0.25
+L551,O10,Usb Cable,Clearance,12,64.67,
+L445,O51,Desk Lamp ,Office ,6,77.25,0.1
+L151,O60,Notebook,office,11,12 units,0.3
+L80,O29,Water Bottle,Office ,8,34.34,0.2
+L222,O47,garden hose,Electronics ,5,75.79,0.2
+L599,O45,Water Bottle, Office,7,11.61,
+L214,O45,water bottle,electronics,250,14.15,0.2
+L431,O22,Garden Hose,  home ,12,86.16,0.25
+L45,O30,desk lamp,HOME,2,10.07,0
+L128,O29,wireless mouse,sports,11,-5.00,0.25
+L585,O41, Water Bottle,Electronics, ,32.29,0.1
+L145,O38,Desk Lamp,Office,N/A,68.13,0
+L56,O42,garden hose,Office ,N/A,32.53,?
+L538,O34, Yoga Mat,OFFICE,8,62.20,0.2
+L459 ,O33,yoga mat,Sports ,6,17.96,0.25
+L138,O59,Garden Hose, Office,12,62.14,0.15
+L217 ,O42,Travel Pillow ,Office ,5,40.96,0.3
+L83,O15,Notebook,ELECTRONICS,8,57.42,0.15
+L124 ,O3,Coffee Mug,SPORTS,8,66.06,0.15
+L372,O19,Desk Lamp,Sports ,6,71.44,
+L359,O33,Travel Pillow,electronics,2,13.45,0.3
+L489,O24, Yoga Mat,Office,6,52.04,0.2
+L194,O55,Bluetooth Speaker,Home,12,50.01,0.25
+L167,O7, Yoga Mat,home,7,62.58,1.5
+L125,O2,coffee mug,Sports ,8,64.97,
+L487,O42,  bluetooth speaker ,Office,11,32.58,0.25
+L542,O29,Water Bottle ,Home,abc,79.93,0.25
+L25,O41,Notebook,Clearance,1,72.20,
+L210,O33,Desk Lamp,OFFICE,10,51.13,0.15
+L542 ,O26,WATER BOTTLE,Home ,11,45.97,0.2
+L25,O41,Notebook,Clearance,1,72.20,

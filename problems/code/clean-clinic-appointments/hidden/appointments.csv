@@ -1,0 +1,257 @@
+appointment_id,clinic,patient_group,visit_type,wait_minutes,appointment_status,charge
+A580, New Annex,  adult ,VACCINATION,8,completed,n/a
+A361,  park lane ,Adult , Consultation,16, Completed, 
+A359, New Annex,Adult,  checkup ,96,,62.56
+A184,Bay View,Senior,procedure,10,no show,137.71
+A522,Bay View,  senior ,Procedure ,16,No Show,107.91
+A247,Bay View,Senior,Vaccination,27,COMPLETED,n/a
+A301,  oak street ,Senior, Vaccination,6,Completed,
+ A9,Park Lane,SENIOR,Consultation,20,Completed,120.95
+A899,bay view,Child, Checkup,74,No Show ,164.72
+ A90,New Annex,Child,checkup,31,No Show ,155.83
+ A340,oak street,Child ,Vaccination,42,completed,
+A518,New Annex ,SENIOR,  vaccination ,54,No Show,n/a
+A740,  bridge house ,Child,CONSULTATION,33, Cancelled,20.56
+A939,BAY VIEW,senior,Consultation,13,CANCELLED,46.23
+A592,Oak Street , Adult,Vaccination ,30,Cancelled,n/a
+A745,bay view,adult,Checkup,12,  completed ,
+A680,Bridge House,Senior ,Checkup,5,completed,76.23
+ A375,Bay View ,Senior, Consultation,2,Completed,74.73
+A683, Oak Street,Child,Consultation ,,,114.24
+A521,Mobile Unit,Adult,Procedure, ,Completed ,
+A956,mill pond,  senior ,  consultation ,51,  completed ,31.14
+A367,HILLSIDE,Adult,Checkup, ,No Show,-20.00
+A97,Bay View,Adult,PROCEDURE,90,completed,37.57
+A660,  hillside ,SENIOR,Consultation ,23,completed,59.58
+A252,OAK STREET,Adult,Checkup,abc,  cancelled ,
+A293, Mobile Unit, Child,CHECKUP,22,No Show,90.65
+A288,  park lane ,  child ,CONSULTATION,44,Completed,133.04
+A4, Bay View,Senior,Checkup,5, Completed,178.10
+A194,Park Lane,  adult ,Vaccination,9,Completed,
+A136,  mill pond ,Senior,  consultation ,12,  completed ,127.52
+A355,Mobile Unit,Senior,Vaccination,4,Completed,n/a
+A610, Bridge House,senior,Vaccination,22,Cancelled ,
+A78,Bay View,  senior ,checkup,19,completed,163.45
+A485,Oak Street,Child,checkup,2,No Show,134.91
+A498,Park Lane,Senior ,  consultation ,18,No Show ,
+A573, Park Lane,ADULT,consultation,17,No Show,147.90
+A774,NEW ANNEX,  adult ,Checkup,47,No Show ,72.05
+A512,Mill Pond, Adult,Vaccination,26,Completed,
+A880, Bay View,Child ,CONSULTATION,6,CANCELLED ,48.18
+A162,Bay View,child,Checkup,16, ,122.57
+A470,mobile unit,Child , Consultation,33,  completed ,89.57
+A654 ,New Annex,Adult ,Procedure,38, Cancelled,68.83
+A164, Park Lane,  senior ,Consultation,75,Completed,134.85
+A158,New Annex,Child,Checkup ,8,Completed ,99.16
+A749,New Annex,Adult ,Vaccination,6,  cancelled ,
+A107,new annex,Senior ,Consultation,0,Completed,33.15
+A927 ,Hillside,adult,  checkup ,12,Completed,34.43
+A331,Mobile Unit, Child,Consultation ,32,Cancelled ,26.12
+A667,Mill Pond,Child,Procedure ,9,  completed ,
+A190,New Annex,Adult,Checkup,54,COMPLETED,129.82
+A821,Mill Pond, Adult,Procedure,7,Completed,134.66
+A946,New Annex, Adult,Consultation,27, No Show,57.86
+A551,Hillside,ADULT,Procedure,9,Completed,95.76
+A572,  bridge house ,Senior,Procedure,75,No Show,25.18
+A754,Mobile Unit,Senior,  vaccination ,121, Completed,
+A843, Mill Pond,senior,Consultation,39,Completed,150.98
+A947,new annex,Senior ,Consultation,7,Cancelled ,26.95
+A140,MOBILE UNIT,Adult ,Consultation,12,  completed ,118.65
+A175,Bridge House,Senior,Checkup ,76,Completed,78.56
+ A1,New Annex ,  child ,Checkup,1,Cancelled,135.86
+A216,Bridge House,Adult ,Vaccination,8,No Show,
+A914,Bay View,child,Procedure,27,Cancelled ,150.55
+A520,Park Lane, Senior,Vaccination ,5,  completed ,
+A178,Mobile Unit ,Senior,Procedure,72,  no show ,99.00
+A713,Bridge House,  senior ,VACCINATION,11,No Show,n/a
+A933,Oak Street ,Child ,PROCEDURE,--,Cancelled,171.50
+A81, Oak Street,  child ,  vaccination ,0,,
+A817,mobile unit,Child ,Consultation,62,  cancelled ,165.08
+A123,Park Lane,Adult , Consultation,32,,133.49
+A496,hillside,ADULT,procedure,30,Completed,-20.00
+A926,NEW ANNEX,Adult,procedure,33,,
+A647,  oak street ,ADULT,Consultation ,9,completed,
+A960,  bridge house ,Adult,CONSULTATION,4,Completed,92.10
+A770, New Annex,Adult,CHECKUP,5,No Show,140.93
+ A692,Park Lane ,senior,Consultation,1, ,46.40
+A430,Mobile Unit,Adult,Consultation,601, No Show,176.81
+A185,Mobile Unit,Senior,Consultation ,,cancelled,43.69
+A696,oak street,CHILD,CHECKUP,12,Completed,25.12
+A739,mobile unit,Adult ,Checkup,107,  ,91.25
+A198,MOBILE UNIT,child,  procedure ,51,Cancelled,160.21
+A222,Bridge House,Adult,  procedure ,22,  completed ,154.60
+A888,Park Lane, Adult,  procedure ,107,CANCELLED,131.74
+A735,Hillside ,  adult ,Procedure,7,NO SHOW,76.46
+A57, Mill Pond,Adult ,  vaccination ,6, Cancelled,n/a
+A661, Bay View,Child,  vaccination ,47,CANCELLED,
+ A375,Mill Pond,Senior,Checkup ,31,CANCELLED,55.20
+A833,BAY VIEW,CHILD,  procedure ,35,completed,129.66
+A396,Mobile Unit,Child,vaccination,105,Cancelled,n/a
+A14,Hillside , Child, Consultation,4,Completed ,151.62
+A380,mill pond,Adult,Vaccination,37,  cancelled ,
+A104,Bridge House ,ADULT,CONSULTATION, ,Completed,37.63
+A736,  mobile unit ,  child ,checkup,6,,65.73
+A566,park lane, Child, Procedure,8,Cancelled,70.95
+A793,oak street,Senior, Vaccination,26,  cancelled ,
+A112,  new annex ,ADULT,CONSULTATION,1,Completed,
+A906,MILL POND,Senior,PROCEDURE,112,Completed,113.43
+A253, New Annex,Child,Procedure,30,completed, 
+A354,  mobile unit ,Child,CHECKUP,31, Completed,37.46
+A549,Mobile Unit ,Child,vaccination,28, Completed,n/a
+A730,Mill Pond ,Senior,Vaccination,,Cancelled ,n/a
+A333,NEW ANNEX,  senior ,Procedure,4,No Show,145.44
+A557,Oak Street,Child ,Consultation,51, Completed,79.35
+A252 ,Bay View,Child,Procedure,11,COMPLETED,103.11
+A20,Oak Street,ADULT,Procedure ,2, No Show,144.35
+A226,New Annex ,SENIOR,Vaccination ,8,Cancelled,
+ A567,Hillside,Child,  checkup ,,  cancelled ,73.42
+A487, Bay View,adult,  procedure ,1,Completed,57.87
+A260,OAK STREET,Adult,CONSULTATION,1000,Cancelled,50.60
+A771,Bay View,  child ,  vaccination ,13,Completed,n/a
+A221,Hillside, ,consultation,8,cancelled,69.98
+A344,Mill Pond, Adult,Procedure,9,, 
+A383,oak street,Adult,Vaccination,9,Cancelled ,
+A835,  mobile unit ,,CONSULTATION,61,  cancelled ,47.47
+A39, Hillside,Child ,checkup,20,Completed,37.75
+A600 ,  hillside ,senior,Checkup,31,no show,84.99
+A151,Hillside,adult,Consultation ,1,Completed,92.53
+A386,New Annex,Child ,Consultation,abc,Cancelled,38.37
+A664,New Annex, Child,Consultation ,58,  no show ,
+A42,Bay View ,Senior ,Procedure,27,completed,25.08
+ A474,Bridge House ,Child,  checkup ,9,Completed,21.10
+A869,Bridge House,child,Vaccination,27,Completed,
+A529,Bay View ,Adult,Consultation,51,  no show ,
+A32,Mill Pond,Senior,Vaccination,14,Completed ,n/a
+A203,Bay View,Senior,Checkup ,3, No Show,106.13
+A558,Park Lane ,Senior,  checkup ,24,Completed,88.99
+A377,Oak Street,Child,Checkup,52,COMPLETED,134.20
+A810,Park Lane,  child , Consultation,3,,91.60
+A563,Park Lane,Child,Vaccination,34,COMPLETED,tbd
+A503, Mobile Unit,Adult,Procedure,-1,COMPLETED,58.05
+A279,  park lane , Child,  procedure ,4,Completed,
+A417,hillside,Senior,VACCINATION,abc, Completed,
+A673,  bridge house , Child,Vaccination,4,No Show,n/a
+A131,Oak Street,ADULT,Consultation ,8,  completed ,74.54
+A311,New Annex, Child,PROCEDURE,4,No Show,44.27
+ A813, Hillside,Senior, Vaccination,20,COMPLETED,
+A384,New Annex,Adult ,Vaccination,6,Cancelled ,
+A329,  bay view ,Child,CHECKUP,unknown,completed,56.19
+A618,Oak Street ,Child,Checkup,28, Completed,143.46
+A866, Bridge House, Child,consultation,68, Completed,51.49
+A991 ,Oak Street ,Adult,PROCEDURE,9,,179.27
+A550,Oak Street,Child ,Checkup,6, No Show,138.57
+A230,NEW ANNEX,,Vaccination ,8,,
+A267,bridge house,Senior,Vaccination, ,No Show,
+A271,  new annex ,ADULT, Vaccination,21,No Show ,
+A760, Mobile Unit,Senior,Checkup,24,Completed,114.28
+A951,Bridge House,Child,  checkup ,abc,Completed,
+A58, Bridge House,Child,vaccination,0,  no show ,
+A436,Mobile Unit, Adult, Checkup,3, Cancelled,143.25
+A92,New Annex,Senior,Procedure,74,Completed,89.56
+A516,New Annex,Adult,Consultation ,6,Completed,0
+A486,New Annex,  senior ,Consultation,63,Completed,157.61
+A461,  mill pond ,  child ,  checkup ,18,COMPLETED,
+A896,Oak Street, Senior,Vaccination,3,  completed ,
+A648,  oak street ,Senior, Checkup,22,cancelled,53.26
+A650,Mobile Unit,CHILD,Procedure,-5,COMPLETED,114.92
+A763,Mill Pond, Child,consultation,3,Cancelled,141.32
+A861,HILLSIDE,adult,Procedure ,10,Completed,44.24
+A728,New Annex ,senior,Consultation,14,No Show,24.23
+A367,HILLSIDE,Adult,Checkup, ,No Show,-20.00
+A225,Hillside,ADULT,procedure,9,Completed,149.19
+A40 ,New Annex,Senior,PROCEDURE,15,COMPLETED,168.24
+A951 ,Park Lane, Child,consultation,23,  completed ,106.50
+A60,Bridge House ,Adult,Checkup,32,Completed ,158.71
+A252,HILLSIDE,Adult,Procedure ,48,cancelled,129.35
+A768,  bay view ,Adult , Procedure,2,Completed ,43.13
+A67,NEW ANNEX,Senior ,  vaccination ,12,Cancelled ,
+A686,Bridge House,Senior,  vaccination ,3,cancelled,n/a
+A766,HILLSIDE,Child,Checkup,9,Cancelled,47.04
+A989,  park lane ,Senior,Checkup,abc, No Show,132.69
+A62,oak street,Adult,Checkup ,23,No Show,-0.01
+A648,hillside, Child,Procedure,38,Completed,88.87
+A176,New Annex , Adult,CHECKUP,23,completed,131.42
+A615, New Annex,child,Consultation,1,,49.72
+A697,Hillside, Adult,Consultation,,  no show ,79.37
+A701 ,Mobile Unit,adult,Procedure,abc,Completed,68.96
+A211,hillside,  senior ,CHECKUP,22, ,169.74
+A72,  mill pond ,Senior,consultation,11,  no show ,145.32
+A807,Park Lane,Senior,Checkup,15,  completed ,30.34
+A540,Bay View,  adult ,Consultation,19,Completed,55.14
+A279,Hillside,Child,Checkup,16,  cancelled ,122.53
+A841, New Annex, Adult, Consultation,52,COMPLETED,N/A
+A254,Bay View,Child,Consultation ,20,Cancelled ,124.73
+A202,Mill Pond , Child,  checkup ,69,  no show ,115.82
+A710,Bay View,Adult, Procedure,3,COMPLETED,
+A13,  hillside ,Child,VACCINATION,10,CANCELLED,n/a
+A137,New Annex,Child,Procedure ,6,Completed ,136.36
+A414,OAK STREET, Adult,  procedure ,10,Completed ,89.48
+A110,Bay View ,Adult,Checkup ,54,Cancelled,76.54
+A758, Hillside,Adult,Checkup,51,NO SHOW,116.16
+A140,MOBILE UNIT,Adult ,Consultation,12,  completed ,118.65
+A219,bay view,  adult ,Consultation,9,Completed,?
+A177,Bridge House, Senior,  consultation ,26,NO SHOW,103.40
+A80,Mobile Unit, Senior, Vaccination,62,NO SHOW,
+A712,Oak Street , Senior,Consultation,42,  no show , 
+A281,Bay View,Senior ,Checkup,35,  completed ,
+A555,Mill Pond ,Adult,PROCEDURE,57,cancelled, 
+A574,Oak Street ,Senior,VACCINATION,ten, Completed,
+A444,Mill Pond, Child,  vaccination ,44,Cancelled,
+A407 ,Bridge House,Adult ,CONSULTATION,36,Cancelled ,161.84
+A325,Hillside,Senior,CONSULTATION,3,Cancelled,32.36
+A666,Bay View, Adult,Procedure,67,cancelled,176.52
+A110,park lane, Child,CHECKUP,40,  no show ,121.48
+A98,mobile unit,Adult,Procedure,--,Cancelled,65.29
+A161,Mill Pond,child,Consultation,12,No Show,44.64
+A818, Park Lane,senior,Checkup,96, Completed,159.16
+A989 ,Bridge House,Senior,procedure,13,No Show,59.19
+A608,park lane,  child ,  vaccination ,11,Completed,n/a
+A125,bridge house,Child,Procedure,13, Cancelled,128.39
+A7, Hillside,child,CONSULTATION,3,No Show,-20.00
+A895,Bridge House, Adult, Procedure,44,Completed,56.06
+A156, Oak Street,Senior, Checkup,49,Completed,179.47
+A682, Oak Street,Child,vaccination,,Completed ,n/a
+A797,new annex,Adult,procedure,6,Completed,107.29
+A641,New Annex ,ADULT,  procedure ,6,  no show ,43.97
+A116,oak street,SENIOR,VACCINATION,13, No Show,
+A881,Hillside,Senior ,Vaccination,2, Completed,
+A674,MILL POND,Adult,Procedure,13,Cancelled,73.11
+ A286,Park Lane ,Adult, Vaccination,32,  cancelled ,
+A47,Oak Street ,  senior ,Procedure,3,Cancelled,122.12
+A623,New Annex ,Senior ,Checkup ,45,Completed,32.33
+A368,  mobile unit ,  senior , CHECKUP,76,No Show ,
+A311,Mill Pond ,ADULT,Checkup,9,Cancelled,81.81
+A479 , Mobile Unit,CHILD,vaccination,21, Completed,n/a
+A335,Oak Street, Senior,  consultation ,5, Cancelled,41.12
+A657,Hillside,,Checkup,,COMPLETED,?
+A671,Mill Pond,Senior,Consultation ,11,completed,22.23
+A171,  mobile unit ,Child ,Consultation ,15,Cancelled,143.88
+A200,MOBILE UNIT,CHILD, Vaccination,abc,completed,
+A313,Bridge House ,Child ,Vaccination,14,No Show ,
+A313,Bridge House ,Child ,Vaccination,14,No Show ,
+A538 ,hillside,child,Procedure,5,CANCELLED,141.12
+A386 ,BAY VIEW,Senior, Checkup,32,COMPLETED,79.63
+A918,Park Lane ,, Vaccination,54,Cancelled,n/a
+A883,Hillside,Senior,Procedure ,29,Completed,90.30
+A174,mobile unit,ADULT, Consultation,600,  completed ,78.23
+A864 ,hillside,Adult,Consultation,68,Completed ,
+A122,BRIDGE HOUSE, Child,checkup,,Cancelled ,104.90
+A645,  mobile unit ,child,Checkup,3,Cancelled,102.80
+A200 ,new annex,Child,Consultation,14,NO SHOW,159.96
+A11,OAK STREET,adult,Checkup ,6,Cancelled , 
+A791,Bay View,ADULT,Checkup,,cancelled,149.18
+A108,  park lane ,Senior,CONSULTATION,12,CANCELLED,65.67
+A672,OAK STREET,Child,PROCEDURE,11,cancelled,60.26
+A758, Hillside,Adult,Checkup,51,NO SHOW,116.16
+A220,Park Lane,Child ,Vaccination,-5,COMPLETED,
+A229,  new annex ,Senior ,PROCEDURE,2,,105.03
+A701 ,bridge house,  adult ,  checkup ,4,completed,101.46
+A200 ,new annex,Child,Consultation,14,NO SHOW,159.96
+A532,  new annex ,Adult,Checkup,51,completed,abc
+A838,NEW ANNEX,child,Checkup ,63,COMPLETED,83.74
+A296, Park Lane, Senior,Consultation,92, No Show,92.78
+A854, Oak Street,senior,Checkup,120,Completed ,110.10
+A538 ,hillside,child,Procedure,5,CANCELLED,141.12
+A250,Hillside, Child,Vaccination,0,cancelled,n/a
+A863,  mill pond ,adult, Vaccination,5,COMPLETED,n/a
+A435,BAY VIEW,SENIOR, Consultation,41,Cancelled,62.06

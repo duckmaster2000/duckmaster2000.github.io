@@ -1,0 +1,163 @@
+session_id,visitor_id,landing_page,device,duration_sec,pages_viewed,converted,revenue
+W185,V68 ,CONTACT US, Tablet,1202,13,1,46.34
+W193,V66,OLD BLOG,tablet,119,2,0,0.00
+W475,V48,CONTACT US,TV,437,13,0,
+W18,V11 ,Help Centre,Mobile,135,5,0,0.00
+W151,V48,Gift Guide,  mobile ,353,abc,0,1.31
+W75,V44,  home ,Mobile,23,0,0,1.01
+W474,V1,Home,Tv,16,13,0,
+W561,V65,contact us,,--,1,0,0.00
+W204,V58,Gift Guide,DESKTOP,155,12,0,1.25
+W289,V24,home,Tv ,39,8,0,
+W88,V29,Old Blog ,TV,abc,8,0,n/a
+W264 ,V45,SUMMER SALE,Tv,366,8,0,
+W339 ,V7,Summer Sale ,TABLET,195,0,0,0.00
+ W76,V3,home,,102,6,0,0.00
+W498,V61,  old blog ,Tablet,0,4,0,0.88
+W282,V6, Careers,  tv ,35,3,1,
+W27 ,V44,pricing,MOBILE,280,,0,0.00
+W469,V38,GIFT GUIDE,TABLET,424,5,0,0.84
+W203,V63,PRICING, Tablet,239,4,0,0.00
+W79,V32,Careers, Desktop,37,10,0,0.00
+ W41,V22, Contact Us, Desktop,98,6,1,137.29
+W86,V70,Gift Guide ,  tv ,--,9,12 units,
+W307,V40,Gift Guide,  tv ,259,5,0,
+W340,V18, Pricing,  desktop ,12,7,0,0.00
+ W579,V64 ,PRICING, Mobile,33,11,0,0.00
+W478,V70, Home,Mobile,94,11,0,0.54
+W453,V20 ,  help centre ,Tablet,102,2,0,1.20
+W26,V45,Summer Sale,Desktop,5,7,0,0.00
+W63 ,V14, Contact Us,Mobile ,600,12,1,75.59
+W234,V27, Pricing,Mobile,-30,1,1,144.59
+W128,V39,GIFT GUIDE,  mobile ,703,14,0,0.50
+W116,V45,Help Centre,  desktop ,229,13,0,0.00
+W108,V43 , Help Centre,Desktop,127,8,0,0.00
+W9,V61, Gift Guide,Tv,abc,10,0,n/a
+ W265,V28,gift guide,,264,11,0,0.00
+W555,V46, Summer Sale,Tablet,64,14,0,0.00
+W245,V42, Old Blog,Mobile,17,2,0,ten
+W244,V43 ,  help centre ,Desktop,191,9,0,0.00
+W250,V13,Contact Us,Mobile ,9,5,0,
+W582,V68,Help Centre,tv,34,4,0,
+W218,V5,Home,Mobile ,276,13,0,0.00
+W464 ,V56,Old Blog,TABLET,5,5,0,0.00
+W234,V27, Pricing,Mobile,-30,1,1,144.59
+W205,V49,  help centre ,Tablet,247,14,1,153.30
+W484,V67,gift guide,Tablet,128,3,0,0.00
+ W191,V51,pricing,Mobile,831,7,0,0.00
+W235,V9,Old Blog,Mobile,43,4,0,0.00
+W172,V12,Summer Sale,TABLET,130,13,0,0.00
+W183,V2 ,Gift Guide,Mobile ,161,1,0,1.01
+W168,V33, Summer Sale,mobile,311,9,0,0.00
+W171,V50,  gift guide ,,8,14,0,
+W217,V50 ,Summer Sale, ,437,,0,0.00
+W607,V5,home,Desktop,105,4,0,0.00
+W583,V30,Help Centre,  tablet ,-30,14,1,96.64
+W486,V41, Careers,mobile,224,7,1,72.01
+W254,V61,Old Blog,Desktop,101,13,0,
+ W351,V38,HELP CENTRE, ,374,5,0,0.00
+W97,V66,  home ,TV,377,5,0,n/a
+W595,V65,Pricing ,mobile,56,1,0,1.18
+W88 ,V19,Gift Guide, Mobile,182,1,0,1.19
+W554,V56, Careers,mobile,252,5,0,0.00
+W636,V10,Careers,Tablet ,133,,1,28.18
+W20,V51,HOME,Mobile,107,14,0, 
+W359,V10,Contact Us,  desktop ,122,2,0,0.00
+W534,V53, Careers,desktop,206,3,1,131.67
+W176,V59,Pricing,MOBILE,4,9,1,122.67
+W96,V36,Gift Guide,,102,5,0,1.48
+W127,V9,  contact us ,Tablet,35,7,0,0.76
+W12,V66,Old Blog,Mobile,51,4,0,0.00
+W33,,Contact Us,Desktop,160,7,0,0.00
+W129,V65,pricing,desktop,168,4,0,0.32
+W149,V13,Summer Sale,Desktop ,283,9,2,0.00
+W497,V55, Careers,  tv ,72,4,0,
+W96,V36,Gift Guide,,102,5,0,1.48
+W397,V48 ,pricing,Tv,27,1,0,
+W318,V24, Gift Guide,Mobile,71,9,0,1.50
+W42,V55, Careers,  desktop ,82,6,1,106.53
+W401 ,V70,pricing,tablet,570,2,0,0.00
+W550,V15,Summer Sale,Tablet,91,11,0,
+ W425,V9,  old blog ,Mobile ,132,9,0,0.00
+W259,V13,  contact us ,Desktop ,131,4,0,0.00
+W45,V38,Careers,,109,11,0,0.30
+W87,V39,Home,Mobile,117,13,0,0.00
+W202,V22,Pricing,MOBILE,239,4,--,0.00
+W442,V29,  home ,  desktop ,48,0,0,0.00
+W184,V56,Pricing,Tablet,81,14,0,1.10
+W208,V23,  summer sale ,  desktop ,71,8,0,-9.99
+W532,V54,help centre,mobile,31,12,0, 
+W260,V43,Contact Us,Tablet,607,9,,0.00
+ W153,V23,SUMMER SALE,,100,6,0,0.00
+W195,V19, Summer Sale,Tv,141,5,0,n/a
+W40,V37,Old Blog, Tablet,188,2,0,0.00
+ W21,V6,Careers,Tablet ,143,3,0,0.00
+W256,V55,CONTACT US, Tablet,93,11,0,1.03
+W378,V21,CAREERS, Mobile,47,3,0,0.00
+ W615,V42,Careers,  tv ,?,1,0,
+W493,V5,help centre,Tablet,159,1,0,0.00
+W24,V8, Pricing,Mobile,190,3,1,116.26
+ W133,V48,careers,Desktop,154,5,0,0.00
+W168,V36,Old Blog,Mobile,200,1,1,18.65
+W198,V15,old blog,Tv ,abc,11,1,
+W236, , Contact Us, Tablet,391,7,0,-9.99
+W444,V43,Home ,DESKTOP,298,0,0,0.00
+W56,V10,Gift Guide,Tablet ,268,3,1,
+ W457,V22,CAREERS,Desktop,53,11,0,0.59
+W42,V55, Careers,  desktop ,82,6,1,106.53
+W500,V52,Help Centre ,Desktop,,7,0,0.00
+W497,V55, Careers,  tv ,72,4,0,
+W29,V34,SUMMER SALE,Desktop ,97,10,0,--
+W548,V41,Gift Guide, Tv,72,10,1,
+W136,V15,HELP CENTRE,  mobile ,124,9, ,0.00
+W490,V65, Careers,Desktop,42,13,0,1.50
+W564,V61,Careers ,Tablet ,32,11,2,0.00
+W198 ,V10,Home ,DESKTOP,32,2,0,0.00
+W17,V49, Pricing,Tablet,153,11,1,150.58
+W473,V64,  home ,,48,2,0,0.00
+W388,V69,Pricing,,,8,1,143.30
+W11,V69,gift guide,,7,4,0,0.25
+W112,V45,CAREERS,Tablet ,210,10,0,0.00
+W598,V45,SUMMER SALE,Mobile,80,12,0,
+W536,V56,Contact Us,,114,11,0,0.00
+W37,V63,PRICING,  desktop ,194,6,0,0.89
+W314,V10,Home,Desktop,172,9,0, 
+W638,V21,Pricing,Tv,0,11,0,n/a
+W167,V62,Pricing,Tablet,140,,1,90.18
+W576,V19 ,Pricing ,Desktop, ,4,0,0.35
+W225,V27,Home,,376,2,0,0.42
+W165,V11,summer sale,Tablet ,29,5,0,0.00
+W121,V9,Summer Sale,  tv ,215,13,1,n/a
+W551,V32,Help Centre,tv,8,6,--,
+W596,V57,GIFT GUIDE, Tv,582,4,1,
+W158 ,V31,Old Blog,  tv ,141,2,0,n/a
+W571 ,V57, Summer Sale,desktop,272,0,0,0.00
+W540,V42,PRICING,Mobile,290,1,0, 
+W535,V46,Contact Us,Mobile,405,11,0,0.00
+W568,V18,  gift guide ,DESKTOP,25,12,0,
+W611,V48 ,Contact Us,TV,137,7,0,
+W400,V8,Careers,Tv,385,3,0,
+W396,,careers, Tablet,261,14,0,1.31
+W331,V42, Contact Us,Mobile,67,1,0,ten
+W9 ,V30,Contact Us,  desktop ,142,5,0,0.00
+W519,V45,  old blog ,Mobile,abc,13,0,1.38
+W7,V43,summer sale, Desktop,306,,1,26.50
+W235,V6,  home ,Mobile,68,14,1,27.33
+W64, ,Home ,Mobile ,264,8,0,0.00
+W568,V11,Help Centre,Mobile ,482,10,0,0.00
+W428,V39,  contact us ,tv,126,2,0,
+W90,V25,OLD BLOG,Desktop,123,6,0,0.00
+ W492,V64, Old Blog,DESKTOP,21,10,0,
+W604,V68,Careers,Desktop,99,0,0,0.00
+W420,V17,Help Centre ,TABLET,64,6,0,0.82
+ W591,V24,Summer Sale,Tablet,286,14,0,0.54
+W338,V31, Old Blog,Tablet,15,10,0,0.00
+W489,V14,Old Blog,Desktop ,547,6,0,0.63
+W187,V20,Summer Sale ,mobile,59,11,0,0.21
+W498,V51,  gift guide ,Desktop,218,3,0,1.42
+W515,V64 ,Old Blog,Mobile,47,0,0,0.00
+W103,V41,pricing,Desktop ,212,9,1,20.96
+W74,V12,Careers,  tablet ,31,3,0,0.47
+W105,V40,Contact Us,Tv,187,8,0,n/a
+W519 ,V40,Pricing,Desktop ,110,4,0,0.00
+W575,V64,Gift Guide ,Desktop,266,13,0,0.00

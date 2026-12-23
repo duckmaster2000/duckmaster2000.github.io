@@ -1,0 +1,261 @@
+match_id,home_team,away_team,competition,home_score,away_score,attendance,match_date
+M476,Silver Owls,Academy, charity,1,3,sold out,2025-05-15
+M71,SILVER OWLS,Guest Eleven,Friendly,4,4,7871,2025-06-18
+M925,Guest Eleven,Academy ,Friendly,0,4,10223,2025-07-08
+M215,Old Boys, Blue Comets,cup,3,0,5243,2025-07-13
+M158, Storm,Academy ,charity,0,1,,2025-03-17
+M816,GUEST ELEVEN,Red Foxes,LEAGUE,2,2,,2025-01-09
+M281,BLUE COMETS,Silver Owls , League,2,unknown, ,2025-01-12
+M34,guest eleven,River Hawks,League,1,1,9789,2025-06-06
+M642,silver owls,  red foxes ,  friendly ,0,4,10423,2025-05-05
+M550,Silver Owls,  storm ,friendly,5,2,2712,2025-01-03
+M883,red foxes, Academy,Friendly,3,4,6009,2025-03-08
+M669,old boys,Iron Bears , Charity,2,3,n/a,2025-04-25
+M284,Guest Eleven,River Hawks , Charity,1,1,,2025-01-19
+M222,BLUE COMETS,  storm ,Charity,4,4,n/a,2025-01-23
+M521,Silver Owls, Red Foxes,friendly,--,1,6491,2025-02-27
+M604, Red Foxes, Blue Comets, League,1,4,,2025-05-01
+M147, Old Boys,blue comets,Friendly,2,,6850,2025-07-21
+M277,Blue Comets,river hawks,  league ,2,4,9747, 2025-07-06
+M691, River Hawks,Silver Owls,League ,abc,1,4932,2025-05-05
+M648,Guest Eleven ,silver owls,Cup ,4,0,7578,2025-02-04
+M86,STORM,Iron Bears,Friendly ,,2,3649,2025-03-26
+M528,  storm ,Blue Comets, League,1,4,4996,2025-05-05
+M866,Iron Bears,blue comets, Friendly,5,0,-100,2025-06-02
+M545,Silver Owls,Guest Eleven,Charity,2,2,,2025-08-06
+M271,  iron bears ,  silver owls ,Friendly ,1, ,1544,2025-06-17
+M509,  silver owls , Red Foxes,cup,0,1,6489,2025-07-19
+ M675,guest eleven,Guest Eleven,Cup ,2,3,4854,2025-04-22
+M22,  blue comets ,Storm,Friendly,3,0,-100,2025-09-20
+M901,Storm,River Hawks,league,3,3,7839,2025-07-26
+M670 ,Storm,SILVER OWLS,Friendly,3,2,5852,2025-09-07
+ M150,Blue Comets,storm,Friendly ,5,4,-100,2025-01-14
+M66,  silver owls ,Blue Comets,  friendly ,3,3,4452,2025-03-06
+M877,Silver Owls ,  red foxes ,Friendly ,3,,4946,2025-07-28
+M468,Blue Comets,Blue Comets ,CUP,0,0,8732,2025-03-03
+M577, Blue Comets,  academy ,Charity,1,0,,2025-05-17
+M778,Silver Owls,River Hawks ,Cup,4,0,7008, 2025-08-09
+M400,Blue Comets, Academy, Cup,0,4,7935,2025-04-17
+M870,  red foxes ,  blue comets ,  friendly ,4,,4487,2025-02-17
+M992,Iron Bears ,Red Foxes,league,5,3,7740,2025-09-20
+M524,Blue Comets,Iron Bears ,FRIENDLY,0,2,6492,2025-09-25
+M397,  guest eleven , Academy,Cup,1,2,4149,2025-05-15
+M759,GUEST ELEVEN,Guest Eleven,FRIENDLY,-1,0,,2025-02-20
+M348,Silver Owls,Iron Bears ,CUP,0,1,4571,2025-01-12
+M679, Silver Owls,Academy,Cup,1,1,4841,2025-07-17
+M901,Storm,River Hawks,league,3,3,7839,2025-07-26
+M561,Silver Owls ,red foxes,League ,abc,-2,2896,2025-02-17
+M342,Guest Eleven,Silver Owls,League ,abc,3,4312,2025-09-23
+M366,red foxes,academy,Friendly ,2,2,3681, 
+M865,Silver Owls,STORM,  league ,3,3,9294, 2025-05-08
+M342 ,guest eleven,river hawks,friendly,5,3,1044,2025-03-25
+M251,Silver Owls,Guest Eleven,League,4,0,2797,
+M256,River Hawks ,red foxes, Charity,3,4,,2025-02-09
+M761,blue comets,Guest Eleven,friendly,2,1,6109,2025-01-16
+M599, Silver Owls,River Hawks,cup,5,3,6821, 2025-05-05
+M844,Red Foxes,  silver owls ,Charity,4,1,n/a,2025-04-14
+M667,  silver owls ,red foxes,Friendly,1,unknown,7847,2025-01-25
+M579,  old boys ,Guest Eleven,League ,0,0,5345,2025-02-02
+M113,Storm,Iron Bears,Friendly ,0,0,5569, 2025-08-28
+M748,Iron Bears,Iron Bears ,FRIENDLY,3,2,6896,2025-05-07
+M358,river hawks,Storm,Friendly,5,3,4996,2025-05-06
+M852,Guest Eleven ,red foxes,League,1,0,3849,2025-02-13
+M143,BLUE COMETS,Silver Owls ,CUP,2,2,,2025-01-02
+M183,red foxes,blue comets,Charity,5,3,n/a,2025-09-20
+M189,Red Foxes,silver owls,Friendly,5, ,6577,2025-04-05
+M494, storm,GUEST ELEVEN,Cup,1,3,8849,2025-04-18
+M451,river hawks,Storm,friendly,5,0,6155,2025-04-04
+ M946,red foxes,Storm,  friendly ,1,2,4274,
+M343,Guest Eleven,Silver Owls ,cup,5,3,3862,2025-03-12
+M428,River Hawks,Blue Comets,Charity,0,4,n/a,2025-07-02
+M181,Iron Bears,Academy,  friendly ,2,0,2852,2025-09-15
+M346,river hawks,river hawks,Friendly ,2,1,4986,2025-09-20
+M740 ,iron bears,Storm,  friendly ,4,2,2086,2025-09-23
+M70,river hawks,  iron bears ,league,0,0,,2025-03-26
+M345,Old Boys,River Hawks,Cup ,2,2,8639,2025-06-21
+M197,  guest eleven ,academy,League,5,0,6635, 2025-03-16
+M932,river hawks,Storm,Charity,1,0,,2025-04-15
+M628,Guest Eleven ,Storm, League,3,0,150,2025-06-05
+M998,Blue Comets,Red Foxes,Cup,1,3,3368,2025-02-17
+M743,  old boys ,river hawks,league,5,1,5184,2025-05-02
+M352,River Hawks ,River Hawks, Charity,4,,,2025-03-07
+M999,river hawks,STORM, Cup,,2,6094,2025-02-22
+M296,Storm,  academy ,FRIENDLY,1,1,5234,2025-02-10
+M624,  river hawks ,IRON BEARS,Cup,0,3,,2025-02-18
+M844,Guest Eleven ,Iron Bears ,  cup ,0,4,7521,2025-06-26
+M343, Silver Owls,  silver owls ,League ,1,4,3739,2025-07-13
+M529,Silver Owls, Storm,Charity,5,abc,n/a, 
+M325,STORM,Guest Eleven,Cup,3,3,7171,2025-05-14
+M128,Storm,Blue Comets ,Friendly,0,4,5317,2025-05-05
+M493,SILVER OWLS,ACADEMY,  friendly ,1,2,4763,2025-07-20
+M657,  storm ,  silver owls ,Friendly,0,4,150,
+M220 ,Silver Owls,Guest Eleven,  cup ,2,2,4372,2025-08-16
+M787,Silver Owls , Iron Bears,cup,4,4,1348,2025-09-12
+M267,RED FOXES,  storm ,Friendly,4,-1,2811,2025-05-24
+M53 ,storm,River Hawks,  league ,unknown,4,11234,2025-04-18
+M503,old boys,Academy,Cup,3,0,3801,2025-08-09
+M644, Silver Owls,Iron Bears,LEAGUE,2,1,9014,2025-05-05
+M621,Silver Owls,Iron Bears,  friendly ,2,1,2327,2025-05-10
+M625,iron bears,  river hawks ,League,5,0,9359,2025-05-04
+M501, Iron Bears,GUEST ELEVEN,Charity ,3,ten,,2025-01-18
+M567,River Hawks,guest eleven,Charity,ten,3,,2025-02-01
+ M486,Silver Owls, Guest Eleven,Charity,5,4,, 2025-01-06
+M427,River Hawks ,Guest Eleven,Friendly , ,1,12203,2025-09-17
+M401,silver owls,River Hawks ,  cup ,1,3,12 units, 2025-06-16
+M847,Blue Comets ,  blue comets ,Charity ,2, ,,2025-07-13
+M597,old boys,Storm,Friendly,5,2,5123,2025-04-17
+M544,  iron bears ,Blue Comets,League,1,3,--, 2025-03-03
+M165,river hawks,  red foxes ,  friendly ,0,1,6234,2025-01-28
+M67 ,Blue Comets,Storm ,  league ,3,2,5455, 2025-07-09
+M785,Storm ,SILVER OWLS,Charity,4,2,,2025-08-16
+M936,Iron Bears,Red Foxes,League,0,2,2275, 
+M969,Iron Bears,SILVER OWLS,League,1,3,9101, 2025-01-06
+M382,Silver Owls,Guest Eleven,Friendly,4,4,, 2025-07-20
+M444,Storm,Guest Eleven , League,2,3,6862,
+M687, Guest Eleven,Silver Owls , League,1,4,4176,2025-05-05 
+M479,Red Foxes,ACADEMY,  cup ,0,4,10321,2025-08-04
+M136,Guest Eleven,Silver Owls,friendly,4,4,8838,2025-09-09
+M562,RED FOXES,Academy,Charity,5,3,,2025-04-18
+M707, Guest Eleven,Guest Eleven,charity,4,3,,2025-04-15
+M249,red foxes, Blue Comets,league,4,4,3201,2025-01-04
+ M583,old boys,Iron Bears ,League,5,4,6611,2025-08-06
+M169,Silver Owls,Guest Eleven,Charity,-1,3,n/a,2025-08-23
+M252,Blue Comets,Blue Comets,Charity,2,2,n/a,2025-04-08
+M378,storm, Silver Owls,CUP,4,0,8744,2025-05-12
+M1006 , Silver Owls,  guest eleven ,cup,abc,3,4818,2025-02-10
+M1005,Guest Eleven,blue comets,League,unknown,1,5406,2025-04-23
+M448,SILVER OWLS, Iron Bears,charity,1,4,,2025-05-12
+M804,  storm ,Storm,CHARITY,3,4,,2025-09-17
+M833,Guest Eleven,Iron Bears,Friendly,3,4,3666,2025-08-08
+M365, Red Foxes,Silver Owls,League,5,4,4724,2025-03-18
+M856,Storm,Iron Bears, Friendly,2,, ,2025-05-28
+M146, Silver Owls,Guest Eleven,Friendly ,2,1,7495,2025-08-01
+M484, River Hawks,storm,Charity ,1,1,,2025-04-06
+M452,Blue Comets,guest eleven,Friendly,1,4,7410,2025-08-16
+M381,  river hawks ,IRON BEARS,League,-1,2,3519,2025-08-19
+M873,  red foxes ,Iron Bears,Cup,5,3,12 units,2025-03-10
+M682,BLUE COMETS, Storm,  league ,2,,2593, 2025-08-24
+M282,Old Boys ,IRON BEARS, League,3,2,,2025-09-12
+ M885,  river hawks ,River Hawks,Cup,5,0,6275,2025-03-20
+M924,Silver Owls,  guest eleven ,Charity,3,0,, 2025-08-25
+M907,IRON BEARS,Red Foxes,FRIENDLY,-1,0,3319,2025-05-24
+M691 ,  silver owls ,academy,league,0,2,3807,2025-01-04
+M602,BLUE COMETS,Red Foxes,charity,0,2,,2025-04-12
+M127,Red Foxes,Silver Owls,League ,5,2,150,2025-07-24
+M316 ,  red foxes ,Silver Owls ,Charity,5,3,n/a,2025-01-18
+M775, Storm,STORM,League ,1,0,4226, 
+M666,Red Foxes,Guest Eleven,Charity,1,0,n/a,2025-08-07
+M709,Iron Bears,Blue Comets,  friendly ,5,4,7285,2025-05-19
+M589,  guest eleven ,Guest Eleven,  friendly ,4,2,-1,2025-04-01
+M458 ,Red Foxes ,Academy,League ,1,1,2607,2025-07-23
+M6,GUEST ELEVEN,academy, Charity,1,4,,2025-09-03
+M876, Old Boys,Red Foxes, Friendly,4,1,5294,2025-08-02
+M856,Storm,Iron Bears, Friendly,2,, ,2025-05-28
+M152, River Hawks,Iron Bears ,Charity,1,-2,,2025-09-01
+M938,Blue Comets ,Guest Eleven,Charity ,1,3,,2025-09-06
+M248,Iron Bears,  academy ,League,1,0,8511,2025-08-24
+M265,RIVER HAWKS,Storm,Friendly,5,1,10709,2025-03-02
+ M264,  red foxes ,RED FOXES, Charity,2,1,,2025-03-07
+M584,iron bears,  river hawks , Charity,0,1,n/a, 2025-02-09
+M780,Silver Owls,  academy ,  league ,2,4,-100,2025-04-16
+M702,Blue Comets,Academy,FRIENDLY,4,3,10288,2025-09-12
+M193,Silver Owls,Silver Owls ,  friendly ,4,,5134,2025-01-08
+M309 , Guest Eleven,Storm ,League,5,3,1559,2025-04-22
+M809,Red Foxes ,storm,Friendly,1,2,7790,2025-04-07
+M107,Old Boys,red foxes,Charity,2,1,,2025-05-10
+M171,River Hawks,Iron Bears,cup,4,4,2504,2025-05-05
+M22,Silver Owls ,Storm,  league ,1,2,1932,2025-03-26
+ M322,Blue Comets, Academy,  friendly ,1,3,5321,2025-03-18
+M164,Storm ,Iron Bears,charity,2,3,n/a,2025-02-16
+M819, Storm, Red Foxes,Friendly,2,,3547,2025-05-06
+M207,  river hawks , Blue Comets,cup,4,2,150,2025-07-15
+M423,Iron Bears,Blue Comets ,charity,2,2,n/a,2025-04-10
+M225,Silver Owls,Storm,LEAGUE,0,0,7972,2025-06-28
+M791 , Storm,River Hawks,Cup,5,0,6217,2025-06-12
+M351,  storm ,Blue Comets,Cup,1,0,7022,2025-09-12
+M269,Old Boys,  guest eleven ,league,4,4, ,2025-02-27
+M704,IRON BEARS,Storm,  charity ,0,0,n/a,2025-01-17
+M390, Red Foxes,iron bears,  charity ,5,1,, 2025-01-13
+M951,storm, River Hawks,cup,4,2,150,2025-02-06
+M393 ,  storm ,Guest Eleven,  league ,4,2,5838,2025-09-11
+M889,River Hawks,GUEST ELEVEN,Friendly,3,2,8252,2025-04-19
+M462,Storm , Academy,CUP,2,2,8891,2025-09-19
+M656,River Hawks,Silver Owls,Cup,5,4, ,2025-04-19
+M387,IRON BEARS,Storm ,Friendly,5,1,--,2025-06-04
+M739,OLD BOYS,  silver owls ,Friendly,3,1, ,2025-03-10
+M274,River Hawks,Guest Eleven,Cup,0,0,7054,2025-07-02
+M650,GUEST ELEVEN, Guest Eleven,Cup ,-1,0,-100,2025-03-20
+M866,Iron Bears,blue comets, Friendly,5,0,-100,2025-06-02
+M532, Old Boys,Academy,Charity,3,4,,2025-06-06
+M582,guest eleven,  academy ,League ,3,4,4720,2025-08-14
+M490,Old Boys,blue comets,CUP,0,4,6432, 2025-06-03
+M304,Guest Eleven,Academy,  charity ,,0,,2025-08-21
+M927,  silver owls , Guest Eleven,League,1,2,6785, 2025-09-09
+M594,  blue comets ,SILVER OWLS,Friendly,2,4,8016,2025-05-24
+M553,Red Foxes,Storm,league,1,3,,2025-04-17
+M938,Blue Comets ,Guest Eleven,Charity ,1,3,,2025-09-06
+M731,Old Boys,  blue comets ,League,1,4,5440,2025-04-15
+M219,  river hawks ,River Hawks,LEAGUE,-1,4,7091,2025-03-23
+M653,Red Foxes , Blue Comets,league,2,4,4227,2025-03-24
+M611,river hawks,BLUE COMETS,  friendly ,4,-2,6433,2025-05-26
+M374,old boys,Guest Eleven ,Cup,0,0,2325,2025-09-03
+M866,Blue Comets, River Hawks,Friendly,0,3,4217,2025-02-18
+M41,river hawks,storm,cup,2,3,0,2025-03-27
+M1006 ,RED FOXES,Guest Eleven,Friendly,0,3,5555,2025-03-06
+M725,silver owls,  guest eleven ,Charity ,3,ten,n/a,2025-03-02
+M659,Silver Owls,IRON BEARS,charity,3,3,,2025-07-06
+M739,  red foxes ,Red Foxes, Cup,5,2,9279,2025-06-08
+M229,STORM,  silver owls ,League,1,1,4334, 2025-05-01
+M43,River Hawks, Iron Bears,Cup,3,4,4931,2025-09-02
+M144,Iron Bears ,  blue comets ,Friendly,1,2,5385,2025-02-19
+M407,River Hawks ,  academy ,League,5,3,6928,2025-03-08
+M905,silver owls,Iron Bears,Cup,-1,0,5170,2025-01-25
+M668,Old Boys ,River Hawks,Friendly,3,3,2355,2025-03-17
+M536,Old Boys,River Hawks, Cup,0,3,,2025-02-11
+M234,Blue Comets,BLUE COMETS, Friendly,3,2,6703, 2025-08-14
+M546,River Hawks,River Hawks,League,0,two,4174,2025-02-03
+M647,Storm ,Iron Bears,League,2,4,5373,2025-07-04
+M263,Old Boys, Iron Bears,  charity ,1,2,,2025-09-14
+M229,STORM,  silver owls ,League,1,1,4334, 2025-05-01
+M1004,STORM, Iron Bears,FRIENDLY,5,N/A,3031,2025-07-26
+M29,  storm ,Storm, Cup,1,1,2080,2025-07-23
+ M208,Iron Bears,GUEST ELEVEN,CUP,1,2,3237,2025-05-21
+M980,Iron Bears ,RED FOXES,  charity ,5,1,n/a, 2025-09-16
+M361,Storm,Red Foxes,League,4,3,7016, 2025-06-07
+M460,  red foxes ,red foxes,Cup,0,3,2484,2025-08-02
+M734,Old Boys,Blue Comets ,Charity,2,4,n/a,2025-03-01
+M948,Guest Eleven, Academy,  friendly ,2,3,4902,2025-07-11
+ M944,  red foxes ,Academy, Cup,2,3,10590,2025-07-07
+M839,  guest eleven ,RIVER HAWKS,League ,1,2,,2025-09-26
+M132 ,Old Boys ,Iron Bears,charity,abc,1,n/a, 2025-05-24
+M694,  blue comets ,Storm ,Friendly,0,4,3374,2025-06-02
+M948,Guest Eleven, Academy,  friendly ,2,3,4902,2025-07-11
+M618,River Hawks ,Storm,Cup ,5,4,-100,2025-07-14
+M436,Red Foxes, Academy,Charity,5,0,,2025-02-19
+M561 ,  river hawks , Guest Eleven,LEAGUE,2,3,7115,2025-02-08
+M8,Red Foxes,  blue comets ,Cup,2,1,7521,2025-09-25
+M755,Storm,Silver Owls,CHARITY,2,4,,2025-03-16
+M943,Old Boys,Iron Bears ,charity,3,3,,2025-07-26
+M192,Silver Owls,  storm ,Cup,3,0,,2025-09-11
+M593,STORM,Guest Eleven ,League,2,2,6488, 2025-08-09
+M677,Silver Owls,blue comets, League,12 units,1, ,2025-02-10
+M934,River Hawks,  river hawks ,League,1,ten,9977,2025-07-19
+M33, Iron Bears,  iron bears ,CUP,1,1,2808,2025-09-15
+M634,Blue Comets,Storm,LEAGUE,4,3,3981,2025-02-17
+M72, Iron Bears,River Hawks , Cup,4,2,5798,2025-08-22
+M654,silver owls,Storm,Charity ,abc,4,,2025-02-17
+M65,Blue Comets,  academy ,League,1,2,7159,2025-08-05
+M549,Silver Owls,Storm,Charity,3,4,,2025-02-14
+M105,Old Boys,Blue Comets,friendly,4,4,5134, 2025-01-13
+M950,SILVER OWLS,BLUE COMETS,Charity,4,3,n/a,2025-03-22
+M654 ,GUEST ELEVEN,Red Foxes,Friendly,5,2,150,2025-01-10
+M253,Guest Eleven ,  storm ,League,2,0,7246,2025-06-19
+M981, Storm,Iron Bears,Charity,1,4,,2025-09-23
+M745 ,Blue Comets ,SILVER OWLS,Charity,4,3,, 2025-09-16
+M285,Red Foxes,River Hawks,Cup,5,0,4264,2025-02-11
+M112,Iron Bears,Red Foxes,Friendly,0,0,6816,2025-06-06
+M132 ,guest eleven,  red foxes ,League,5,3,2118,2025-06-02
+M127,SILVER OWLS,academy,League,5,1,4715,2025-01-22
+M3, Blue Comets, Red Foxes,League,0,4,,2025-04-24
+M615,RIVER HAWKS,Iron Bears,League ,3,2,4108,2025-04-17
+M485 ,Old Boys,  guest eleven ,  friendly ,3,1,4876,2025-06-27

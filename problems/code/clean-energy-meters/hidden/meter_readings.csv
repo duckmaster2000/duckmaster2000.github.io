@@ -1,0 +1,262 @@
+interval_id,building,timestamp,kwh,occupancy,meter_status
+I748,East Tower,2025-05-11 11:15,46.7,101,ESTIMATED
+I45,Sports Centre,2025-01-04 03:45,29.0,,Ok
+I591,East Tower,2025-04-08 04:15,21.9,-1,check
+I902,  physics annex ,2025-04-15 09:45,44.3,132,OK
+I880,east tower,2025-03-16 02:00,3.7,135,Estimated 
+I945,Science Hall,2025-02-08 08:15,45.3,74,  ok 
+I827,Greenhouse,2025-07-27 20:00,5.0,87,  ok 
+I108,SCIENCE HALL,,19.2,69,Check
+I433,  main library ,2025-02-06 06:15,4.1,9000,OK
+I91,Sports Centre,2025-03-02 05:30,34.1,, Ok
+I661,Science Hall ,2025-08-20 04:00,0.5,51,Estimated 
+I567,  east tower ,2025-03-26 11:30,abc,119,OK
+I657,  main library , 2025-07-18 18:45,21.0,11,Ok 
+I455 ,Music School ,2025-05-20 18:00,41.4,,OK
+I643,  boat house , 2025-08-28 14:00,59.5,,  ok 
+I466,Science Hall,2025-06-09 17:15,71.8,147,Check 
+I266,  physics annex ,2025-03-27 23:30,37.5,50,  estimated 
+I814, Science Hall,2025-06-22 07:15,900,29,CHECK
+I34,music school,2025-07-15 14:00,66.0,100,Ok
+I870,  science hall ,2025-08-18 22:00,32.1,93,  ok 
+I445,PHYSICS ANNEX,2025-03-20 00:45,46.1,152,check
+I863,EAST TOWER,2025-08-08 18:00,39.0,43,estimated
+I291,main library, ,11.5,64,Check
+I868 ,Physics Annex,2025-02-20 05:30,19.4,,Check
+I977,Music School,2025-01-18 14:00,64.7,31,  ok 
+I381,Science Hall,2025-01-11 00:00,49.7,54,Ok
+I27,EAST TOWER,,3.7,,ok
+I289,Main Library , 2025-03-12 03:15,29.9,151,  estimated 
+I152,Sports Centre,2025-06-09 22:00,13.1,,Check
+I983, Science Hall, ,21.2,-1,  check 
+I99 ,SPORTS CENTRE,2025-06-08 13:45,56.6,166,ESTIMATED
+I674,Music School,2025-04-18 09:30,0,35,  ok 
+I823,GREENHOUSE,2025-05-16 17:30,10.3,35,Estimated
+I218,Science Hall,2025-05-20 22:15,21.3,38,OK
+I920, East Tower,2025-01-02 06:30,-3,118,Check 
+I934,Science Hall, 2025-01-14 06:15,28.2,113, Ok
+I995,boat house, 2025-01-23 09:45,24.5,n/a,Estimated
+I207,  boat house , 2025-02-23 20:00,0.5,, Check
+I243,Physics Annex ,2025-01-24 13:15,21.5,1,Estimated 
+I23,Physics Annex ,2025-05-07 10:15,73.2,124,Check
+ I184,East Tower,2025-05-24 13:00,31.7,177, Ok
+I756,Physics Annex,2025-07-01 23:45,2.0,112,  check 
+I904,Science Hall,2025-07-14 05:30,20.3,88,Estimated
+I741,  sports centre , 2025-02-26 00:15,72.7,11,  ok 
+I72,SPORTS CENTRE,2025-09-07 06:00,46.2,4,ESTIMATED
+I964 , Physics Annex,2025-09-17 10:00,abc,104,estimated
+I858,Music School,2025-09-05 05:15,49.1,--,Estimated
+ I311,science hall, 2025-02-11 18:30,19.0,76,Ok
+I296, Main Library,2025-06-04 16:15,18.0,78,  estimated 
+I492,Greenhouse ,2025-05-02 04:00,57.7,22,Check
+I497,BOAT HOUSE,2025-06-06 02:00,36.8,n/a,Estimated
+I44,EAST TOWER,2025-09-02 13:45,29.4,68,Check 
+I648,physics annex,2025-05-10 15:30,31.6,65,OK
+I359,Boat House,2025-07-02 02:00,33.8,,Ok
+I5,East Tower,2025-08-07 04:30,26.3,70,  check 
+I226,East Tower,2025-01-27 11:30,-3,47,Ok
+I625, Music School,2025-03-25 16:30,13.8,-1,Check
+I255,East Tower,2025-02-03 03:15,34.9,148,  ok 
+I131, Greenhouse,2025-08-02 19:45,36.4,34,Ok
+I653,Science Hall ,2025-03-15 08:00,0.5,8,  ok 
+I93,Physics Annex,2025-01-28 11:30,24.0,51,  ok 
+I121,MUSIC SCHOOL, 2025-06-25 21:00,--,41,Check
+I999, Greenhouse,2025-02-07 07:15,abc,141, Ok
+I134, Music School,2025-04-15 05:45,90.4,5,Ok
+I908,Boat House ,2025-06-26 15:30,45.5,n/a,  estimated 
+I727, Sports Centre,2025-05-05 12:00,24.4,83,check
+I18, Sports Centre,2025-08-24 21:15,43.1,,OK
+I807,East Tower,2025-04-27 10:15,51.5,28,OK
+I850,Physics Annex, 2025-08-26 17:45,34.7,41,Estimated
+I39,Science Hall,2025-03-10 17:45,0,0, Estimated
+I1,sports centre,2025-07-21 21:45,64.8,78, Ok
+ I542,SCIENCE HALL,2025-09-05 03:00,19.7,10,estimated
+I231,Greenhouse,2025-08-12 20:45,69.1,146,  check 
+I831, Physics Annex,2025-07-02 15:00,25.1,79,check
+I728,BOAT HOUSE,2025-04-26 15:00,30.3,n/a,Estimated
+I551,Sports Centre,2025-06-28 17:45,51.6,,Ok
+I505,  boat house ,2025-09-13 04:15,33.8,, Ok
+I809,Science Hall,2025-02-26 14:15,46.6,118,Ok
+I109,Music School ,2025-06-20 11:45,18.0,161,CHECK
+I939,SPORTS CENTRE,2025-06-23 17:45,25.0,168,ok
+I1000,Physics Annex,2025-08-04 02:30,37.4,91,estimated
+I964 , Sports Centre,2025-04-23 12:45,46.8,27,Ok
+I658,Greenhouse,2025-08-13 20:30,37.8,167,ok
+I32,boat house,2025-05-12 17:45,ten,n/a,check
+ I642,  boat house ,2025-07-10 22:15,55.7,n/a,Ok
+I114,Science Hall ,2025-08-01 04:30,53.3,138,Check
+I529,  physics annex ,2025-06-04 20:30,13.4,58,Check 
+I230,East Tower,2025-09-13 23:00,40.8,169,ok
+I127,main library,2025-05-16 18:00,26.8,150,  ok 
+I441,Science Hall,2025-07-20 13:30,17.4,15,OK
+I83,Physics Annex,2025-01-13 07:00,60.0,0, Estimated
+I919,Science Hall,2025-05-22 22:45,21.8,8, Ok
+I946 ,main library, ,32.6,105, Ok
+I354,Main Library,2025-05-21 08:45,23.5,52,estimated
+I18,main library,2025-04-05 22:45,37.4,136,Check
+I610 , Greenhouse,2025-03-04 21:45,22.0,150,CHECK
+I420,  science hall ,2025-02-25 00:30,43.7,126,Check
+I96,Music School,2025-01-20 16:15,22.6, ,Ok
+I761,Greenhouse,2025-03-20 15:00,16.5,179,OK
+I713,Main Library ,2025-08-04 03:00,48.8,, Ok
+I268,SPORTS CENTRE,2025-06-05 12:00,34.0,152, Check
+I859,  boat house ,2025-09-03 18:45,53.6,,CHECK
+I886,Physics Annex, 2025-06-28 17:15,41.8,99,check
+I586,Sports Centre,2025-02-27 03:15,0.5,153,Ok
+I8, Music School,2025-07-17 21:00,19.7,5000, Check
+I235,East Tower,2025-06-24 17:15,8.2,41,check
+I392,Science Hall,2025-04-11 04:45,51.2,143,  estimated 
+I609,Boat House ,2025-08-10 22:45,0.5,n/a,Check
+I951,physics annex,2025-05-17 19:00,64.1,159,OK
+I893,Science Hall ,2025-03-24 13:15,44.8,-1,CHECK
+I188 ,  boat house ,2025-04-28 23:30,28.7,n/a,Check
+I111,Greenhouse,2025-05-01 13:30,24.5,,Estimated
+I502,SCIENCE HALL,2025-09-11 15:00,33.6,,Estimated 
+I179, Sports Centre,2025-09-09 16:15,16.5,45,ok
+I143,  boat house ,2025-09-20 03:30,71.5,,estimated
+I208 ,Physics Annex ,2025-02-28 15:30,38.4,171,  ok 
+I116,  east tower , 2025-02-26 22:45,30.3,38,Estimated
+I248,Music School,2025-03-08 14:45,0.5,48,Ok
+I50,Greenhouse,2025-07-23 20:00,49.9,178,  check 
+I999 ,Main Library,2025-01-19 21:30,22.0,116,CHECK
+I30,Science Hall,2025-07-27 23:00,48.2, ,Ok
+I526,PHYSICS ANNEX,2025-09-24 21:45,21.3,34,Estimated 
+I479, science hall,2025-02-21 18:30,5.1,abc, Check
+I81, Greenhouse,2025-02-06 23:00,10.1,173,Ok
+I220 ,Science Hall,2025-05-11 06:00,34.7,176,Ok
+I951,Music School,2025-05-05 12:45,47.4,119,Ok
+I567 ,Main Library,2025-02-15 20:30,20.0,64, Check
+I54,  main library ,2025-06-17 15:30,35.0,159,Estimated
+I476,Physics Annex,2025-09-17 11:15,73.0,105,Check
+I223,east tower,2025-05-04 22:45,?,11,OK
+I148,  main library , 2025-03-07 08:45,50.6,13,Ok 
+I268,Science Hall,2025-01-21 08:00,28.9,133,Ok
+I796,Sports Centre ,2025-01-16 17:15,39.5,unknown,check
+I659,Music School,,30.4,124,Check
+I453,  music school ,2025-02-11 19:15,--,137,Estimated
+I709,  science hall ,2025-04-28 02:45,0.5,69,Estimated
+I402,Greenhouse,2025-09-22 04:30,11.6,89,Ok
+I142,Physics Annex,2025-04-10 08:30,60.0,,Check 
+I688,boat house,2025-07-14 12:00,81.0,n/a,Ok
+I74,Greenhouse,2025-08-28 08:30,64.1,142,  ok 
+I387 ,East Tower,2025-03-10 06:00,28.7,33,  estimated 
+I47,Main Library, 2025-02-10 01:15,39.4,40,Ok
+I295,Physics Annex,2025-08-24 02:45,-0.1,33,estimated
+I517,Music School ,2025-02-16 22:00,abc,117,  ok 
+ I891,East Tower,2025-03-12 08:45,35.5, ,estimated
+I835, Sports Centre, 2025-02-28 16:30,18.1, ,Check
+I504,Science Hall,2025-08-19 05:15,900,16,Ok
+I122, Greenhouse,2025-09-21 04:00,26.8,143,CHECK
+I897,SPORTS CENTRE,2025-08-27 15:30,34.4,?,Ok
+I906, Greenhouse,2025-02-23 03:15,58.3,19,Estimated 
+I59,East Tower, ,51.6,82,check
+I734,greenhouse, 2025-04-03 06:00,31.3,48,Check
+ I571,Physics Annex,2025-02-13 04:15,-3,,Check
+I257,MUSIC SCHOOL,2025-02-05 14:00,32.7,161,Check
+I332, Science Hall, 2025-08-07 21:15,-3,34,OK
+I517 ,East Tower,2025-05-15 21:00,42.0,103,Check
+I707,  physics annex ,,17.8,106,Estimated 
+I69,Music School ,2025-07-05 23:30,12 units,2,Check 
+I825,Science Hall,2025-03-07 09:00,21.7,23,  estimated 
+I508,Physics Annex ,2025-03-27 19:45,,90,Ok
+I259,Greenhouse,2025-07-02 01:00,21.3,105,Ok
+I390,East Tower ,2025-08-23 19:00,500,150,  ok 
+I342,SCIENCE HALL,2025-04-02 17:00,70.9,8,  estimated 
+I840,Science Hall,2025-04-19 12:45,10,116,Ok
+I690,Physics Annex,2025-05-05 02:00,31.6,102,CHECK
+I401, Physics Annex,2025-07-02 02:30,38.4,93,Ok
+I856,Boat House,2025-08-25 00:15,27.2,, Ok
+I785,Boat House,2025-01-22 10:45,58.7,,Ok
+I984,music school,2025-05-12 22:00,34.5,unknown, Estimated
+I105,Music School,2025-08-04 23:45,34.1,59,  check 
+ I918,sports centre,2025-07-03 19:45,10.3,89,  estimated 
+I68,Greenhouse,2025-04-07 06:45,32.2,95,Check
+I815 ,  greenhouse ,2025-04-08 20:00,29.9,177,CHECK
+I719,Sports Centre, 2025-07-06 06:00,36.3,131,Estimated
+I80, Greenhouse, 2025-08-19 04:45,49.1,117,check
+I650, Physics Annex,2025-08-10 07:00,unknown,, Check
+I656,East Tower, 2025-09-07 16:15,50.1,144,estimated
+I958,Music School,2025-02-07 13:15,16.1,134,Estimated
+I993, Greenhouse,2025-08-21 02:15,25.2,140,check
+I292,MAIN LIBRARY,2025-01-07 05:30,16.2,84,Check
+I504,Science Hall,2025-08-19 05:15,900,16,Ok
+I465,Boat House,2025-06-28 22:30,34.9,n/a,Check 
+I861 , Science Hall,2025-06-12 23:30,-3,118,Check
+I221,MAIN LIBRARY,2025-09-27 18:30,54.4,82,ESTIMATED
+I264 ,Music School,2025-02-15 17:00,62.5,125,estimated
+I879,Science Hall, 2025-07-23 01:30,13.1,128,Check 
+I423,SPORTS CENTRE,2025-05-23 00:30,37.0,140,Estimated
+I1007,Music School,2025-01-05 12:00,54.6,78,OK
+I580,Greenhouse,2025-03-24 20:45,30.8,133,Ok
+I271,Greenhouse,2025-04-18 09:15,38.9,125, Check
+I615,main library,2025-05-19 17:45,28.4,8,ok
+I247,music school,2025-01-07 09:15,ten,124,Estimated
+I376,BOAT HOUSE,2025-09-10 13:15,62.4,,ESTIMATED
+I135, Sports Centre,2025-06-06 23:30,41.1,31,Ok
+I601,Science Hall ,2025-02-09 12:15,25.5,165,estimated
+I424,Physics Annex,2025-06-18 18:30,0.8,5001,ESTIMATED
+I758,Physics Annex,,35.5,53,Check 
+I78,East Tower ,2025-03-28 07:30,10.6,180,ok
+I126,MAIN LIBRARY,2025-06-06 19:45,33.0,129,check
+I33,Science Hall, 2025-07-26 10:00,36.7,72, Ok
+I598,Boat House,2025-02-28 22:00,24.3,n/a, Ok
+I18, Sports Centre,2025-08-24 21:15,43.1,,OK
+I799,PHYSICS ANNEX,2025-09-08 10:45,30.8,18,Ok
+I436,Science Hall,2025-04-02 02:45,11.9,0, Check
+I842,East Tower,2025-02-15 14:15,3.8,,Estimated 
+I277,  greenhouse , 2025-01-10 22:15,29.5,9000,  estimated 
+ I415,Science Hall,2025-01-20 22:00,49.3, ,ESTIMATED
+I183,Sports Centre ,2025-03-09 00:45,42.5,106,Estimated
+I486,East Tower ,2025-05-05 12:00,32.5,51,Check
+I606, Sports Centre,2025-07-24 22:30,500.1,3,ESTIMATED
+I345,East Tower,2025-03-11 14:00,23.1,117,  estimated 
+I75, Music School,2025-09-10 11:30,19.8,83,Ok 
+I353,greenhouse, 2025-09-18 00:00,88.5,50,Estimated
+I789,physics annex,2025-09-26 04:30,46.5,144,Estimated
+I838, Boat House,2025-01-27 01:45,45.7,,check
+I654, East Tower,2025-01-21 23:45,10.4,19,CHECK
+I671, East Tower,,?,154, Estimated
+I960,greenhouse,2025-04-13 12:30,30.4,94,Check 
+I627 ,  greenhouse ,2025-05-15 14:00,40.1,88,ok
+I693,EAST TOWER,2025-08-12 09:45,-3,86,  estimated 
+I441,Greenhouse,2025-03-01 07:15,56.4,3,  estimated 
+I710,boat house,2025-04-25 15:45,33.9,,Check
+I159,East Tower,2025-07-23 00:45,,38,CHECK
+I794,Science Hall,2025-03-18 08:00,73.6,52,Estimated
+I553,SPORTS CENTRE,2025-05-15 06:00,33.4,158,CHECK
+I580,  greenhouse ,2025-04-27 12:15,33.3,61,Check
+I76, Science Hall,2025-02-18 03:00,37.3,,Estimated
+I801,Physics Annex,2025-03-18 15:15,33.8,126,CHECK
+I848,Physics Annex,2025-08-04 12:15,45.0,117,Ok 
+I414,East Tower ,2025-06-24 19:45,50,29,Ok
+I799,PHYSICS ANNEX,2025-09-08 10:45,30.8,18,Ok
+I810,Boat House,2025-03-01 11:15,63.2,n/a, Check
+ I766,East Tower,2025-03-17 13:45,37.9,108, Check
+I266,Physics Annex,2025-03-08 19:30,1.3,10,Ok
+I118,Greenhouse ,2025-01-12 08:45,9.9,131,Check
+I776,Sports Centre, 2025-05-05 12:00,22.6,78, Ok
+I652,Physics Annex,2025-05-05 12:00 ,45.6,147,Ok
+I524,  east tower ,2025-01-10 18:30,53.0,2,Ok 
+I493,music school,2025-04-06 00:30,900,8,Estimated
+I1,sports centre,2025-07-21 21:45,64.8,78, Ok
+I644, Music School,2025-08-11 08:00,10.8,113,Ok
+I957,East Tower,2025-05-05 12:00,13.3,14,Ok
+I660,Sports Centre,2025-09-11 18:30,8.4,123, Check
+I306, Boat House,2025-03-25 14:30,24.3,, Check
+I705,science hall,2025-09-28 08:15,39.4,112, Ok
+I187,boat house,2025-07-23 23:45,20.2,,  ok 
+I533, Sports Centre,2025-02-18 09:30,46.8,107,check
+I172 ,SPORTS CENTRE,2025-05-11 01:00,73.8,23,Ok
+I965,  east tower ,2025-08-23 22:00,39.9,50, Check
+I960,greenhouse,2025-04-13 12:30,30.4,94,Check 
+I262,Sports Centre ,2025-02-15 03:30,abc,174,CHECK
+I795,SCIENCE HALL,2025-02-21 11:45,64.3,79,Check
+I768,  physics annex ,2025-06-19 02:45,4.9,--,Ok 
+I495,  main library ,2025-03-13 13:15,900,62,Check
+I262 , Main Library,2025-04-19 16:00,40.1,18,Check
+I46,Boat House, 2025-02-17 13:15,21.0,,estimated
+I805,EAST TOWER,2025-06-04 18:30,41.8,46,Check
+I87,Science Hall,2025-01-20 03:45,45.0,142,Check
+I430,Physics Annex,2025-09-09 16:15,abc,73,Estimated
+I598,Boat House,2025-02-28 22:00,24.3,n/a, Ok
+I430 ,Science Hall,2025-06-27 03:45,21.4,125,ESTIMATED
