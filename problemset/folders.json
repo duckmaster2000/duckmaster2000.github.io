@@ -292,6 +292,38 @@
         "regress-mixed-scales",
         "regress-many-frequencies"
       ]
+    },
+    {
+      "name": "Coding: Implement from scratch",
+      "problems": [
+        "linear-layer-forward-backward",
+        "relu-forward-backward",
+        "numerical-gradient-check",
+        "softmax-cross-entropy-in-numpy",
+        "conv2d-forward-by-hand",
+        "conv2d-backward-by-hand",
+        "fast-conv2d-im2col",
+        "max-pool-forward-backward",
+        "batchnorm-forward-backward",
+        "inverted-dropout-in-numpy",
+        "sgd-momentum-and-adam",
+        "scaled-dot-product-attention",
+        "multi-head-self-attention",
+        "train-an-mlp-from-scratch"
+      ]
+    },
+    {
+      "name": "Coding: Bug hunts",
+      "problems": [
+        "bug-hunt-gradients-pile-up",
+        "bug-hunt-softmax-twice",
+        "bug-hunt-evaluation-changes-the-model",
+        "bug-hunt-peeking-at-the-test-set",
+        "bug-hunt-shuffled-labels",
+        "bug-hunt-scrambled-images",
+        "bug-hunt-two-wrong-accuracies",
+        "bug-hunt-loss-that-wont-fall"
+      ]
     }
   ]
 }

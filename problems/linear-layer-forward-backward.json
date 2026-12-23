@@ -1,0 +1,29 @@
+{
+  "id": "linear-layer-forward-backward",
+  "number": 1204,
+  "title": "A Linear Layer, Forward and Backward",
+  "statement": "The first piece of a neural network written by hand: a fully connected layer and its gradients.\n\nWrite `linear_forward(x, W, b)` and `linear_backward(dout, cache)`.\n\n- `x`: float array `(N, D)`, a batch of `N` inputs; `W`: `(D, M)`; `b`: `(M,)`.\n- `linear_forward` returns `out = x @ W + b`, of shape `(N, M)`, and a `cache` with whatever the backward pass needs.\n- `linear_backward` gets `dout`, the gradient of the loss with respect to `out` (same shape as `out`), and returns `(dx, dW, db)`: the gradients with respect to `x`, `W` and `b`, each the shape of what it belongs to.\n\n\\[ \\frac{\\partial L}{\\partial x} = \\frac{\\partial L}{\\partial \\text{out}}\\,W^\\top, \\qquad \\frac{\\partial L}{\\partial W} = x^\\top\\,\\frac{\\partial L}{\\partial \\text{out}}, \\qquad \\frac{\\partial L}{\\partial b} = \\sum_{n}\\frac{\\partial L}{\\partial \\text{out}_n} \\]\n\n#### Rules\n\nOnly NumPy. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "backpropagation",
+    "network architecture"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "The cache can simply be `(x, W)`.",
+    "`db` adds up `dout` over the batch: `dout.sum(axis=0)`."
+  ],
+  "explanation": "Each output is \\(\\text{out}_{nm} = \\sum_d x_{nd}W_{dm} + b_m\\). Differentiating with respect to each input and summing over everything it touches gives the three formulas; the shapes tell you where the transposes go.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

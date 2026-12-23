@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "One SGD-with-momentum step",
+   "call": "sgd_momentum([ 1., -2.], [0.5, 0.5], [0.1, 0. ], lr=0.1)",
+   "expected": "w_new = [ 0.941, -2.05 ]\nv_new = [0.59, 0.5 ]"
+  },
+  {
+   "name": "The first Adam step",
+   "call": "adam([ 1., -2.], [ 0.5 , -0.25], [0., 0.], [0., 0.], 1, lr=0.1)",
+   "expected": "w_new = [ 0.9, -1.9]\nm_new = [ 0.05 , -0.025]\nv_new = [0.00025, 0.00006]"
+  }
+ ]
+}

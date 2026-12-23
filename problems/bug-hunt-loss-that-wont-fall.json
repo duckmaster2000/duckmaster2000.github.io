@@ -1,0 +1,30 @@
+{
+  "id": "bug-hunt-loss-that-wont-fall",
+  "number": 1225,
+  "title": "Bug Hunt: A Regression That Won't Fit",
+  "statement": "`fit(model, X, y, steps=300, lr=0.05)` trains a regression model with the mean squared error. On data that is exactly linear it should fit almost perfectly, but the loss stops far from 0 and the model predicts nearly the same value for every input. PyTorch even prints a warning about it, which is easy to miss. Find the bug and fix it.\n\n- `model` maps `(N, D)` to `(N, 1)`; `X` is `(N, D)`; `y` is `(N,)`.\n- Return the list of losses (Python floats), one per step, measured before that step.\n\nKeep the optimizer and the number of steps as they are.",
+  "topics": [
+    "PyTorch training",
+    "PyTorch tensors"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "torch",
+      "sympy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "What are the shapes of `pred` and `y`? And of `pred - y`?",
+    "A `(N, 1)` minus a `(N,)` broadcasts to `(N, N)`: every prediction is compared with every target."
+  ],
+  "explanation": "`(N, 1) - (N,)` broadcasts to `(N, N)`, so the loss is the mean over all pairs of a prediction and a target. Its minimum is at predicting the mean target everywhere, which is why the model learns a constant. Make the shapes agree: `pred.squeeze(1)` or `y.unsqueeze(1)`.",
+  "source": "ai",
+  "origin": "Oly Prep: bug hunts",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

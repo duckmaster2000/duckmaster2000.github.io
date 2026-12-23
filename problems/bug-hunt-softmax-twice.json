@@ -1,0 +1,30 @@
+{
+  "id": "bug-hunt-softmax-twice",
+  "number": 1219,
+  "title": "Bug Hunt: A Classifier That Learns Slowly",
+  "statement": "A classifier trains, but its loss falls very slowly and never gets near 0, even on easy data. Find the bug and fix it.\n\n- `Classifier(d, classes)` is a small network; `model(x)` should return the **logits** (the scores before any softmax), of shape `(N, classes)`.\n- `loss_of(model, x, y)` returns the mean cross-entropy loss of the batch.\n\nKeep the layers as they are (two `nn.Linear` with a `ReLU` between), so the tests can make the same model with the same random weights.",
+  "topics": [
+    "PyTorch training",
+    "softmax and cross-entropy"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "torch",
+      "sympy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Look at what `nn.CrossEntropyLoss` expects as its input, in its documentation: probabilities, or something else?",
+    "`nn.CrossEntropyLoss` applies `log_softmax` itself. Applying a softmax before it squashes the scores into 0…1, so the loss can't get small and its gradients are tiny."
+  ],
+  "explanation": "`CrossEntropyLoss(logits, y)` is `NLLLoss(log_softmax(logits), y)`. Feeding it probabilities applies softmax twice: the second softmax sees inputs between 0 and 1, which differ by at most 1, so even a perfect model has a large loss and small gradients. Remove the `nn.Softmax` from the model; apply softmax only when you want probabilities to show.",
+  "source": "ai",
+  "origin": "Oly Prep: bug hunts",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

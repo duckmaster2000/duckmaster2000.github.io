@@ -1,0 +1,10 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Exactly linear data: the loss should reach about 0",
+   "call": "fit(nn.Linear(3, 1), X, y, steps=300)",
+   "expected": "final loss = 0.000000"
+  }
+ ]
+}

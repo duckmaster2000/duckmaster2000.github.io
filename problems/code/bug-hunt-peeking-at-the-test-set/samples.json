@@ -1,0 +1,10 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Training and test sets with different spreads",
+   "call": "standardize(train_X of shape (6, 2), test_X of shape (4, 2))",
+   "expected": "train_scaled = [[ 1.54841, -0.26035],\n [-1.36035,  0.81353],\n [-0.50467, -1.63739],\n [ 0.6588 ,  1.14944],\n [-0.21904, -0.39731],\n [-0.12315,  0.33208]]\ntest_scaled = [[-1.55507,  1.14485],\n [-1.83464, -0.88593],\n [-1.17665, -0.3659 ],\n [-1.6011 , -4.27465]]"
+  }
+ ]
+}

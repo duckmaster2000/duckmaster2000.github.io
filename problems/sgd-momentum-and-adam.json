@@ -1,0 +1,28 @@
+{
+  "id": "sgd-momentum-and-adam",
+  "number": 1214,
+  "title": "SGD with Momentum and Adam, by Hand",
+  "statement": "Write one step of each of two optimizers, as PyTorch defines them. Each returns new arrays and leaves its inputs as they were.\n\n`sgd_momentum(w, dw, v, lr=0.01, momentum=0.9)` returns `(w_new, v_new)`:\n\\[ v \\leftarrow \\text{momentum}\\cdot v + dw, \\qquad w \\leftarrow w - \\text{lr}\\cdot v \\]\n\n`adam(w, dw, m, v, t, lr=1e-3, beta1=0.9, beta2=0.999, eps=1e-8)` returns `(w_new, m_new, v_new)`; `t` is the number of this step, starting at 1:\n\\[ m \\leftarrow \\beta_1 m + (1-\\beta_1)\\,dw, \\quad v \\leftarrow \\beta_2 v + (1-\\beta_2)\\,dw^2, \\quad \\hat m = \\frac{m}{1-\\beta_1^t}, \\quad \\hat v = \\frac{v}{1-\\beta_2^t}, \\quad w \\leftarrow w - \\text{lr}\\,\\frac{\\hat m}{\\sqrt{\\hat v}+\\epsilon} \\]\n\n#### Rules\n\nOnly NumPy. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "optimization"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Write each update as a new array (`v_new = momentum * v + dw`) instead of `v *= momentum`, which would change the caller's array.",
+    "The bias correction matters most at the start: at \\(t = 1\\), \\(\\hat m = dw\\) exactly."
+  ],
+  "explanation": "Momentum keeps a running sum of past gradients, so consistent directions speed up and noisy ones cancel. Adam also divides by a running size of each weight's gradient, so every weight takes steps of about `lr`; the bias correction undoes the zero start of \\(m\\) and \\(v\\).",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

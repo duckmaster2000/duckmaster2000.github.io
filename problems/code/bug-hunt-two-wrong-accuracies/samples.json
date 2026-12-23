@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "accuracy on four examples, three classes",
+   "call": "accuracy(...)",
+   "expected": "0.75"
+  },
+  {
+   "name": "binary_accuracy on four examples",
+   "call": "binary_accuracy(...)",
+   "expected": "0.75"
+  }
+ ]
+}

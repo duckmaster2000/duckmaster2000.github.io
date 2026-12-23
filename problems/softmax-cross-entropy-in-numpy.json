@@ -1,0 +1,29 @@
+{
+  "id": "softmax-cross-entropy-in-numpy",
+  "number": 1207,
+  "title": "Softmax Cross-Entropy and Its Gradient",
+  "statement": "Write `softmax_cross_entropy(logits, y)`.\n\n- `logits`: float array `(N, C)`, the scores of `N` examples for `C` classes; `y`: int array `(N,)` of the right classes.\n- Return `(loss, dlogits)`: the mean over the batch of \\(-\\log p_{n,y_n}\\), where \\(p = \\operatorname{softmax}(\\text{logits})\\) row by row, and its gradient with respect to `logits`, shape `(N, C)`.\n\nIt must work for very large and very negative logits (like `1000` or `-1000`) without giving `inf` or `nan`.\n\n\\[ \\frac{\\partial L}{\\partial\\,\\text{logits}_{n,c}} = \\frac{1}{N}\\left(p_{n,c} - [c = y_n]\\right) \\]\n\n#### Rules\n\nOnly NumPy. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "softmax and cross-entropy",
+    "backpropagation"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Subtract each row's largest logit before `np.exp`: softmax doesn't change, and nothing overflows.",
+    "For the loss, use \\(\\log p = z - \\log\\sum e^{z}\\) with the shifted logits \\(z\\), rather than taking the log of a probability that may have rounded to 0."
+  ],
+  "explanation": "Shifting by the row maximum makes every exponent \\(\\le 0\\), so `exp` can't overflow, and the log-sum-exp form keeps \\(\\log p\\) exact even when \\(p\\) is tiny. The gradient is the predicted probabilities minus the one-hot answer, divided by \\(N\\) because the loss is a mean.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

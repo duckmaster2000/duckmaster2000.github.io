@@ -1,0 +1,10 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "p = 0.5 on a 2x4 array",
+   "call": "dropout_forward(x, p=0.5, train=True, rng=np.random.default_rng(0))",
+   "expected": "out = [[ 2.,  0.,  0.,  0.],\n [10., 12., 14., 16.]]"
+  }
+ ]
+}

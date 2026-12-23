@@ -1,0 +1,29 @@
+{
+  "id": "bug-hunt-shuffled-labels",
+  "number": 1222,
+  "title": "Bug Hunt: Training on Noise",
+  "statement": "A model trained with these batches never does better than guessing, on any data, however long it trains. Find the bug and fix it.\n\n`batches(X, y, batch_size, seed=0)` should give the examples in a random order, in batches of `batch_size` (the last one can be smaller), as pairs `(x_batch, y_batch)` where every label still belongs to its example.\n\nKeep the randomness the same as now: one generator, `torch.Generator().manual_seed(seed)`, and use its first `torch.randperm(len(X), generator=g)` as the order.",
+  "topics": [
+    "PyTorch training",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "torch"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Print `y` and `y_batch` next to `X` and `x_batch` for a tiny example. Does each label still go with its example?",
+    "Two separate `randperm`s give two different orders."
+  ],
+  "explanation": "Shuffling the examples and the labels with different permutations pairs each example with a random label: there is nothing left to learn, so the model can only guess. Draw one permutation and index both with it.",
+  "source": "ai",
+  "origin": "Oly Prep: bug hunts",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

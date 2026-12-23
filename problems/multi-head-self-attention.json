@@ -1,0 +1,29 @@
+{
+  "id": "multi-head-self-attention",
+  "number": 1216,
+  "title": "Multi-Head Self-Attention",
+  "statement": "Write `mha_forward(x, Wq, Wk, Wv, Wo, heads, causal=False)`, the self-attention of a Transformer block.\n\n- `x`: `(B, T, D)`; `Wq`, `Wk`, `Wv`, `Wo`: `(D, D)`; `heads` divides `D`.\n- Project: `Q = x @ Wq`, `K = x @ Wk`, `V = x @ Wv`. Split the last axis into `heads` heads of size `D // heads` (the first `D // heads` columns are head 0, and so on), giving `(B, heads, T, D // heads)`.\n- In each head, scaled dot-product attention as in the previous problem; with `causal=True`, position `i` may only look at positions `0…i`.\n- Put the heads back side by side, in order, to `(B, T, D)`, and return that times `Wo`.\n\n#### Rules\n\nOnly NumPy. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "transformers",
+    "network architecture"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`Q.reshape(B, T, heads, D // heads).transpose(0, 2, 1, 3)` splits the heads; the reverse is `.transpose(0, 2, 1, 3).reshape(B, T, D)`.",
+    "Your `attention` from the previous problem can be pasted in and used as it is: it handles the extra heads axis."
+  ],
+  "explanation": "Each head attends over a lower-dimensional projection, so the heads can specialize (one may track the previous token, another a matching bracket), while the total cost stays that of one head of full size.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

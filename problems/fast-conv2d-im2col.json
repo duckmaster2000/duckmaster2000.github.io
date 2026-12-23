@@ -1,0 +1,29 @@
+{
+  "id": "fast-conv2d-im2col",
+  "number": 1210,
+  "title": "A Fast Convolution with im2col",
+  "statement": "A convolution with Python loops over every output pixel is slow. Libraries turn it into one big matrix product instead: the *im2col* trick.\n\nWrite `conv2d_fast(x, w, b, stride=1, pad=0)`, with the same inputs and output as `conv2d_forward` two problems ago, but fast: a batch of 16 images of 3×32×32 with 16 filters of 3×3 must take well under a second.\n\n1. Gather every window of the padded input into one row of a matrix `cols` of shape `(N·H'·W', C·KH·KW)`.\n2. Multiply by the filters flattened to `(C·KH·KW, F)`.\n3. Reshape the result to `(N, H', W', F)` and move the filters' axis to get `(N, F, H', W')`.\n\n#### Rules\n\nOnly NumPy (strided views such as `np.lib.stride_tricks.sliding_window_view` are fine), without `np.convolve`, `np.correlate` or `scipy`. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "CNNs",
+    "numerical computing"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`np.lib.stride_tricks.sliding_window_view(xp, (KH, KW), axis=(2, 3))` has shape `(N, C, H+2p-KH+1, W+2p-KW+1, KH, KW)`. Take every `stride`-th window with `[:, :, ::stride, ::stride]`.",
+    "Then move `C` next to the kernel axes and reshape: `.transpose(0, 2, 3, 1, 4, 5).reshape(N * Ho * Wo, -1)`."
+  ],
+  "explanation": "Gathering the windows costs memory (each input value is copied up to KH·KW times), but then a single matrix product does all the arithmetic in optimized code. GPUs and CPU libraries use the same idea, or variants of it.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

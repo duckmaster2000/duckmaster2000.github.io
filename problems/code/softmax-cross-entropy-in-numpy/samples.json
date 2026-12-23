@@ -1,0 +1,10 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two examples, three classes",
+   "call": "softmax_cross_entropy(\n  [[2. , 1. , 0.1],\n   [0.5, 2.5, 0. ]],\n  [0, 2])",
+   "expected": "loss = 1.55688\ndlogits = [[-0.1705 ,  0.12122,  0.04928],\n           [ 0.05558,  0.4107 , -0.46629]]"
+  }
+ ]
+}

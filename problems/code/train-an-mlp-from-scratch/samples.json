@@ -1,0 +1,10 @@
+{
+ "given": "The data: three spiral arms of 100 points each, made by\n\n    r = np.linspace(0, 1, 100)\n    t = np.linspace(4 * k, 4 * (k + 1), 100) + 0.2 * noise\n    points = (r * sin(t), r * cos(t)),  label k = 0, 1, 2",
+ "samples": [
+  {
+   "name": "Training on 300 points and scoring on 300 new ones",
+   "call": "params = train(X, y); predict(params, X_new)",
+   "expected": "at least 90% of the new points right"
+  }
+ ]
+}

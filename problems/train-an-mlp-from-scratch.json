@@ -1,0 +1,31 @@
+{
+  "id": "train-an-mlp-from-scratch",
+  "number": 1217,
+  "title": "Train a Neural Network from Scratch",
+  "statement": "Put the pieces together: train a small neural network on points in a spiral, with nothing but NumPy.\n\nWrite `train(X, y, seed=0)` and `predict(params, X)`.\n\n- `X`: `(N, 2)` points; `y`: `(N,)` labels `0`, `1` or `2`, three arms of a spiral (how they are made is shown with the sample). A straight line can't separate them.\n- `train` returns `params`, anything you like (a dict of weight arrays is usual). Use `np.random.default_rng(seed)` for any randomness.\n- `predict(params, X)` returns an int array `(N,)` of predicted labels.\n\nThe tests train on 300 points and score on 300 *new* points from the same spirals: you need **at least 90%** on the new points. Training must take at most about 30 seconds.\n\nA network that works: Linear(2 → 100) → ReLU → Linear(100 → 3), softmax cross-entropy, full-batch gradient descent with a learning rate around 1 for a few thousand steps, and a little L2 weight decay.\n\n#### Rules\n\nOnly NumPy.",
+  "topics": [
+    "NumPy",
+    "backpropagation",
+    "optimization"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ],
+    "seconds": 60
+  },
+  "answer": {},
+  "hints": [
+    "Start the weights small and random (`0.01 * rng.normal(size=(2, 100))`) and the biases at 0.",
+    "Each step: forward through both layers, softmax cross-entropy gives `dscores`, then backward: `dW2 = h.T @ dscores`, `dh = dscores @ W2.T`, `dh[h <= 0] = 0`, `dW1 = X.T @ dh`.",
+    "If the loss doesn't go down, print it every few hundred steps: a learning rate that's too high makes it jump around or grow."
+  ],
+  "explanation": "A hidden layer of ReLUs can bend the decision boundary into the spiral's shape; the softmax gradient and two linear-layer backward passes are all it takes. Watching the loss is the first debugging tool: it should fall smoothly, and train and new-point accuracy should both end high.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

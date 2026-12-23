@@ -1,0 +1,29 @@
+{
+  "id": "bug-hunt-scrambled-images",
+  "number": 1223,
+  "title": "Bug Hunt: Scrambled Images",
+  "statement": "Images loaded from files come as `(N, H, W, C)`, height, width, then the colour channels, but `nn.Conv2d` wants `(N, C, H, W)`. This function changes one to the other, and the shapes come out right, but a CNN trained on its output learns much worse than it should. Find the bug and fix it.\n\n`to_channels_first(images)` takes a tensor `(N, H, W, C)` and returns the same images as `(N, C, H, W)`: the value of channel `c` at row `i`, column `j` of image `n` must be `images[n, i, j, c]`.",
+  "topics": [
+    "PyTorch tensors",
+    "CNNs"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "torch"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Try a tiny example: a `(1, 2, 2, 3)` tensor made with `torch.arange`, and compare a few values before and after.",
+    "`view` and `reshape` keep the values in the same order in memory and only regroup them; moving an axis needs `permute`."
+  ],
+  "explanation": "`images.view(N, C, H, W)` gives the right shape but just cuts the values, in memory order, into new groups: each 'channel' gets a mix of pixels and colours, so the spatial structure the convolution relies on is destroyed. `images.permute(0, 3, 1, 2)` moves the channel axis and keeps every value where it belongs.",
+  "source": "ai",
+  "origin": "Oly Prep: bug hunts",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

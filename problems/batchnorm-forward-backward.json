@@ -1,0 +1,29 @@
+{
+  "id": "batchnorm-forward-backward",
+  "number": 1212,
+  "title": "Batch Normalization, Forward and Backward",
+  "statement": "Write batch normalization for a batch of feature vectors, the way `nn.BatchNorm1d` does it.\n\n`batchnorm_forward(x, gamma, beta, running_mean, running_var, train, momentum=0.1, eps=1e-5)` returns `(out, cache, new_running_mean, new_running_var)`:\n\n- `x`: `(N, D)`; `gamma`, `beta`, `running_mean`, `running_var`: `(D,)`.\n- **Training** (`train=True`): normalize with the batch's own mean \\(\\mu\\) and *biased* variance \\(\\sigma^2\\) (divide by \\(N\\)): \\(\\hat x = (x-\\mu)/\\sqrt{\\sigma^2+\\epsilon}\\), and `out = gamma * x_hat + beta`. Update the running statistics as PyTorch does, with the *unbiased* variance (divide by \\(N-1\\)):\n  \\( \\text{new} = (1-\\text{momentum})\\cdot\\text{running} + \\text{momentum}\\cdot\\text{batch} \\).\n- **Evaluation** (`train=False`): normalize with `running_mean` and `running_var`, and return them unchanged.\n- Don't change the input arrays: return new running statistics.\n\n`batchnorm_backward(dout, cache)` returns `(dx, dgamma, dbeta)` for a forward pass made in training mode. Every input moves the batch's mean and variance, so `dx` has three parts.\n\n#### Rules\n\nOnly NumPy.",
+  "topics": [
+    "NumPy",
+    "normalization",
+    "backpropagation"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Keep `x_hat`, `gamma` and \\(1/\\sqrt{\\sigma^2+\\epsilon}\\) in the cache.",
+    "With \\(g = \\gamma \\cdot dout\\): \\( dx = \\frac{1}{\\sqrt{\\sigma^2+\\epsilon}}\\left(g - \\bar g - \\hat x\\,\\overline{g\\hat x}\\right) \\), where the bars are means over the batch."
+  ],
+  "explanation": "In training the statistics depend on the batch, so the gradient flows through them: the \\(\\bar g\\) term comes from the mean and the \\(\\hat x\\,\\overline{g\\hat x}\\) term from the variance. In evaluation the running statistics are constants, which is why `model.eval()` matters.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

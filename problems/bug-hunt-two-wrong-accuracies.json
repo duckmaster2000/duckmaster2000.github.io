@@ -1,0 +1,29 @@
+{
+  "id": "bug-hunt-two-wrong-accuracies",
+  "number": 1224,
+  "title": "Bug Hunt: Two Accuracy Functions, Both Wrong",
+  "statement": "Two helpers that measure accuracy both run without errors and both give wrong numbers. Find the bug in each and fix it.\n\n- `accuracy(logits, labels)`: `logits` `(N, K)` from a classifier, `labels` `(N,)` int. The fraction of rows whose highest logit is at the right label, as a Python float.\n- `binary_accuracy(probs, targets, threshold=0.5)`: `probs` `(N, 1)`, the output of a model ending in `Linear(…, 1)` and a sigmoid; `targets` `(N,)` of 0s and 1s. The fraction of examples where `probs >= threshold` agrees with the target, as a Python float.",
+  "topics": [
+    "evaluation metrics",
+    "PyTorch tensors"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "torch"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Which axis of `logits` holds the classes?",
+    "What shape does `(N, 1) == (N,)` give? Try it with `N = 3`."
+  ],
+  "explanation": "`argmax(dim=0)` finds, for each class, the example with the highest score, which is not a prediction at all; the classes are along `dim=1`. Comparing a `(N, 1)` tensor with a `(N,)` one broadcasts to `(N, N)`, so the mean is taken over every pair of examples. Squeeze the extra axis first (`probs.squeeze(1)` or `probs[:, 0]`).",
+  "source": "ai",
+  "origin": "Oly Prep: bug hunts",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

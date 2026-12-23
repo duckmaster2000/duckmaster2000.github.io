@@ -1,0 +1,29 @@
+{
+  "id": "numerical-gradient-check",
+  "number": 1206,
+  "title": "Checking Gradients with Small Steps",
+  "statement": "Before trusting a backward pass, compare it with the gradient measured by small steps. Write the tool for that.\n\n`numerical_gradient(f, x, h=1e-5)`: `f` takes an array shaped like `x` and returns a number. Return an array shaped like `x` whose entry at each position is the central difference\n\\[ \\frac{f(x + h\\,e_i) - f(x - h\\,e_i)}{2h}, \\]\nwhere \\(e_i\\) is 1 at that position and 0 elsewhere. `x` may have any shape. Leave `x` as it was when you are done (if you change it in place while measuring, put it back).\n\n`relative_error(a, b)`: the largest, over all positions, of \\(|a-b| \\,/\\, \\max(10^{-8},\\ |a|+|b|)\\), as a Python float.\n\n#### Rules\n\nOnly NumPy.",
+  "topics": [
+    "NumPy",
+    "backpropagation",
+    "numerical computing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`np.nditer(x, flags=['multi_index'])` or `np.ndindex(x.shape)` visits every position of an array of any shape.",
+    "Change `x[idx]`, call `f`, change it the other way, call `f` again, then set `x[idx]` back to what it was."
+  ],
+  "explanation": "The central difference has an error of order \\(h^2\\), much smaller than the one-sided difference's \\(h\\). A relative error below about \\(10^{-7}\\) usually means the analytic gradient is right; around \\(10^{-2}\\) or more means it's wrong.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

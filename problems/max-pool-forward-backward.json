@@ -1,0 +1,29 @@
+{
+  "id": "max-pool-forward-backward",
+  "number": 1211,
+  "title": "Max Pooling, Forward and Backward",
+  "statement": "Write `maxpool_forward(x, size=2, stride=2)` and `maxpool_backward(dout, cache)`.\n\n- `x`: `(N, C, H, W)`. Each output value is the largest value of one `size × size` window; windows start every `stride` pixels. The output has shape `(N, C, H', W')` with \\(H' = \\lfloor (H - \\text{size})/\\text{stride} \\rfloor + 1\\), and likewise \\(W'\\).\n- `maxpool_backward` returns `dx`, shaped like `x`: each window's `dout` goes to the position of its maximum, and nowhere else. If several values in a window tie for the maximum, the first one in reading order (row by row) gets it. If windows overlap, add.\n\n#### Rules\n\nOnly NumPy. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "CNNs",
+    "backpropagation"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Loop over output positions; for one window `win = x[:, :, r:r+size, c:c+size]`, `win.reshape(N, C, -1).argmax(axis=2)` gives each window's first maximum in reading order.",
+    "`np.unravel_index(idx, (size, size))` turns that index back into a row and a column inside the window."
+  ],
+  "explanation": "Max pooling has no weights; its backward pass is a routing table. Only the winner of each window affected the output, so only it gets a gradient.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

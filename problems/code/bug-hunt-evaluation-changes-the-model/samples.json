@@ -1,0 +1,10 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The accuracy, the same as a correct evaluate",
+   "call": "evaluate(model, X, y)",
+   "expected": "0.33"
+  }
+ ]
+}

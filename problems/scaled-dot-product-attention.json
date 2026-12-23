@@ -1,0 +1,29 @@
+{
+  "id": "scaled-dot-product-attention",
+  "number": 1215,
+  "title": "Scaled Dot-Product Attention",
+  "statement": "Write `attention(Q, K, V, mask=None)` and `causal_mask(T)`.\n\n- `Q`: `(..., Tq, d)`, `K`: `(..., Tk, d)`, `V`: `(..., Tk, dv)`. The leading axes (batch, heads) can be anything, the same for all three.\n- The weights are \\( A = \\operatorname{softmax}\\!\\left(QK^\\top/\\sqrt d\\right) \\), the softmax over the last axis (over the keys). Return `(out, A)` with `out = A @ V`, of shape `(..., Tq, dv)`, and `A` of shape `(..., Tq, Tk)`.\n- `mask`, if given, is a Boolean array that broadcasts to `(..., Tq, Tk)`: `True` where a query may look at a key. Masked keys get weight exactly 0. Every query is allowed at least one key.\n- `causal_mask(T)` returns the `(T, T)` mask with which position `i` may look only at positions `0…i`.\n\nIt must stay finite for large scores.\n\n#### Rules\n\nOnly NumPy. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "transformers"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`K.swapaxes(-1, -2)` transposes the last two axes, whatever comes before them.",
+    "Set masked scores to `-np.inf` (or a very negative number) before the softmax, and subtract each row's maximum first.",
+    "`np.tril(np.ones((T, T), dtype=bool))` is the causal mask."
+  ],
+  "explanation": "Dividing by \\(\\sqrt d\\) keeps the scores' spread about the same for any head size, so the softmax doesn't saturate. The causal mask is what lets a language model train on every position of a sequence at once without seeing the future.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

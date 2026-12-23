@@ -1,0 +1,29 @@
+{
+  "id": "bug-hunt-peeking-at-the-test-set",
+  "number": 1221,
+  "title": "Bug Hunt: Peeking at the Test Set",
+  "statement": "`standardize(train_X, test_X)` scales every feature to mean 0 and standard deviation 1 before training. It works, and the test scores look good. Too good: the test set is supposed to stand for data the model has never seen, and this code lets it peek. Find the problem and fix it.\n\n- Both inputs are float tensors `(N, D)`. Return `(train_scaled, test_scaled)`.\n- Use the mean and standard deviation (PyTorch's default `std`, the unbiased one) of each feature, computed the right way, for both sets.",
+  "topics": [
+    "data preprocessing",
+    "model selection"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "torch"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Which rows are used to compute `mean` and `std`?",
+    "New data, at test time or in use, arrives one example at a time: its statistics can't be known in advance. Every number the model or its preprocessing uses must come from the training set alone."
+  ],
+  "explanation": "Computing the statistics on the training and test sets together leaks information about the test set into training (here only its mean and spread, but the same mistake with feature selection or target encoding can leak a lot). Fit every preprocessing step on the training set, then apply it unchanged to the test set.",
+  "source": "ai",
+  "origin": "Oly Prep: bug hunts",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "conv2d-forward-by-hand",
+  "number": 1208,
+  "title": "2-D Convolution, Forward Pass",
+  "statement": "Write `conv2d_forward(x, w, b, stride=1, pad=0)`, the forward pass of `nn.Conv2d` (which, as in every deep-learning library, is really a cross-correlation: the kernel isn't flipped).\n\n- `x`: `(N, C, H, W)`; `w`: `(F, C, KH, KW)`, `F` filters; `b`: `(F,)`.\n- Pad `x` with `pad` zeros on every side of the height and width, then slide each filter with step `stride`.\n- Return `out` of shape `(N, F, H', W')`, with \\(H' = \\lfloor (H + 2\\,\\text{pad} - KH)/\\text{stride} \\rfloor + 1\\) and likewise \\(W'\\):\n\\[ \\text{out}[n,f,i,j] = b_f + \\sum_{c,\\,u,\\,v} x_{\\text{pad}}[n,\\,c,\\,i\\cdot\\text{stride}+u,\\,j\\cdot\\text{stride}+v]\\; w[f,c,u,v] \\]\n\nLoops are fine here; a faster version is the next problem.\n\n#### Rules\n\nOnly NumPy, without `np.convolve`, `np.correlate` or `scipy`. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "CNNs"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`np.pad(x, ((0, 0), (0, 0), (pad, pad), (pad, pad)))` pads only height and width.",
+    "Loop over `i` and `j` of the output; take the window `xp[:, :, i*s:i*s+KH, j*s:j*s+KW]` of shape `(N, C, KH, KW)` and multiply it with every filter at once: `np.tensordot(window, w, axes=([1, 2, 3], [1, 2, 3]))` gives `(N, F)`."
+  ],
+  "explanation": "Each output value is a dot product between one filter and one window of the padded input. Vectorizing over the batch and the filters, and looping only over output positions, is already fast enough for small images.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

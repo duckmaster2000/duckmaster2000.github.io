@@ -1,0 +1,28 @@
+{
+  "id": "inverted-dropout-in-numpy",
+  "number": 1213,
+  "title": "Inverted Dropout",
+  "statement": "Write `dropout_forward(x, p, train, rng)` and `dropout_backward(dout, mask, p)`.\n\n- In training, each value is dropped (set to 0) with probability `p` and kept otherwise; kept values are divided by \\(1-p\\), so the expected output equals the input (\"inverted\" dropout, as in `nn.Dropout`). Draw the decision with exactly `keep = rng.random(x.shape) >= p`, so the tests can repeat it. Return `(out, mask)`, where `mask` is `keep`.\n- In evaluation (`train=False`), return `(x, None)`: nothing is dropped or scaled, and nothing is drawn from `rng`.\n- `dropout_backward` returns `dx`: the gradient goes through the kept values, divided by \\(1-p\\), and is 0 for the dropped ones.\n\n`p` is from 0 (keep everything) to less than 1.\n\n#### Rules\n\nOnly NumPy. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "regularization"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`out = x * keep / (1 - p)`.",
+    "The backward pass is the same multiplication applied to `dout`."
+  ],
+  "explanation": "Scaling by \\(1/(1-p)\\) during training keeps each unit's expected value unchanged, so at test time the network can be used as it is, with no rescaling.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

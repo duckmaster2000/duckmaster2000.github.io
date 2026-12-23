@@ -1,0 +1,30 @@
+{
+  "id": "conv2d-backward-by-hand",
+  "number": 1209,
+  "title": "2-D Convolution, Backward Pass",
+  "statement": "Write `conv2d_backward(dout, x, w, b, stride=1, pad=0)`, the gradients of the convolution of the previous problem.\n\n- `x`, `w`, `b`, `stride`, `pad`: as in `conv2d_forward`; `dout`: the gradient of the loss with respect to its output, `(N, F, H', W')`.\n- Return `(dx, dw, db)`, shaped like `x`, `w` and `b`.\n\nEach output value used one window of the padded input and one filter, so it sends `dout` back to both: the window gets `dout * filter`, the filter gets `dout * window`, and the bias gets `dout`. Windows overlap, so add, don't overwrite. Finally, drop the padding from `dx`.\n\n#### Rules\n\nOnly NumPy, without `np.convolve`, `np.correlate` or `scipy`. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "CNNs",
+    "backpropagation"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on a padded `dxp` of the padded input's shape, add into it window by window, then return `dxp[:, :, pad:pad+H, pad:pad+W]`.",
+    "For one output position: `dw += np.tensordot(dout[:, :, i, j], window, axes=([0], [0]))` and `dxp[..., window] += np.tensordot(dout[:, :, i, j], w, axes=([1], [0]))`.",
+    "`db` is `dout.sum(axis=(0, 2, 3))`."
+  ],
+  "explanation": "The backward pass of a convolution is a sum over the same windows as the forward pass, with the roles of input and output swapped. Checking it against small steps (an earlier problem) is the quickest way to find a mistake in the window indices.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

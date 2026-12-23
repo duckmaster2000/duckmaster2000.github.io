@@ -1,0 +1,10 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "f(x) = sum of x squared, whose gradient is 2x",
+   "call": "numerical_gradient(lambda v: (v ** 2).sum(), [1, -2, 0.5])",
+   "expected": "grad = [ 2., -4.,  1.]"
+  }
+ ]
+}

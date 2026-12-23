@@ -1,0 +1,10 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Negative, zero and positive",
+   "call": "relu_forward(\n  [[-2. ,  0. ,  3. ],\n   [ 1.5, -0.5,  0. ]])",
+   "expected": "out = [[0. , 0. , 3. ],\n [1.5, 0. , 0. ]]"
+  }
+ ]
+}

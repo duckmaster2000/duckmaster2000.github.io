@@ -1,0 +1,10 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Five batches",
+   "call": "train_steps(nn.Linear(3, 1), 5 batches of 8, lr=0.1)",
+   "expected": "losses = [7.6407, 2.1288, 0.6655, 1.9438, 1.92]"
+  }
+ ]
+}

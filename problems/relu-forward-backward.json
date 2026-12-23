@@ -1,0 +1,29 @@
+{
+  "id": "relu-forward-backward",
+  "number": 1205,
+  "title": "ReLU, Forward and Backward",
+  "statement": "Write `relu_forward(x)` and `relu_backward(dout, cache)` for an array `x` of any shape.\n\n- `relu_forward` returns `out = max(x, 0)` (elementwise) and a `cache`.\n- `relu_backward` returns `dx`: `dout` where `x > 0`, and `0` everywhere else. At exactly `x = 0` the gradient is taken to be `0`, as in PyTorch.\n\n#### Rules\n\nOnly NumPy. Don't change the inputs.",
+  "topics": [
+    "NumPy",
+    "backpropagation",
+    "activation functions"
+  ],
+  "difficulty": 1,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`np.maximum(x, 0)` is the forward pass.",
+    "The backward pass needs only to know where `x > 0`: `dout * (x > 0)`."
+  ],
+  "explanation": "ReLU is the identity where its input is positive and constant where it isn't, so it passes the gradient through unchanged in one place and stops it in the other.",
+  "source": "ai",
+  "origin": "Oly Prep: implement from scratch",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}

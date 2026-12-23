@@ -1,0 +1,31 @@
+{
+  "id": "bug-hunt-evaluation-changes-the-model",
+  "number": 1220,
+  "title": "Bug Hunt: Evaluating Changes the Results",
+  "statement": "`evaluate(model, X, y, batch_size=32)` should return the accuracy of a classifier on `(X, y)`. But calling it twice on the same data gives two different numbers, and the model's results after evaluating are different from before. Find what's wrong and fix it.\n\nThe models it is used with contain `nn.Dropout` and `nn.BatchNorm1d`.\n\n- Return the fraction of correct predictions (a Python float), the same every time.\n- Evaluating must not change the model in any way: not its weights, not its BatchNorm running statistics, and not whether it is in training mode (leave it as you found it).\n- Don't keep track of gradients while evaluating: it wastes memory.",
+  "topics": [
+    "PyTorch training",
+    "evaluation metrics",
+    "normalization"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "torch",
+      "sympy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Dropout and BatchNorm behave differently in training and in evaluation. Which method switches them?",
+    "`model.eval()` switches them; `torch.no_grad()` stops PyTorch from recording the operations for a backward pass. Remember `was = model.training` to put it back with `model.train(was)`."
+  ],
+  "explanation": "In training mode, Dropout drops random units (so results change from call to call) and BatchNorm normalizes with the batch's statistics and updates its running ones (so evaluating changes the model). `model.eval()` fixes both; `torch.no_grad()` saves the memory of the autograd graph. Putting the mode back afterwards keeps the training loop that called `evaluate` working as before.",
+  "source": "ai",
+  "origin": "Oly Prep: bug hunts",
+  "status": "unreviewed",
+  "added": "2026-12-23"
+}
