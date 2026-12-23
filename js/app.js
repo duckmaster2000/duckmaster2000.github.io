@@ -1411,11 +1411,9 @@
     var next = neighbour(1);
     var openLink = (item.type === 'link' || item.type === 'youtube' || (item.type === 'video' && item.url && !item.fileId))
       ? el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'meta-link' }, 'Open in new tab ↗')
-      : item.type === 'manim'
-        ? el('a', { href: lecturePage(item.lecture), class: 'meta-link' }, 'Open on the Lectures page')
-        : item.type === 'problem'
-          ? el('a', { href: problemPage(item.problem), class: 'meta-link' }, 'Open on the Problemset page')
-          : null;
+      : item.type === 'problem'
+        ? el('a', { href: problemPage(item.problem), class: 'meta-link' }, 'Open on the Problemset page')
+        : null;            // a Manim lecture plays here; the Lectures page isn't in the site's tabs
 
     // append() leaves out the parts that don't apply (false); the DOM's own box.append would show them as "false"
     append(box, [
