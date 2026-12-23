@@ -1023,6 +1023,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
     2000 picture, a full browser storage, broken saved data, rotate and flips); folder_pic_test updated (the folder's
     whole picture shows when a wrong file is chosen; main now has more than four folders). materials_test and
     folders_test no longer match main (the Study materials page and New folder button were removed on purpose).
+119. **Only moderators edit, for now (asked for):** Lessons, Teaching and the Problemset show their editing only to a
+    moderator; everyone else watches, practises and suggests. The Individual tab stays each person's own to edit, and
+    + Public still works. Someone who shared a folder can still take it down, and problem folders already made in a
+    browser still show there. A copy of the site without accounts is as before. No database change: its rules
+    already let only moderators change Curated. Test: moderators_edit_test (new).
 
 ## Ideas for bigger or visible changes (not made)
 

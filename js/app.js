@@ -526,9 +526,13 @@
   var templateGrew = !INDIVIDUAL && addTemplateFolders(ws);   // saved below, once the page is set up
   var ui = loadUI();
 
-  // Editing (adding, changing and moving folders and items) is for people signed in; everyone else watches.
-  // On a copy of the site without accounts, everyone can edit, as before.
-  function canEdit() { return !ACCOUNTS_ON || !!(ACCOUNT.user); }
+  // Editing (adding, changing and moving folders and items). Lessons and Teaching: for now only moderators; everyone
+  // else watches, and can suggest. Individual: each person signed in, their own. On a copy of the site without
+  // accounts, everyone can edit, as before.
+  function canEdit() {
+    if (!ACCOUNTS_ON) return true;
+    return INDIVIDUAL ? !!ACCOUNT.user : !!ACCOUNT.moderator;
+  }
   function isDev() { return canEdit(); }
 
   // fi is the folder's place in ws.folders, or -1 for a shared folder.
@@ -691,13 +695,13 @@
           )
         ));
       });
-      // shared with everyone: by whom; its owner and the moderators can take it down
+      // shared with everyone: by whom; its owner and the moderators can take it down, and moderators change its picture
       others.forEach(function (folder) {
         var count = itemCount(folder) + (folder.shared.author ? ' · @' + folder.shared.author : '');
         grid.append(el('div', { class: 'folder-card is-shared', 'data-id': folder.id },
           cardFace(folder, count),
-          dev && canRemove(folder) && el('span', { class: 'tools' },
-            toolButton('Picture', 'Change the picture of “' + folder.name + '” for everyone', function () { openFolderDialog(folder.id); }),
+          canRemove(folder) && el('span', { class: 'tools' },
+            dev && toolButton('Picture', 'Change the picture of “' + folder.name + '” for everyone', function () { openFolderDialog(folder.id); }),
             toolButton('Remove', 'Take “' + folder.name + '” down from ' + group.name, function () { removeShared(folder); })
           )
         ));
@@ -1136,7 +1140,7 @@
         el('p', { text: 'Nothing in this folder yet.' }),
         el('p', { class: 'quiet-note' }, isDev()
           ? 'Add a slide, a YouTube video, a recording, a web page, a Manim lecture or a problem with “Add to this folder”.'
-          : 'Sign in to add slides and videos.')
+          : INDIVIDUAL ? 'Sign in to add slides and videos.' : 'Only moderators can add to it for now.')
       ));
       return;
     }
@@ -2410,7 +2414,8 @@
   var pictureMode = 'own';
   function openFolderDialog(folderId, group) {
     var folder = folderId ? findFolder(folderId) : null;
-    if (folder && folder.shared && !canRemove(folder)) return;   // its owner and moderators change its picture
+    if (!canEdit()) return;
+    if (folder && folder.shared && !canRemove(folder)) return;
     editingFolderId = folder ? folder.id : null;
     folderImageRemoved = false;
     folderForm.reset();

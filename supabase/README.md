@@ -30,8 +30,11 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
 
 ## What people can do
 
-- Without an account, people only *watch*: the folders, shared ones too. Editing (adding and changing folders and
-  items), suggesting and adding to Public all need an account; the site asks them to sign in. The **Individual** tab is each account's own: it starts empty,
+- **Editing Lessons, Teaching and the Problemset is for moderators only, for now** (`canEdit()` in `js/app.js`,
+  `mayEdit()` in `problemset/problemset.js`). Those edits are kept in the moderator's own browser; what reaches
+  everyone is folder pictures, shared folders, accepted suggestions, and changes made in the repository.
+- Without an account, people only *watch*: the folders, shared ones too. Suggesting and adding to Public need an
+  account; the site asks them to sign in. The **Individual** tab is each account's own: it starts empty,
   is saved with the account (table `individual_workspaces`, readable only by its owner) and is the same on every
   device. Signed out, it just offers Sign in. (After updating to this, run `schema.sql` again: that adds the
   table. Until then, each account's Individual tab is kept in that browser only, and a note says it couldn't be
@@ -50,17 +53,17 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
   *Public* has **+ Add to Public**: anyone signed in adds a folder of bank problems at once, under their
   username. (After updating to this, run `schema.sql` again: that lets the database take Problemset folders
   and suggestions.)
-- **Lessons** and **Teaching** have no *New folder* in Developer mode: new folders come in through suggestions
+- **Lessons** and **Teaching** have no *New folder*, for moderators either: new folders come in through suggestions
   or **+ Public** from the Individual tab. **Individual** adds them with **+ Lesson** and **+ Teaching Material**.
 - **Lessons** and **Teaching**: *Suggest a change* (to Curated) and *Suggest a lesson* / *Suggest teaching
   material* (for Curated or Public) send a message, with one of your folders if you like, to the moderators.
 - **Moderators** see a count on their account button; *Suggestions* in its menu lists what is waiting.
   Accepting a suggested folder copies it into Curated (or Public) under its author's username; a suggested
   change is marked done (make the change yourself). Owners and moderators can take a shared folder down
-  (Developer mode → *Remove* on its card).
+  (*Remove* on its card).
 - **Folder pictures** (emoji or image) change for everyone: a moderator changing a Curated folder's picture in
-  Lessons or Teaching (table `folder_pictures`, by the folder's name in the template); a shared folder's owner or
-  a moderator using **Picture** on its card; and changing the picture of an Individual folder you put in Public,
+  Lessons or Teaching (table `folder_pictures`, by the folder's name in the template); a moderator using
+  **Picture** on a shared folder's card; and changing the picture of an Individual folder you put in Public,
   which updates that copy. Others can't change the pictures in Lessons and Teaching. (After updating to this,
   run `schema.sql` again: that adds the table and the `set_shared_picture` function.)
 - Recordings uploaded into a browser stay in that browser: they are left out of anything shared.
