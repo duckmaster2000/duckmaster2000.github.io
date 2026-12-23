@@ -1,0 +1,28 @@
+{
+  "id": "multi-view-retrieval",
+  "number": 1145,
+  "title": "Multi-View Embedding Retrieval with Missing Views",
+  "statement": "A retrieval system represents each query and each document using several embedding views. Some views may be zero because a modality is missing. Rank documents using a weighted cosine score over only the views available for both the query and the document.\n\nWrite `multi_view_retrieval(Q, D, view_weights, k, allowed=None)`.\n\nInputs:\n- `Q`: finite float array `(m, h, d)`, containing `m` queries and `h` embedding views;\n- `D`: finite float array `(n, h, d)`, containing `n` documents;\n- `view_weights`: finite nonnegative float array `(h,)`, with strictly positive total weight;\n- `k`: integer satisfying `2 <= k <= n`;\n- `allowed`: optional Boolean array `(m, n)`. `True` means the query may retrieve that document. If omitted, all pairs are allowed.\n\nUse `TOL = 1e-9`. Normalize each nonzero `(query, view)` and `(document, view)` vector separately. A vector whose norm is at most TOL is unavailable. For query `i`, document `j`, define the shared views as those where both vectors are available. Their score is\n\\[\ns_{i,j}=\n\\frac{\\sum_{v\\in H_{i,j}}a_v\\langle \\hat Q_{i,v},\\hat D_{j,v}\\rangle}\n{\\sum_{v\\in H_{i,j}}a_v}.\n\\]\nIf the denominator is zero (no shared view, or only shared views of weight 0), the pair is unavailable and receives score `-inf`. A pair disallowed by `allowed` also receives `-inf`.\n\nFor every query, rank the `k` highest-scoring available documents. Ties are resolved by smaller document index. Raise `ValueError` if a query has fewer than `k` available documents. For each query, let `best` be its highest score and `margin` be the difference between its best and second-best scores. `k` is at least 2, so the margin is defined.\n\nReturn:\n- `scores`: float `(m,n)`, including `-inf` for unavailable pairs;\n- `top_indices`: integer `(m,k)`;\n- `top_scores`: float `(m,k)`;\n- `best`: float `(m,)`;\n- `margin`: float `(m,)`.\n\n#### Rules\n\nOnly NumPy may be imported. Do not modify any input. You may use matrix multiplication, but do not construct an intermediate array with shape `(m,n,h,d)`.",
+  "topics": [
+    "NumPy",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Loop over the views, not over the pairs: one view gives an `(m, n)` matrix of cosines.",
+    "Keep two sums for each pair, the weighted cosines and the weights of the shared views, and divide at the end."
+  ],
+  "explanation": "Each view adds its weight only to the pairs where both vectors are there, so dividing by the sum of those weights shares the missing views' weight out. Working one view at a time needs only `(m, n)` arrays.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

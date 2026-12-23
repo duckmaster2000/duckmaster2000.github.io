@@ -1,0 +1,20 @@
+{
+ "given": "orders\ndelivery_id      restaurant customer_type distance_km duration_min delivery_fee    tip\n      \"D67\" \"Night Kitchen\"      \"Member\"       \"5.3\"         \"40\"           \"\"     \"\"\n      \"D67\" \"Night Kitchen\"      \"Member\"       \"5.3\"         \"40\"           \"\"     \"\"\n      \"D13\"   \"Taco Stand \"      \"Member\"       \"7.7\"         \"26\"       \"2.01\" \"3.68\"\n      \"D30\"    \"Taco Stand\"      \"Guest \"       \"2.6\"         \"60\"       \"2.53\"    \" \"\n      \"D61\"    \"Taco Stand\"   \"  member \"       \"4.2\"         \"30\"       \"1.79\"     \"\"\n      \"D48\" \"Night Kitchen\"       \"GUEST\"       \"6.1\"           \"\"           \"\" \"6.27\"\n      \"D39\"    \"GOLDEN WOK\"       \"guest\"       \"2.9\"   \"12 units\"      \"-2.00\" \"4.56\"\n       \"D2\"    \"Taco Stand\"      \"Member\"       \"4.1\"         \"35\"           \"\" \"5.71\"\n      \"D54\" \"  golden wok \"      \"Member\"       \"2.6\"         \"44\"      \"-2.00\" \"1.86\"\n\nrestaurants\n  restaurant   cuisine service_zone\n\"Golden Wok\" \"Chinese\"      \"North\"\n\"Taco Stand\" \"Mexican\"      \"South\"\n\"Noodle Bar\" \"Chinese\"      \"South\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(orders, restaurants)",
+   "expected": "[9, 3, 1, 1, 44.4444, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(orders, restaurants)",
+   "expected": "delivery_id    restaurant  cuisine service_zone customer_type  distance_km  duration_min  delivery_fee  fee_imputed  tip  speed_kmh  total_paid duration_band\n        D13    Taco Stand  Mexican        South        member          7.7            26          2.01            0 3.68    17.7692        5.69      Standard\n         D2    Taco Stand  Mexican        South        member          4.1            35           1.9            1 5.71    7.02857        7.61      Standard\n        D30    Taco Stand  Mexican        South         guest          2.6            60          2.53            0    0        2.6        2.53          Slow\n        D61    Taco Stand  Mexican        South        member          4.2            30          1.79            0    0        8.4        1.79      Standard\n        D67 Night Kitchen Unmapped     Unmapped        member          5.3            40           1.9            1    0       7.95         1.9      Standard"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[5, 2, 19.52, 'Unmapped', 10.287, 20]"
+  }
+ ]
+}

@@ -1,11 +1,13 @@
 // Tries every coding problem's reference solution on its own tests, in the same Python the site uses.
 //
 //   npm install pyodide@0.29.0          (anywhere: run this from that folder, or a folder inside it)
-//   node .../problems/code/check_all.mjs [part of an id] [--mutants file.json]
+//   node .../problems/code/check_all.mjs [part of an id] [--mutants file.json] [--samples]
 //
 // The solution must pass every test, and the starter code must not.  --mutants: {"id": [["text", "changed"], ...]},
 // ways to get a problem wrong; each changed solution must fail a test (a test that lets one through is too weak).
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+// --samples: writes each samples.json, which the page shows, from what the solution gives. Run it after every change to
+// a solution, a sample or the data.
+import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
@@ -17,7 +19,7 @@ const grader = join(here, '../../problemset/coding');
 const args = process.argv.slice(2);
 const at = args.indexOf('--mutants');
 const mutants = at >= 0 ? JSON.parse(readFileSync(args[at + 1], 'utf8')) : {};
-const only = args[0] && args[0] !== '--mutants' ? args[0].split(',') : [''];
+const only = args[0] && !args[0].startsWith('--') ? args[0].split(',') : [''];
 const ids = readdirSync(here, { withFileTypes: true }).filter(d => d.isDirectory() && existsSync(join(here, d.name, 'checks.py')))
   .map(d => d.name).filter(id => only.some(o => (o[0] === '=' ? id === o.slice(1) : id.includes(o)))).sort();
 
@@ -30,7 +32,7 @@ if (!process.env.PART && jobs > 1) {
     while (left.length) {
       const some = left.splice(0, Math.max(1, Math.ceil(ids.length / jobs / 2)));
       await new Promise(done => {
-        const child = spawn(process.execPath, [process.argv[1], some.map(id => `=${id}`).join(','), ...(at >= 0 ? args.slice(at, at + 2) : [])], { env: { ...process.env, PART: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
+        const child = spawn(process.execPath, [process.argv[1], some.map(id => `=${id}`).join(','), ...(at >= 0 ? args.slice(at, at + 2) : []), ...(args.includes('--samples') ? ['--samples'] : [])], { env: { ...process.env, PART: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
         child.stdout.on('data', d => process.stdout.write(d));
         const timer = setTimeout(() => { console.log(`FAIL stopped after 90 s: ${some.join(', ')}`); child.kill('SIGKILL'); }, 90000);
         child.on('exit', code => { clearTimeout(timer); if (code) bad++; done(); });
@@ -43,7 +45,7 @@ if (!process.env.PART && jobs > 1) {
 }
 const meta = id => JSON.parse(readFileSync(join(here, `../${id}.json`), 'utf8'));
 const read = (id, f) => readFileSync(join(here, id, f), 'utf8');
-const packages = id => (existsSync(join(here, `../${id}.json`)) ? meta(id).code.packages : ['numpy', ...(id.startsWith('clean-') ? ['pandas'] : id.startsWith('regress-') ? ['pandas', 'scikit-learn'] : [])]);
+const packages = id => (existsSync(join(here, `../${id}.json`)) ? meta(id).code.packages : ['numpy']);
 
 const { loadPyodide } = createRequire(join(process.cwd(), 'x.js'))('pyodide');
 const py = await loadPyodide(existsSync('cache') ? { packageCacheDir: './cache' } : {});
@@ -58,7 +60,7 @@ const start = json(g.start), test = json(g.run_test);
 let bad = 0;
 const say = (ok, text) => { if (!ok) bad++; if (!ok || process.env.V) console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); };
 function files(id) {
-  py.runPython('import shutil; shutil.rmtree("/work", ignore_errors=True)');
+  g.fresh();
   for (const dir of ['files', 'hidden']) {
     const from = join(here, id, dir);
     if (!existsSync(from)) continue;
@@ -86,6 +88,10 @@ for (const id of ids) {
   if (process.env.V) for (const r of done.results.filter(r => r.ok && r.text)) console.log(`     ${id}: ${r.text}`);
   const slow = done.results.filter(r => r.seconds > 5);
   say(!slow.length, `${id}: no slow tests ${slow.map(r => `${r.name} ${r.seconds}s`)}`);
+  // --samples: what the page shows before anything is run
+  if (process.argv.includes('--samples') && done.passed === n) {
+    writeFileSync(join(here, id, 'samples.json'), JSON.stringify({ given, samples: done.results.filter(r => r.sample).map(r => ({ name: r.name, call: r.call || '', expected: r.expected || '' })) }, null, 1) + '\n');
+  }
   if (process.env.V === '2' && given) console.log(given);
   if (process.env.V === '2') for (const r of done.results.filter(r => r.sample)) console.log(`--- ${r.name}\n${r.call}\n=> ${r.expected}\n== ${r.got} ${r.text}`);
   const began = tryCode(read(id, 'starter.py'), n);

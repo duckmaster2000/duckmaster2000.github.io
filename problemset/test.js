@@ -7,7 +7,7 @@
 // While a test runs there are no hints and nothing is checked: answers are marked when it is finished.
 
 import {
-  TYPES, LEVELS, ROUNDS, roundOf, MINUTES, loadBank, loadLectures, lectureManifest, allTopics, checkable, checkPart,
+  TYPES, LEVELS, ROUNDS, roundOf, MINUTES, loadBank, loadLectures, lectureManifest, allTopics, checkable, isCoding, checkPart,
   partPlaceholder, markdown, solutionHTML, progress, rng, shuffle, pageHref, keptClassFolders, siteClassFolders,
 } from './problems.js';
 
@@ -150,7 +150,7 @@ function formView(q) {
           ${list('topics', topics.map(t => box('topics', t, t, topicCount(t))))}
           ${list('folders', folders.map(f => box('folders', f.key, f.name, f.ids.length)))}
           <p class="hint-line" data-cover="lectures"${cover === 'lectures' ? '' : ' hidden'}>A lecture brings its own problems first, then related ones from the bank.</p>
-          <p class="hint-line" data-cover="all"${cover === 'all' ? '' : ' hidden'}>Any of the ${bank.size} problems in the bank.</p>
+          <p class="hint-line" data-cover="all"${cover === 'all' ? '' : ' hidden'}>Any of the ${bank.size} problems in the bank, without the coding problems.</p>
         </div>
       </fieldset>
       <fieldset>
@@ -801,7 +801,8 @@ async function main() {
     $('notice').hidden = false;
     return;
   }
-  bank = new Map(data.problems.map(p => [p.id, p]));
+  // A coding problem needs its own page, with the editor and the tests: it can't be in a mock test.
+  bank = new Map(data.problems.filter(p => !isCoding(p)).map(p => [p.id, p]));
   const known = new Set(bank.keys());
   classFolders = keptClassFolders(known) || data.folders;
   wire();

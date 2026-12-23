@@ -1,0 +1,28 @@
+{
+  "id": "class-aware-nms",
+  "number": 1151,
+  "title": "Class-Aware Non-Maximum Suppression with Clipping",
+  "statement": "An object detector may produce several overlapping boxes for different classes. Implement deterministic class-aware greedy non-maximum suppression, including coordinate clipping and per-class limits.\n\nWrite `batched_nms(boxes, scores, labels, image_height, image_width, iou_threshold, score_threshold, max_per_class)`.\n\nInputs:\n- `boxes`: float array `(n,4)` in `(x1,y1,x2,y2)` format;\n- `scores`: finite float array `(n,)`;\n- `labels`: integer array `(n,)`;\n- positive integer `image_height` and `image_width`;\n- `iou_threshold` and `score_threshold` in `[0,1]`;\n- positive integer `max_per_class`.\n\nFirst clip x coordinates to `[0,image_width]` and y coordinates to `[0,image_height]`. Discard boxes whose clipped width or height is zero. Then discard boxes with score strictly below `score_threshold`.\n\nRun greedy NMS independently for each class:\n1. Sort candidates by descending score, then ascending original input index.\n2. Keep the first remaining box.\n3. Suppress a remaining box only if its IoU with a kept box is strictly greater than `iou_threshold`.\n4. Stop after keeping `max_per_class` boxes for that class or exhausting candidates.\n\nCombine all classes' kept boxes and sort globally by descending score, then ascending original input index.\n\nReturn original input indices as integer `(r,)`, clipped boxes `(r,4)`, and their unchanged scores `(r,)`. If no boxes survive, return correctly shaped empty arrays.\n\nUse continuous-coordinate area; do not add 1 to widths or heights. A pair with zero intersection has IoU zero.\n\n#### Rules\n\nOnly NumPy. Do not use an object-detection library. Do not mutate input arrays.",
+  "topics": [
+    "NumPy",
+    "CNNs"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Clip first; the area, the overlap and the \"is anything left\" test all use the clipped boxes.",
+    "A box that was suppressed must not suppress others, so compare only with the boxes you keep."
+  ],
+  "explanation": "Going through the boxes from the best score down, each is kept unless it overlaps a kept box of its class too much. Sorting by score with the index as second key makes the result the same every time.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

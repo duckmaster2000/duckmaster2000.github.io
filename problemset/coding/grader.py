@@ -14,12 +14,14 @@ The reference solution (solution.py) is `ref`.
 """
 
 import ast
+import builtins
 import copy
 import io
 import json
 import linecache
 import math
 import os
+import shutil
 import sys
 import time
 import traceback
@@ -457,6 +459,21 @@ class _Reference:
             return self._names[name]
         except KeyError:
             raise AttributeError(name) from None
+
+
+def fresh():
+    """An empty /work, for the problem's files: before a problem is loaded, and before every run."""
+    os.chdir("/")
+    for folder in ("/work", "/tmp/elsewhere"):
+        shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs("/work")
+
+
+def _no_input(prompt=""):
+    raise RuntimeError("input() can't ask for anything here. Put the values in the code.")
+
+
+builtins.input = _no_input
 
 
 def load(checks_source, solution_source):

@@ -1,0 +1,28 @@
+{
+  "id": "top-k-top-p-filtering",
+  "number": 1154,
+  "title": "Top-K and Nucleus Filtering for Token Logits",
+  "statement": "A language model produces a vocabulary-sized logit vector at every batch and sequence position. Apply top-k filtering followed by nucleus (top-p) filtering, using deterministic token-index tie-breaking.\n\nWrite `top_k_top_p_filter(logits, k, p)`.\n\n`logits` is a finite float array `(batch, sequence, vocabulary)`, with all dimensions positive. Require `1 <= k <= vocabulary` and `0 < p <= 1`.\n\nFor each batch/sequence row:\n1. Select the `k` largest logits. If logits tie, smaller token indices rank first. Do not fully sort the entire vocabulary when `k` is much smaller than its size; use partition-based selection followed by sorting only the selected candidates.\n2. Compute a numerically stable softmax over only those top-k candidates.\n3. Sort the selected candidates by descending logit, breaking ties by ascending token index. Retain the smallest prefix whose cumulative probability is at least `p`. Always retain at least one token.\n4. Set every excluded logit to `-inf`.\n5. Recompute and return probabilities normalized over the retained tokens only.\n\nReturn three arrays, all with shape `(batch,sequence,vocabulary)`:\n- `filtered_logits`, preserving retained logits and setting others to `-inf`;\n- Boolean `keep_mask`;\n- `probabilities`, zero for filtered tokens and summing to one along the vocabulary axis.\n\n#### Numerical and tie rules\n\nUse stable max-shifted exponentials. The token that makes cumulative probability first reach or exceed `p` must be retained. If `p=1`, all selected top-k tokens must be retained.\n\n#### Rules\n\nOnly NumPy. Do not use a sampling or generation library. Inputs must not be modified.",
+  "topics": [
+    "NumPy",
+    "language models"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`np.partition` finds the k-th largest logit without a full sort. With ties at that value, take the smaller indices.",
+    "A token stays when the probability before it, the cumulative sum without its own, is still below `p`."
+  ],
+  "explanation": "Partitioning costs \\(O(V)\\) and only the k candidates are sorted. The test \"the sum before this token is below p\" keeps the token that crosses p, and always the first one.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

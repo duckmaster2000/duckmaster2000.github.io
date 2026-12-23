@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The example",
+   "call": "weighted_softmax_loss([[0., 0.]], [0], [2., 1.])",
+   "expected": "probabilities = [[0.5, 0.5]]\nlog_probabilities = [[-0.69315, -0.69315]]\nper_example_loss = [1.38629]\nloss = 1.38629\ngradient = [[-1.,  1.]]"
+  },
+  {
+   "name": "Two examples with smoothing 0.3",
+   "call": "weighted_softmax_loss(\n  [[1., 2., 0.],\n   [0., 0., 3.]],\n  [1, 0],\n  [1., 1., 1.],\n  smoothing=0.3)",
+   "expected": "probabilities = [[0.24473, 0.66524, 0.09003],\n                 [0.04528, 0.04528, 0.90944]]\nlog_probabilities = [[-1.40761, -0.40761, -2.40761],\n                     [-3.09492, -3.09492, -0.09492]]\nper_example_loss = [0.70761, 2.79492]\nloss = 1.75126\ngradient = [[ 0.07236, -0.06738, -0.00498],\n            [-0.37736, -0.02736,  0.40472]]"
+  }
+ ]
+}

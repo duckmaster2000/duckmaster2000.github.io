@@ -46,7 +46,7 @@ warning naming the file and what is wrong.
 | `topics` | At least one topic. Tests balance by topic, and results link weak topics to practice and to lectures. Reuse the topics already in the bank where you can. |
 | `difficulty` | 1 Warm-up, 2 Easy, 3 Medium, 4 Hard, 5 Very hard. A timed test counts 2, 3, 5, 8 and 12 minutes for them. |
 | `round` | The USAAIO round the problem prepares for: 1, 2 or 3. A problem without it counts as Round 1. Practice, folders and mock tests can be filtered by round. |
-| `type` | `number`, `choice`, `code` (what code prints), `formula` or `explain`. It describes the problem; how it is marked comes from `answer`. |
+| `type` | `number`, `choice`, `code` (what code prints), `formula`, `explain`, or `program` (a coding problem, shown as “Coding”: see below). It describes the problem; how it is marked comes from `answer`, and for `program` from its tests. |
 | `answer` | Parts the site can check, a model answer `text`, or both (below). |
 | `hints` | Optional, gentlest first. Practice shows them one at a time; tests never do. |
 | `explanation` | Optional. How to get the answer, shown with the solution. |
@@ -78,6 +78,68 @@ with three backticks, and `#` headings.
 
 Maths is LaTeX between `\(` and `\)` in a line, or `\[` and `\]` for a line of its own. In JSON every backslash is
 written twice: `"\\(x^2\\)"`.
+
+## Coding problems
+
+A problem with `"type": "program"` is solved by writing Python in an editor on its page. **Run** runs the file, shows
+what it prints and tries the samples; **Check** runs every test and says what went wrong: what was called, what was
+expected and what the code gave. The code is kept in the visitor's browser.
+
+The Python runs in the visitor's own browser ([Pyodide](https://pyodide.org), loaded from a public server the first
+time), so there is nothing to install and no server of ours. That also means that the tests, the hidden data and the
+answers are files anyone can find who looks for them: fine for practice, not for an exam.
+
+Its JSON has `"answer": {}` and a `code` field:
+
+```json
+"code": { "packages": ["numpy", "pandas"], "files": ["orders.csv"], "hidden": ["orders.csv"], "seconds": 60 }
+```
+
+| Field | What it holds |
+|---|---|
+| `packages` | `numpy`, `pandas`, `scikit-learn` (brings SciPy). A visitor downloads only what is named. |
+| `files` | Optional. Data in `problems/code/<id>/files/`: shown on the page and next to the visitor's program. |
+| `hidden` | Optional. Data in `problems/code/<id>/hidden/`, for the tests only. |
+| `seconds` | Optional. How long the program may take before it is stopped, from 1 to 300 (10 if left out). |
+
+The rest is in the folder `problems/code/<id>/`:
+
+- `starter.py`: what the editor starts with.
+- `solution.py`: a full solution, shown by **Show the answer**. The tests compare with what it gives.
+- `checks.py`: the rules and the tests, for example:
+
+  ```python
+  rules(imports=["numpy"], ban=["np.linalg", "@"])
+
+  @sample("Two rows")                      # shown on the page, tried by Run and by Check
+  def _(s):
+      same(s, "distances", np.array([[0.0, 0.0], [3.0, 4.0]]))
+
+  @check("Rows that are equal")            # only tried by Check
+  def _(s):
+      same(s, "distances", np.ones((3, 2)))
+  ```
+
+  What can be used there is explained at the top of `problemset/coding/grader.py`. `counting.py` (fixed PyTorch
+  models), `tables.py` (cleaning tables) and `projects.py` (regression with a score) next to it hold the tests that
+  problems of one kind share.
+- `samples.json`: the samples as the page shows them. It is written by the command below, not by hand.
+
+After adding or changing one, run this from any folder where `npm install pyodide@0.29.0` was run:
+
+```
+node <this repository>/problems/code/check_all.mjs --samples             # all of them, about a minute
+node <this repository>/problems/code/check_all.mjs cosine --samples      # those with "cosine" in the id
+```
+
+It checks that the solution passes every test and that the starter code does not, and writes `samples.json`.
+`make_tables.py` and `make_regression.py` made the data files (always the same ones).
+
+PyTorch does not run in a browser. The problems that use it run on `problemset/coding/tinytorch.py`, a small imitation
+that has only the layers and tensor operations those problems allow.
+
+The Problemset editor can change a coding problem's statement, hints and other details, but not its code or tests.
+Mock tests leave coding problems out.
 
 ## Where problems are used
 

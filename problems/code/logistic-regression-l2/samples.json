@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two steps on four examples",
+   "call": "model = LogisticRegressionGD(learning_rate=0.4, steps=2, regularization=0.5)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1])",
+   "expected": "model.weights = [0.29158]\nmodel.bias = -0.0294178"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = LogisticRegressionGD(learning_rate=0.4, steps=2, regularization=0.5)\nmodel.fit(X, y)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.49265, 0.56517, 0.635  , 0.69959]\npredict(X) = [0, 1, 1, 1]"
+  }
+ ]
+}

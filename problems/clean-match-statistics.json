@@ -1,0 +1,38 @@
+{
+  "id": "clean-match-statistics",
+  "number": 1179,
+  "title": "Sports Match Statistics Preparation",
+  "statement": "A league is preparing match-level statistics for season analysis. Exports contain duplicate match records, inconsistent team names, and invalid score or attendance values.\n\n#### Data files\n\n- `matches.csv`: `match_id`, `home_team`, `away_team`, `competition`, `home_score`, `away_score`, `attendance`, `match_date`.\n- `teams.csv`: `team`, `city`, `conference`.\n\nTeam names in the lookup are standardized and unique.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(matches, teams)` returns a list with the six answers of Part A.\n- `clean(matches, teams)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of match rows.\n2. Number of distinct standardized home-team names.\n3. Duplicate `match_id` copies.\n4. Number of nonblank `home_score` values that are not numbers.\n5. Percentage of blank attendance values.\n6. Number of distinct standardized home teams absent from `teams.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `match_id` and `match_date`; standardize `home_team` and `away_team` with strip + title; strip and lowercase `competition`.\n2. Convert `home_score`, `away_score`, and attendance to numeric.\n3. Keep first `match_id`.\n4. Remove missing scores, negative scores, missing `match_date`, and a negative attendance. Keep missing attendance for imputation.\n5. Fill missing attendance using the median for the competition; use global median if a competition has no valid attendance. Compute medians before filling; add `attendance_imputed`.\n6. Join team metadata twice: once for `home_team` and once for `away_team`. Name the new columns `home_city`, `home_conference`, `away_city` and `away_conference`; fill unmatched metadata with `Unknown`.\n7. Add `score_difference = home_score-away_score`, `result` (`HomeWin`, `AwayWin`, `Draw`), and `total_score = home_score+away_score`.\n8. Return the table with exactly these columns, in this order: `match_id`, `match_date`, `competition`, `home_team`, `home_city`, `home_conference`, `away_team`, `away_city`, `away_conference`, `home_score`, `away_score`, `score_difference`, `total_score`, `result`, `attendance`, `attendance_imputed`. Sort by `match_date`, then `match_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Number of retained matches.\n2. Number of imputed attendance values.\n3. Mean `total_score`.\n4. Home conference with the highest number of `HomeWin` matches (alphabetical tie break).\n5. Competition with the highest mean attendance (alphabetical tie break).\n6. Percentage of matches ending in a draw.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "matches.csv",
+      "teams.csv"
+    ],
+    "hidden": [
+      "matches.csv",
+      "teams.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `matches.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none.",
+    "Join twice, each time with renamed columns: `teams.rename(columns={\"team\": \"home_team\", \"city\": \"home_city\", ...})`."
+  ],
+  "explanation": "The same lookup describes both teams, so it is joined once for each side under other names. Without renaming, pandas would call the columns `city_x` and `city_y`.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

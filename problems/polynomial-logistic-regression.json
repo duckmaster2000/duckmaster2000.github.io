@@ -1,0 +1,29 @@
+{
+  "id": "polynomial-logistic-regression",
+  "number": 1161,
+  "title": "Polynomial Logistic Regression",
+  "statement": "Implement binary logistic regression with a deterministic polynomial feature map for two input features.\n\nWrite the class `PolynomialLogisticRegression`. The starter code has its methods.\n\nFor input `(x1,x2)`, construct all monomials `x1**a * x2**b` for nonnegative integers `a,b` satisfying `1 <= a+b <= degree`. Order the terms by increasing total degree, and within a degree by increasing `a`: for degree 2 that is `x2, x1, x2**2, x1*x2, x1**2`. Do not include a constant term because the model has a separate bias. Apply full-batch logistic regression with L2 regularization on polynomial weights only.\n\nStore `weights` (one for each term, in that order) and `bias`. `fit` resets weights and bias and performs exactly `steps` updates. Raise `ValueError` when `degree` is below 1.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`.",
+  "topics": [
+    "logistic regression",
+    "NumPy",
+    "model selection"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Two loops give the order: `for total in range(1, degree + 1): for a in range(total + 1): x1**a * x2**(total - a)`.",
+    "Use the same function for the features in `fit` and in `predict_proba`."
+  ],
+  "explanation": "The model is linear in the new features, so training is ordinary logistic regression, but the boundary in the plane can be a curve. Degree d gives \\((d+1)(d+2)/2-1\\) terms.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

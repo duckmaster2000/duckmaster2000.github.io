@@ -1,0 +1,28 @@
+{
+  "id": "sample-weighted-logistic-regression",
+  "number": 1162,
+  "title": "Sample-Weighted Logistic Regression",
+  "statement": "Implement logistic regression where each example has a nonnegative importance weight.\n\nWrite the class `SampleWeightedLogisticRegression`. The starter code has its methods.\n\nThe data loss is\n\\[\nL_{data}=\\frac{\\sum_i s_i[-y_i\\log p_i-(1-y_i)\\log(1-p_i)]}\n{\\sum_i s_i},\n\\]\nplus `regularization/2 * ||w||^2`. `fit` raises `ValueError` when a weight is negative, when they are all 0, or when there isn't one for each example. Derive the weighted gradients; the bias is not regularized.\n\nReset parameters on fit and perform exactly the requested number of full-batch updates. Predictions must use a stable sigmoid. Store `weights` and `bias`.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`.",
+  "topics": [
+    "logistic regression",
+    "NumPy"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Divide the weights by their sum once, at the start of `fit`.",
+    "The gradient is then \\(X^T(s\\,(p-y))\\) for the weights and \\(\\sum_i s_i(p_i-y_i)\\) for the bias."
+  ],
+  "explanation": "Once the weights sum to 1, only their proportions matter, and equal weights give the ordinary mean. An example of weight 2 counts exactly like two copies of it.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

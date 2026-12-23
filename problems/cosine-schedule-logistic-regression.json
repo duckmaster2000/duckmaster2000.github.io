@@ -1,0 +1,28 @@
+{
+  "id": "cosine-schedule-logistic-regression",
+  "number": 1167,
+  "title": "Logistic Regression with a Learning-Rate Schedule",
+  "statement": "Implement logistic regression with a cosine-decay learning rate.\n\nWrite the class `CosineScheduleLogisticRegression`. The starter code has its methods.\n\nAt update `t`, where `t` ranges from 0 to `steps-1`, use\n\\[\n\\eta_t=\\eta_{min}+\\frac12(\\eta_{peak}-\\eta_{min})\n\\left(1+\\cos\\frac{\\pi t}{\\max(steps-1,1)}\\right).\n\\]\nUse mean binary cross-entropy and L2 regularization on weights only. Compute simultaneous full-batch updates. Reset weights and bias at the beginning of every fit.\n\nStore the learning rates used, in order, as `self.learning_rates`, next to `weights` and `bias`. Handle `steps=0` by performing no updates and storing an empty sequence.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`. The sigmoid must be stable for very large and very negative logits.",
+  "topics": [
+    "logistic regression",
+    "optimization"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work out all the learning rates before the loop: `t = np.arange(steps)`.",
+    "With one step, \\(t=0\\) gives the peak; `max(steps - 1, 1)` is there to avoid dividing by zero."
+  ],
+  "explanation": "The rate starts at the peak, falls slowly, then fast, then slowly again to the minimum at the last step. Large steps early and small ones late get close without overshooting at the end.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

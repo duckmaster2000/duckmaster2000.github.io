@@ -19,8 +19,9 @@
 
 import {
   TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, lectureManifest, allTopics, problemError,
-  checkPart, partPlaceholder, markdown, solutionHTML, progress, pageHref, pageKey, keptClassFolders, siteClassFolders,
+  checkPart, partPlaceholder, isCoding, markdown, solutionHTML, progress, pageHref, pageKey, keptClassFolders, siteClassFolders,
 } from './problems.js';
+import { makeIde, fillSamples, fillSolution, solutionBox } from './ide.js';
 import { editorHTML, wireEditor, readEditor, slugOf } from './editor.js';
 import { BRANCH, findTeacher as askForTeacher, changeLecture as commitLecture } from './teacher.js';
 
@@ -179,6 +180,9 @@ function nav(search) {
   render();
   window.scrollTo(0, 0);
 }
+
+// Coding problems have no place in a mock test (test.js leaves them out).
+const testable = list => list.filter(p => !isCoding(p));
 
 function testLink(ids, title) {
   const q = new URLSearchParams({ set: ids.join(','), title });
@@ -376,7 +380,7 @@ function folderView(ref) {
       `${kind === 'shared' && canRemove(folder) ? `<button type="button" class="btn-quiet" data-act="remove-shared" data-ref="${esc(ref)}">Take down</button>` : ''}
       ${editable ? `<button type="button" class="btn-quiet" data-act="folder-dialog" data-ref="${esc(ref)}">Rename or delete</button>
       <button type="button" class="btn-quiet bordered" data-act="add" data-ref="${esc(ref)}">Add problems</button>` : ''}
-      ${list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), folder.name))}">Test yourself</a>` : ''}`)}
+      ${testable(list).length ? `<a class="btn-quiet bordered" href="${esc(testLink(testable(list).map(p => p.id), folder.name))}">Test yourself</a>` : ''}`)}
     ${list.length ? probTable(list, { ref, editable }) : `<p class="ps-quiet">${editable ? 'Empty. Use “Add problems”.' : 'This folder is empty.'}</p>`}`;
 }
 
@@ -413,7 +417,7 @@ function allView(q) {
   const ids = list.map(p => p.id);
   listShown = { title, ids };
   return `${titleRow(esc(title), list.length === all.length ? esc(countLine(ids)) : `${list.length} of ${all.length} problems`,
-      `<a class="btn-quiet bordered" id="test-these" href="${esc(testLink(ids, title === 'All problems' ? 'Practice test' : title))}"${list.length ? '' : ' hidden'}>Test yourself on these</a>`)}
+      `<a class="btn-quiet bordered" id="test-these" href="${esc(testLink(testable(list).map(p => p.id), title === 'All problems' ? 'Practice test' : title))}"${testable(list).length ? '' : ' hidden'}>Test yourself on these</a>`)}
     <form class="filters" id="filters" role="search">
       <input type="search" name="q" value="${esc(q.get('q') || '')}" placeholder="Search by name, text or number" aria-label="Search problems">
       <select name="round" aria-label="Round"><option value="">Every round</option>${Object.entries(ROUNDS).map(([k, v]) => `<option value="${k}"${k === q.get('round') ? ' selected' : ''}>${v}</option>`).join('')}</select>
@@ -437,8 +441,8 @@ function applyFilters() {
   saveList();
   $('results').innerHTML = list.length ? probTable(list) : '<p class="ps-quiet">No problem matches. Try fewer filters.</p>';
   $('shown-count').textContent = list.length === total ? countLine(list.map(p => p.id)) : `${list.length} of ${total} problems`;
-  $('test-these').hidden = !list.length;
-  $('test-these').href = testLink(list.map(p => p.id), title === 'All problems' ? 'Practice test' : title);
+  $('test-these').hidden = !testable(list).length;
+  $('test-these').href = testLink(testable(list).map(p => p.id), title === 'All problems' ? 'Practice test' : title);
   document.querySelector('.folder-title').textContent = title;
   document.title = `${title} · Problemset`;
 }
@@ -498,7 +502,7 @@ function setView(q) {
   listShown = { title, ids: list.map(p => p.id) };
   const leftOut = missing ? `<p class="ps-quiet">${missing === 1 ? 'One problem of this list is' : `${missing} problems of this list are`} no longer in the bank and ${missing === 1 ? 'is' : 'are'} left out.</p>` : '';
   return `${titleRow(esc(title), esc(countLine(list.map(p => p.id))),
-      list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), title))}">Test yourself</a>` : '')}
+      testable(list).length ? `<a class="btn-quiet bordered" href="${esc(testLink(testable(list).map(p => p.id), title))}">Test yourself</a>` : '')}
     ${list.length ? probTable(list) + leftOut : '<p class="ps-quiet">None of these problems are in the bank any more.</p>'}`;
 }
 
@@ -529,6 +533,7 @@ function partInput(p, part, k, st) {
 
 // The statement, the answer boxes, and what has been shown: hints, then the answer.
 function bodyHTML(p) {
+  if (isCoding(p)) return codingHTML(p);
   const st = cardState(p.id);
   const parts = p.answer.parts || [];
   const hints = p.hints || [];
@@ -550,6 +555,39 @@ function bodyHTML(p) {
       <button type="button" class="btn-quiet bordered" data-act="self" data-id="${esc(p.id)}" data-ok="0">Not quite</button></div>` : '') : ''}`;
 }
 
+// A coding problem has its editor beside the statement (ide.js); here are the samples, the hints and the answer.
+function codingHTML(p) {
+  const st = cardState(p.id);
+  const hints = p.hints || [];
+  return `<div class="md statement">${markdown(p.statement)}</div>
+    <div class="samples" data-samples="${esc(p.id)}"></div>
+    <div class="prob-actions">
+      ${st.hints < hints.length ? `<button type="button" class="btn-quiet bordered" data-act="hint" data-id="${esc(p.id)}">${hints.length > 1 ? `Hint ${st.hints + 1} of ${hints.length}` : 'Hint'}</button>` : ''}
+      ${st.shown ? '' : `<button type="button" class="btn-quiet" data-act="solution" data-id="${esc(p.id)}">Show the answer</button>`}
+    </div>
+    ${st.note ? `<p class="feedback" role="status">${esc(st.note)}</p>` : ''}
+    ${st.hints ? `<ol class="hints">${hints.slice(0, st.hints).map((h, k) => `<li><span class="n">Hint ${k + 1}</span><div class="md">${markdown(h)}</div></li>`).join('')}</ol>` : ''}
+    ${st.shown ? solutionBox(p) : ''}`;
+}
+
+// The parts of a coding problem's page that are made after it is drawn. The editor stays the same one when the page is
+// drawn again (signing in, Edit), with the code, the results and a running program.
+let ide = null;
+function fillCoding(body) {
+  for (const box of (body || document).querySelectorAll('[data-samples]')) fillSamples(get(box.dataset.samples), box);
+  for (const box of (body || document).querySelectorAll('[data-solution]')) fillSolution(get(box.dataset.solution), box);
+}
+function placeIde() {
+  const place = document.querySelector('[data-ide-for]');
+  const id = place ? place.dataset.ideFor : null;
+  document.body.classList.toggle('code-page', !!place);
+  if (ide && ide.id !== id) { ide.close(); ide = null; }
+  if (!place) return;
+  if (!ide) ide = makeIde(get(id), { changed: () => { const at = document.querySelector(`[data-progress="${CSS.escape(id)}"]`); if (at) at.innerHTML = progressHTML(id); } });
+  place.replaceWith(ide.el);
+  ide.measure();
+}
+
 function progressHTML(id) {
   const s = progress.get(id);
   if (!s) return 'Not tried yet';
@@ -562,7 +600,14 @@ function refreshCard(id, focus) {
   const p = get(id);
   const body = document.querySelector(`[data-body="${CSS.escape(id)}"]`);
   if (!p || !body) return;
-  body.innerHTML = bodyHTML(p);
+  if (isCoding(p)) {
+    // only what changed: the samples stay, with an opened file
+    const samples = body.querySelector('[data-samples]');
+    body.innerHTML = bodyHTML(p);
+    if (samples) body.querySelector('[data-samples]').replaceWith(samples);
+    const answer = body.querySelector('[data-solution]');
+    if (answer) fillSolution(p, answer);
+  } else body.innerHTML = bodyHTML(p);
   const prog = document.querySelector(`[data-progress="${CSS.escape(id)}"]`);
   if (prog) prog.innerHTML = progressHTML(id);
   if (focus) {
@@ -616,12 +661,13 @@ async function problemView(key) {
     </div>
     ${editBar()}
     ${flashLine}
-    <div class="pp">
+    <div class="pp${isCoding(p) ? ' pp-code' : ''}">
       <article class="pp-main">
         <h1 class="pp-title" tabindex="-1">${p.number ? `<span class="pp-num">${p.number}.</span> ` : ''}${esc(p.title)}</h1>
         <div class="prob-facts">${facts.join('<span class="sep">·</span>')}</div>
         <div data-body="${esc(p.id)}">${bodyHTML(p)}</div>
       </article>
+      ${isCoding(p) ? `<div data-ide-for="${esc(p.id)}"></div>` : ''}
       <aside class="pp-side" aria-label="About this problem">
         <section><h2>Your progress</h2><p data-progress="${esc(p.id)}">${progressHTML(p.id)}</p></section>
         <section><h2>Topics</h2><p class="pp-topics">${p.topics.map(t => `<a href="?all&amp;topic=${encodeURIComponent(t)}" data-nav>${esc(t)}</a>`).join('')}</p></section>
@@ -705,6 +751,8 @@ async function render() {
   else if (q.has('all') || q.has('topic')) html = allView(q);
   else html = homeView();
   $('app').innerHTML = html;
+  placeIde();
+  fillCoding();
   showFlash();
   saveList();
   if (hash && document.getElementById(hash)) document.getElementById(hash).scrollIntoView({ block: 'start' });

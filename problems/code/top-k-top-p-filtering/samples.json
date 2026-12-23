@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Four tokens: top 3, then 80% of the probability",
+   "call": "top_k_top_p_filter([[[1.38629, 0.     , 1.09861, 0.69315]]], 3, 0.7)",
+   "expected": "filtered_logits = [[[1.38629,    -inf, 1.09861,    -inf]]]\nkeep_mask = [[[ True, False,  True, False]]]\nprobabilities = [[[0.57143, 0.     , 0.42857, 0.     ]]]"
+  },
+  {
+   "name": "p = 1 keeps all k tokens",
+   "call": "top_k_top_p_filter([[[ 0.,  2.,  1., -1.]]], 2, 1)",
+   "expected": "filtered_logits = [[[-inf,   2.,   1., -inf]]]\nkeep_mask = [[[False,  True,  True, False]]]\nprobabilities = [[[0.     , 0.73106, 0.26894, 0.     ]]]"
+  }
+ ]
+}

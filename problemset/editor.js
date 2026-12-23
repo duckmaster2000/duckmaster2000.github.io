@@ -43,6 +43,7 @@ function partRow(part = { kind: 'number' }) {
 export function editorHTML(p, { topics = [], bank = false, canChooseBank = false } = {}) {
   const v = p || { title: '', statement: '', topics: [], difficulty: 2, round: 1, type: 'number', answer: { parts: [] }, hints: [], explanation: '', source: 'hand-written', status: 'approved' };
   const parts = v.answer.parts || [];
+  const coding = v.type === 'program';      // its code and tests are files, kept as they are
   return `<form class="editor" novalidate>
     <label class="field"><span>Title</span><input name="title" type="text" value="${esc(v.title)}" maxlength="120" required></label>
     <div class="field">
@@ -53,7 +54,7 @@ export function editorHTML(p, { topics = [], bank = false, canChooseBank = false
     </div>
     <div class="cols">
       <label class="field"><span>Topics</span><input name="topics" type="text" list="topic-list" value="${esc(v.topics.join(', '))}" placeholder="e.g. optimization, probability"><small>Separate them with commas.</small></label>
-      <label class="field"><span>Type</span><select name="type">${Object.entries(TYPES).map(([k, t]) =>
+      <label class="field"><span>Type</span><select name="type">${Object.entries(TYPES).filter(([k]) => (k === 'program') === coding).map(([k, t]) =>
         `<option value="${k}"${k === v.type ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
     <datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
@@ -68,13 +69,14 @@ export function editorHTML(p, { topics = [], bank = false, canChooseBank = false
         `<label><input type="radio" name="round" value="${k}"${Number(k) === roundOf(v) ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
       <small>The USAAIO round the problem prepares for.</small>
     </div>
-    <fieldset class="field parts-edit">
+    ${coding ? `<p class="help">The starter code, the solution and the tests are files in problems/code/${esc(v.id)}/ in the repository. They are not changed here.</p>` : ''}
+    <fieldset class="field parts-edit"${coding ? ' hidden' : ''}>
       <legend class="field-label">Answers the site can check</legend>
       <ol class="part-list">${parts.map(partRow).join('')}</ol>
       <div class="row"><button type="button" class="btn-quiet bordered" data-edit="add-part">Add an answer</button>
       <small>None for a proof or an explanation: the student then compares with the model answer.</small></div>
     </fieldset>
-    <label class="field"><span>Model answer</span><textarea name="text" rows="3">${esc(v.answer.text || '')}</textarea><small>Shown with the solution. Needed when nothing above can be checked.</small></label>
+    <label class="field"${coding ? ' hidden' : ''}><span>Model answer</span><textarea name="text" rows="3">${esc(v.answer.text || '')}</textarea><small>Shown with the solution. Needed when nothing above can be checked.</small></label>
     <label class="field"><span>Hints</span><textarea name="hints" rows="3">${esc((v.hints || []).join('\n'))}</textarea><small>One per line, the gentlest first.</small></label>
     <label class="field"><span>Explanation</span><textarea name="explanation" rows="4">${esc(v.explanation || '')}</textarea><small>How to get the answer, shown after the student checks or gives up.</small></label>
     ${canChooseBank ? `<div class="field">
@@ -202,6 +204,7 @@ export function readEditor(form, base, id) {
     status: bank ? val('status') : 'approved',
     added: (base && base.added) || new Date().toISOString().slice(0, 10),
   };
+  if (base && base.type === 'program') p.code = base.code;
   if (!p.origin) delete p.origin;
   if (!p.title) return { error: 'Give the problem a title.' };
   if (!p.statement) return { error: 'Write the problem.' };

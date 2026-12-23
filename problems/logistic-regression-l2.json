@@ -1,0 +1,29 @@
+{
+  "id": "logistic-regression-l2",
+  "number": 1156,
+  "title": "Logistic Regression with L2 Regularization",
+  "statement": "Implement binary logistic regression trained by full-batch gradient descent. The intercept is not regularized.\n\nWrite the class `LogisticRegressionGD`. The starter code has its methods.\n\nThe model uses\n\\[\np_i=\\sigma(x_i^Tw+b),\\qquad\nL=-\\frac1n\\sum_i[y_i\\log p_i+(1-y_i)\\log(1-p_i)]\n+\\frac{\\lambda}{2}\\|w\\|_2^2.\n\\]\nDerive and implement both gradients. `fit` must reset weights to zeros and bias to 0.0 at the start of every call and perform exactly `steps` simultaneous full-batch updates. Store `weights` and `bias`. `predict_proba` returns probabilities `(m,)`; `predict` returns int labels `(m,)`, using threshold 0.5.\n\n#### Rules\n\nOnly `import numpy as np`. Do not use `np.linalg`. The sigmoid must be stable: very large or very negative logits give probabilities of 1 and 0, never `nan`.",
+  "topics": [
+    "logistic regression",
+    "NumPy",
+    "regularization"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "The gradient of the mean cross-entropy is \\(X^T(p-y)/n\\) for the weights and the mean of \\(p-y\\) for the bias.",
+    "A stable sigmoid uses \\(1/(1+e^{-z})\\) where \\(z\\ge0\\) and \\(e^{z}/(1+e^{z})\\) elsewhere. `np.where` works out both sides, so clip or select before `exp`."
+  ],
+  "explanation": "The L2 penalty adds \\(\\lambda w\\) to the gradient of the weights and nothing to the bias. Both updates use the probabilities from before the step.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

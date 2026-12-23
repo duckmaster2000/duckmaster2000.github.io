@@ -1,0 +1,29 @@
+{
+  "id": "masked-layer-norm",
+  "number": 1153,
+  "title": "Masked Layer Normalization for Variable-Length Sequences",
+  "statement": "A batch contains sequences of different effective lengths. Apply layer normalization to valid tokens only, force padded token outputs to zero, and implement the backward pass.\n\nWrite `masked_layer_norm_forward(X, mask, gamma, beta, eps=1e-5)` and `masked_layer_norm_backward(dout, cache)`.\n\nInputs:\n- `X`: finite float array `(batch, time, features)`;\n- `mask`: Boolean array `(batch,time)`, where True marks a valid token;\n- `gamma`, `beta`: float arrays `(features,)`;\n- `eps > 0`.\n\nFor each valid token independently, compute its mean and population variance across the feature dimension:\n\\[\n\\hat x_{b,t,j}=\n\\frac{x_{b,t,j}-\\mu_{b,t}}{\\sqrt{v_{b,t}+\\epsilon}},\n\\qquad\ny_{b,t,j}=\\gamma_j\\hat x_{b,t,j}+\\beta_j.\n\\]\nFor an invalid token, set every output feature to exactly zero, regardless of beta. The backward pass must give invalid tokens zero input gradient and must exclude them from `dgamma` and `dbeta`.\n\nReturn `Y` with shape `(batch,time,features)` and a cache sufficient for the exact backward pass. Backward returns `(dX,dgamma,dbeta)` for arbitrary `dout` of the same shape.\n\n#### Rules\n\nOnly NumPy. Do not modify inputs.",
+  "topics": [
+    "NumPy",
+    "normalization",
+    "backpropagation"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Do the forward pass for all tokens, then set the invalid ones to zero.",
+    "In the backward pass, each input moves its token's mean and variance too: \\(dx = \\frac{1}{s}\\,(g - \\bar g - \\hat x\\,\\overline{g\\hat x})\\), where \\(g = \\gamma\\,dout\\) and \\(s = \\sqrt{v + \\epsilon}\\)."
+  ],
+  "explanation": "Setting `dout` to zero for the invalid tokens at the start of the backward pass is enough: everything after it is a product with it. The mean of \\(g\\) comes off because of the mean, the \\(\\hat x\\) term because of the variance.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

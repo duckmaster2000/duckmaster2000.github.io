@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The example",
+   "call": "model = AdjacentZerosModel()\nmodel(torch.tensor([[0, 0, 0, 1, 0, 0],\n [1, 0, 1, 0, 1, 0],\n [1, 1, 1, 1, 1, 1]], dtype=torch.int32))",
+   "expected": "tensor([3, 0, 0], dtype=torch.int32)"
+  },
+  {
+   "name": "Every row of 2 pixels",
+   "call": "model = AdjacentZerosModel()\nmodel(torch.tensor([[0, 0],\n [0, 1],\n [1, 0],\n [1, 1]], dtype=torch.int32))",
+   "expected": "tensor([1, 0, 0, 0], dtype=torch.int32)"
+  }
+ ]
+}

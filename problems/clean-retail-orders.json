@@ -1,0 +1,37 @@
+{
+  "id": "clean-retail-orders",
+  "number": 1168,
+  "title": "Retail Order-Line Cleaning and Revenue Analysis",
+  "statement": "An online retailer wants a reliable table for revenue forecasting. Raw order-line records contain duplicate exports, inconsistent product names, invalid quantities, and missing prices.\n\n#### Data files\n\n`order_lines.csv` contains one exported order-line record per row:\n\n| Column | Meaning |\n|---|---|\n| `line_id` | Unique line identifier; repeated IDs are duplicate copies |\n| `order_id` | Order identifier |\n| `product` | Product name with inconsistent spacing/capitalization |\n| `category` | Product category; may be blank or inconsistently capitalized |\n| `quantity` | Number of units; text, may be missing or nonnumeric |\n| `unit_price` | Price per unit in dollars; text, may be missing or invalid |\n| `discount` | Discount fraction; text, may be missing |\n\n`products.csv` contains standardized `product` and `department` columns. Product names are unique and standardized.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(lines, products)` returns a list with the six answers of Part A.\n- `clean(lines, products)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of rows.\n2. Number of distinct product names after strip + `str.title()`.\n3. Number of duplicate `line_id` copies.\n4. Number of nonblank `quantity` values that cannot be converted to numbers.\n5. Percentage of rows with a blank `unit_price`.\n6. Number of distinct standardized product names absent from `products.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `line_id` and `order_id`; standardize `product` using strip + title; strip and lowercase `category`.\n2. Convert `quantity`, `unit_price`, and `discount` to numeric with invalid values becoming NaN.\n3. Keep the first row for each `line_id`, preserving file order.\n4. Remove rows with missing or nonpositive quantity, missing or negative unit price, or quantity greater than 100. A missing discount is allowed; remove rows whose discount is below 0 or above 1.\n5. Fill a missing discount with the median discount of the same category in the rows left. A blank category is a category of its own. If a category has no discount at all, use the median of all rows. Compute every median before filling.\n6. Join `products.csv` on standardized product, retaining all order lines; fill unmatched departments with `Unknown`.\n7. Create `gross_revenue = quantity * unit_price`, `net_revenue = gross_revenue * (1-discount)`, and `discount_imputed` (1 iff discount was filled).\n8. Return the table with exactly these columns, in this order: `line_id`, `order_id`, `product`, `department`, `category`, `quantity`, `unit_price`, `discount`, `discount_imputed`, `gross_revenue`, `net_revenue`. Sort by `line_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Number of retained order lines.\n2. Number of imputed discounts.\n3. Total net revenue.\n4. Category with the greatest total net revenue (ties: alphabetically smallest category).\n5. Mean net revenue per order line for the `electronics` category.\n6. Percentage of order lines with discount greater than 0.20.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "order_lines.csv",
+      "products.csv"
+    ],
+    "hidden": [
+      "order_lines.csv",
+      "products.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `lines.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none."
+  ],
+  "explanation": "The order of the steps decides the result: the first copy counts even when it is then removed, and the medians come from the rows that are left, before anything is filled in. A left join keeps the lines whose product is unknown.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

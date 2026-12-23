@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two steps on four examples",
+   "call": "model = FocalLogisticRegression(learning_rate=2, steps=2)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1])",
+   "expected": "model.weights = [0.14914]\nmodel.bias = -0.269978"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = FocalLogisticRegression(learning_rate=2, steps=2)\nmodel.fit(X, y)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.43291, 0.46983, 0.50708, 0.54425]\npredict(X) = [0, 0, 1, 1]"
+  }
+ ]
+}

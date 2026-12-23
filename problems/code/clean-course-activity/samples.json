@@ -1,0 +1,20 @@
+{
+ "given": "activity\nactivity_id learner_id             course activity_type watch_minutes completion_pct   device\n     \" C15\"      \"U33\"     \"pilot course\"        \"Quiz\"          \"18\"             \"\"  \"Phone\"\n      \"C14\"       \"U4\"  \"Intro To Python\"       \"Video\"          \"26\"            \" \" \"LAPTOP\"\n      \"C36\"      \"U45\"   \"linear algebra\"        \"QUIZ\"          \"26\"          \"100\"  \"PHONE\"\n      \"C12\"      \"U34\" \" Intro To Python\"       \"video\"            \"\"             \"\" \"laptop\"\n      \"C4 \"       \"U3\"     \"Pilot Course\"        \"quiz\"         \"abc\"          \"100\" \" Phone\"\n      \"C32\"      \"U21\"     \"Pilot Course\"       \"VIDEO\"          \"28\"           \"22\"       \"\"\n      \"C18\"      \"U33\"  \"INTRO TO PYTHON\"       \"Video\"          \"98\"           \"81\"       \"\"\n      \"C12\"      \"U34\" \" Intro To Python\"       \"video\"            \"\"             \"\" \"laptop\"\n      \"C29\"      \"U44\"  \"  pilot course \"       \"Video\"          \"10\"           \"-5\"       \"\"\n\ncourses\n            course  subject_area     difficulty\n \"Intro To Python\"   \"Computing\"     \"Beginner\"\n  \"Linear Algebra\" \"Mathematics\" \"Intermediate\"\n\"Creative Writing\"  \"Humanities\"     \"Beginner\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(activity, courses)",
+   "expected": "[9, 3, 1, 1, 33.3333, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(activity, courses)",
+   "expected": "activity_id learner_id          course subject_area   difficulty activity_type  watch_minutes  completion_pct  completion_imputed  completed_flag  device watch_band\n        C14         U4 Intro To Python    Computing     Beginner         video             26            51.5                   1               0  laptop    Regular\n        C15        U33    Pilot Course      Unknown      Unknown          quiz             18             100                   1               1   phone    Regular\n        C18        U33 Intro To Python    Computing     Beginner         video             98              81                   0               0 unknown   Extended\n        C32        U21    Pilot Course      Unknown      Unknown         video             28              22                   0               0 unknown    Regular\n        C36        U45  Linear Algebra  Mathematics Intermediate          quiz             26             100                   0               1   phone    Regular"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[5, 2, 4, 'Mathematics', 22, 20]"
+  }
+ ]
+}

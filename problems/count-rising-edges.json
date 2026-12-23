@@ -1,0 +1,28 @@
+{
+  "id": "count-rising-edges",
+  "number": 1180,
+  "title": "Count 0-to-1 Transitions",
+  "statement": "A one-dimensional binary sensor trace is divided into adjacent pairs. Count how many times a zero is immediately followed by a one. Configure a neural network by hand so that it is exact for every length.\n\nWrite the class `RisingTransitionModel`.\n\n`images` is a `torch.int32` tensor of shape `(B,L)` containing only 0 and 1, with `L >= 2`. Return `torch.int32` tensor `(B,)`, where each output is the number of indices `i` in the row with a 0 at `i` and a 1 at `i+1`.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.\n\nThis page runs your code on a small imitation of PyTorch, which has only what these rules allow.",
+  "topics": [
+    "PyTorch training",
+    "CNNs"
+  ],
+  "difficulty": 2,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`images.float().unsqueeze(1)` has the shape `(B, 1, L)` that `Conv1d` needs. Then a kernel looks at one window at a time.",
+    "With the weights \\((-1, 1)\\), what does each of the four pairs give? What does ReLU do to them?"
+  ],
+  "explanation": "next − this is 1 for the pair 0, 1; it is 0 for equal pixels and −1 for 1, 0, which ReLU turns into 0. The sum over the positions is the count.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

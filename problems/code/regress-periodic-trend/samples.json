@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "One number for each input",
+   "call": "predict(path)        # a file with {\"x\": [2.14938, 1.37159, 3.20841, 8.63648, 3.30732]}",
+   "expected": "5 numbers. The measured ones are [-1.66329, -1.16683, 1.69425, 2.92357, 2.37912]"
+  },
+  {
+   "name": "A score of at least 85 on valid.json",
+   "call": "predict(path)        # a file with the 100 inputs of valid.json",
+   "expected": "a score of at least 85"
+  }
+ ]
+}

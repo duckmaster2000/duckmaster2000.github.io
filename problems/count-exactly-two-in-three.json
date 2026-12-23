@@ -1,0 +1,29 @@
+{
+  "id": "count-exactly-two-in-three",
+  "number": 1190,
+  "title": "Count Windows with Exactly Two 1s",
+  "statement": "Count every contiguous length-three window containing exactly two ones and one zero.\n\nWrite the class `ExactlyTwoInThreeModel`.\n\n`images` is binary `torch.int32` with shape `(B,L)`, `L >= 3`. Return an int32 tensor `(B,)`. All length-three windows are evaluated independently, so overlapping matches count separately.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.\n\nThis page runs your code on a small imitation of PyTorch, which has only what these rules allow.",
+  "topics": [
+    "PyTorch training",
+    "CNNs",
+    "activation functions"
+  ],
+  "difficulty": 4,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`images.float().unsqueeze(1)` has the shape `(B, 1, L)` that `Conv1d` needs. Then a kernel looks at one window at a time.",
+    "The number of ones in a window, \\(s\\), is 0, 1, 2 or 3. You need a function of \\(s\\) that is 1 at 2 and 0 at the others."
+  ],
+  "explanation": "\\(\\operatorname{ReLU}(s-1)-2\\operatorname{ReLU}(s-2)\\) is 0, 0, 1, 0 for \\(s=0,1,2,3\\). A second layer adds the two channels with the weights 1 and −2.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

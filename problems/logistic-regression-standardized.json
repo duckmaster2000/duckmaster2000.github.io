@@ -1,0 +1,29 @@
+{
+  "id": "logistic-regression-standardized",
+  "number": 1160,
+  "title": "Logistic Regression with Training-Only Standardization",
+  "statement": "Implement a classifier that standardizes features before fitting logistic regression. Test data must never influence preprocessing statistics.\n\nWrite the class `StandardizedLogisticRegression`. The starter code has its methods.\n\nDuring `fit`, compute feature means and population standard deviations from `X` only. Replace zero standard deviations with 1. Store them as `mean` and `scale`, next to `weights` and `bias`. Train full-batch logistic regression on standardized features, with L2 regularization on weights only. At prediction, use the stored training mean and scale; do not recompute them.\n\nReset all learned parameters and preprocessing statistics on each fit. Prediction must not mutate inputs or stored parameters.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`. The sigmoid must be stable for very large and very negative logits.",
+  "topics": [
+    "logistic regression",
+    "NumPy",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`X.std(axis=0)` is the population standard deviation. Put 1 where it is 0.",
+    "In `predict_proba`, use `self.mean` and `self.scale`, even for a single row."
+  ],
+  "explanation": "A model learns weights for features on the training scale. Standardizing new data with its own mean and scale would move it, and a single row would become all zeros.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

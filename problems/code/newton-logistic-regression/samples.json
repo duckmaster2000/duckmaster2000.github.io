@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two Newton steps on four examples",
+   "call": "model = LogisticRegressionNewton(steps=2, regularization=0.5)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1])",
+   "expected": "model.weights = [0.6305]\nmodel.bias = -0.945743"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = LogisticRegressionNewton(steps=2, regularization=0.5)\nmodel.fit(X, y)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.27974, 0.42183, 0.57817, 0.72026]\npredict(X) = [0, 0, 1, 1]"
+  }
+ ]
+}

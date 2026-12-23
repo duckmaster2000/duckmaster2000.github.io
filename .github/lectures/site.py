@@ -620,7 +620,9 @@ def stamp_versions(root: Path) -> None:
 PROBLEMS = REPO / "problems"
 CLASS_FOLDERS = REPO / "problemset" / "folders.json"   # the folders everyone sees on the Problemset tab
 PROBLEM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
-PROBLEM_TYPES = ("choice", "number", "formula", "code", "explain")
+PROBLEM_TYPES = ("choice", "number", "formula", "code", "explain", "program")
+CODE_FILES = ("starter.py", "solution.py", "checks.py", "samples.json")      # of a coding problem, in problems/code/<id>/
+_FILE_NAME = re.compile(r"[\w-]+(\.[\w-]+)*")
 PROBLEM_SOURCES = ("hand-written", "olympiad", "ai")
 PROBLEM_STATUSES = ("approved", "unreviewed")
 
@@ -650,6 +652,21 @@ def problem_error(p, stem):
         return '"round" must be 1, 2 or 3 (the USAAIO round the problem is for)'
     if p.get("type") not in PROBLEM_TYPES:
         return f'"type" must be one of {", ".join(PROBLEM_TYPES)}'
+    if p["type"] == "program":
+        c = p.get("code")
+
+        def names(v):
+            return isinstance(v, list) and all(isinstance(x, str) and _FILE_NAME.fullmatch(x) for x in v)
+        if not isinstance(c, dict) or not names(c.get("packages")):
+            return 'a coding problem needs "code" with a list of "packages"'
+        if not names(c.get("files", [])) or not names(c.get("hidden", [])):
+            return '"files" and "hidden" in "code" must be lists of file names'
+        if "seconds" in c and not (_is_num(c["seconds"]) and 1 <= c["seconds"] <= 300):
+            return '"seconds" in "code" must be a number from 1 to 300'
+        need = [*CODE_FILES, *(f"files/{f}" for f in c.get("files", [])), *(f"hidden/{f}" for f in c.get("hidden", []))]
+        for f in need:
+            if not (PROBLEMS / "code" / stem / f).is_file():
+                return f"problems/code/{stem}/{f} is missing"
     a = p.get("answer")
     if not isinstance(a, dict) or not isinstance(a.get("parts", []), list):
         return '"answer" must be an object with a list of "parts"'
@@ -681,7 +698,7 @@ def problem_error(p, stem):
                 return f'{bad}: "accept" must list the accepted answers'
         else:
             return f'{bad}: "kind" must be number, vector, choice or text'
-    if not a.get("parts") and not (isinstance(a.get("text"), str) and a["text"].strip()):
+    if p["type"] != "program" and not a.get("parts") and not (isinstance(a.get("text"), str) and a["text"].strip()):
         return 'the answer needs either parts that can be checked or a model answer ("text")'
     if "text" in a and not isinstance(a["text"], str):
         return '"answer.text" must be text'

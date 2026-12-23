@@ -1,0 +1,20 @@
+{
+ "given": "meter\ninterval_id        building           timestamp        kwh occupancy meter_status\n      \"I12\"    \"East Tower\"  \"2025-08-26 13:30\"     \"69.0\"     \"102\"  \"estimated\"\n       \"I8\"   \"Boat House \"  \"2025-09-12 17:45\"      \"3.6\"        \"\"         \"ok\"\n      \"I22\"  \"Main Library\" \" 2025-03-08 21:00\" \"12 units\"      \"32\"         \"Ok\"\n      \"I33\"    \"East Tower\"                  \"\"     \"16.2\"      \"67\"  \"Estimated\"\n      \"I47\" \" Main Library\"  \"2025-04-24 03:00\"         \"\"     \"133\"  \"estimated\"\n      \"I28\"    \"East Tower\"  \"2025-03-04 14:15\"     \"35.5\"     \"113\"         \"ok\"\n      \"I11\" \"  east tower \"  \"2025-08-12 18:45\"     \"30.2\"     \"122\"  \"ESTIMATED\"\n     \" I40\" \"Sports Centre\"  \"2025-01-12 19:00\"     \"22.5\"      \"11\"  \"Estimated\"\n      \"I22\"  \"Main Library\" \" 2025-03-08 21:00\" \"12 units\"      \"32\"         \"Ok\"\n\nbuildings\n       building building_type  campus\n \"Main Library\"     \"Library\" \"North\"\n\"Sports Centre\"     \"Leisure\" \"South\"\n   \"East Tower\"      \"Office\"  \"City\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(meter, buildings)",
+   "expected": "[9, 4, 1, 2, 11.1111, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(meter, buildings)",
+   "expected": "interval_id      building building_type  campus        timestamp  kwh  occupancy  occupancy_imputed  kwh_per_person usage_band meter_status\n        I40 Sports Centre       Leisure   South 2025-01-12 19:00 22.5         11                  0         2.04545     Medium    estimated\n        I28    East Tower        Office    City 2025-03-04 14:15 35.5        113                  0        0.314159     Medium           ok\n        I11    East Tower        Office    City 2025-08-12 18:45 30.2        122                  0        0.247541     Medium    estimated\n        I12    East Tower        Office    City 2025-08-26 13:30   69        102                  0        0.676471       High    estimated\n         I8    Boat House       Unknown Unknown 2025-09-12 17:45  3.6      107.5                  1       0.0334884        Low           ok"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[5, 1, 160.8, 'Office', 'City', 20]"
+  }
+ ]
+}

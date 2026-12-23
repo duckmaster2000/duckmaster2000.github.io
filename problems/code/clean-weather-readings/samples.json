@@ -1,0 +1,20 @@
+{
+ "given": "readings\nreading_id station_id           timestamp temperature_c humidity_pct wind_kmh\n     \"R14\"       \"S5\" \" 2025-04-10 08:00\"         \"2.5\"        \"140\"       \"\"\n    \" R12\"       \"S2\"  \"2025-04-11 01:00\"        \"10.3\"       \"66.5\"   \"22.2\"\n      \"R9\"       \"S2\"                  \"\"        \"15.2\"           \"\"       \"\"\n     \"R20\"       \"S2\"                  \"\"         \"7.9\"       \"48.4\"       \"\"\n     \"R31\"       \"S1\"  \"2025-05-25 05:00\"    \"12 units\"       \"66.2\"   \"20.3\"\n     \"R51\"       \"S4\"  \"2025-09-07 10:00\"        \"12.6\"       \"85.5\"       \"\"\n     \"R62\"       \"S3\"  \"2025-01-11 09:30\"        \"27.0\"       \"66.8\"      \" \"\n     \"R39\"       \"S5\"  \"2025-04-06 07:45\"        \"28.3\"           \"\"    \"6.9\"\n     \"R62\"       \"S3\"  \"2025-01-11 09:30\"        \"27.0\"       \"66.8\"      \" \"\n\nstations\nstation_id station_name      zone\n      \"S1\"    \"Harbour\"   \"Coast\"\n      \"S3\"   \"Old Town\"  \"Centre\"\n      \"S5\"   \"Hill Top\" \"Uplands\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(readings, stations)",
+   "expected": "[9, 5, 1, 1, 22.2222, 4]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(readings, stations)",
+   "expected": "reading_id station_id station_name    zone        timestamp  temperature_c  temperature_f  humidity_pct  humidity_imputed  wind_kmh  wind_imputed wind_category\n       R62         S3     Old Town  Centre 2025-01-11 09:30             27           80.6          66.8                 0     14.55             1        Breezy\n       R39         S5     Hill Top Uplands 2025-04-06 07:45           28.3          82.94          66.8                 1       6.9             0        Breezy\n       R12         S2      Unknown Unknown 2025-04-11 01:00           10.3          50.54          66.5                 0      22.2             0         Windy\n       R51         S4      Unknown Unknown 2025-09-07 10:00           12.6          54.68          85.5                 0     14.55             1        Breezy"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[4, 3, 19.55, 'Unknown', 'S2', 25]"
+  }
+ ]
+}

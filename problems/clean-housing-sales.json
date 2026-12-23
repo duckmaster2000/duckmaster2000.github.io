@@ -1,0 +1,38 @@
+{
+  "id": "clean-housing-sales",
+  "number": 1175,
+  "title": "Housing Transaction Preparation",
+  "statement": "A city planning office is studying residential sale prices. Transaction records contain duplicates, inconsistent neighborhood labels, and invalid lot or price values.\n\n#### Data files\n\n- `sales.csv`: `sale_id`, `neighborhood`, `property_type`, `sale_price`, `bedrooms`, `floor_area_sqft`, `lot_area_sqft`, `sale_year`.\n- `neighborhoods.csv`: `neighborhood`, `planning_zone`, `borough`.\n\nNeighborhood lookup names are unique and standardized.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(sales, areas)` returns a list with the six answers of Part A.\n- `clean(sales, areas)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of raw sale rows.\n2. Number of distinct standardized neighborhood labels.\n3. Duplicate `sale_id` copies.\n4. Number of nonblank `sale_price` values that are not numbers.\n5. Percentage of rows with blank `lot_area_sqft`.\n6. Number of distinct standardized neighborhoods missing from `neighborhoods.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `sale_id`; standardize neighborhood and `property_type` using strip + title.\n2. Convert `sale_price`, bedrooms, `floor_area_sqft`, `lot_area_sqft`, `sale_year` to numeric.\n3. Keep first occurrence of `sale_id`.\n4. Remove missing/nonpositive `sale_price` or `floor_area_sqft`; remove missing `sale_year`, bedrooms <0 or >20, and `sale_year` outside 1900 through 2100. Rows with missing bedrooms are kept, and stay missing (NaN). Keep missing lot area for imputation; remove a lot area <= 0.\n5. Fill missing `lot_area_sqft` with median for the same `property_type`, falling back to global median. Compute medians before filling; add `lot_area_imputed`.\n6. Join neighborhood metadata; fill missing `planning_zone` and borough with `Unknown`.\n7. Add `price_per_sqft = sale_price/floor_area_sqft` and `price_band`: `Entry` below 300000, `Mid` from 300000 to below 700000, `Premium` at least 700000.\n8. Return the table with exactly these columns, in this order: `sale_id`, `neighborhood`, `planning_zone`, `borough`, `property_type`, `sale_price`, `bedrooms`, `floor_area_sqft`, `lot_area_sqft`, `lot_area_imputed`, `sale_year`, `price_per_sqft`, `price_band`. Sort by `sale_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Number of retained transactions.\n2. Number of imputed lot areas.\n3. Median `sale_price`.\n4. Property type with highest mean `price_per_sqft` (alphabetical tie break).\n5. Planning zone with highest total `sale_price` (alphabetical tie break).\n6. Percentage of transactions in `Premium`.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "neighborhoods.csv",
+      "sales.csv"
+    ],
+    "hidden": [
+      "neighborhoods.csv",
+      "sales.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `sales.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none.",
+    "Missing bedrooms are allowed: `t[\"bedrooms\"].isna() | t[\"bedrooms\"].between(0, 20)`."
+  ],
+  "explanation": "Lots differ much more between houses and apartments than within them, so the median of the same property type is a better guess than the median of all.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

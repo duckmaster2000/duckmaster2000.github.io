@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two steps on four examples",
+   "call": "model = WeightedLogisticRegression(learning_rate=0.4, steps=2, l2=0.5, positive_weight=3)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1])",
+   "expected": "model.weights = [0.6717]\nmodel.bias = 0.151653"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = WeightedLogisticRegression(learning_rate=0.4, steps=2, l2=0.5, positive_weight=3)\nmodel.fit(X, y)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.53784, 0.69495, 0.81684, 0.89723]\npredict(X) = [1, 1, 1, 1]"
+  }
+ ]
+}

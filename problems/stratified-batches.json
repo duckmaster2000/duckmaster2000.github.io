@@ -1,0 +1,28 @@
+{
+  "id": "stratified-batches",
+  "number": 1152,
+  "title": "Stratified Deterministic Mini-Batch Sampler",
+  "statement": "A training dataset is highly imbalanced. Create reproducible mini-batches that preserve every example exactly once per epoch while keeping each batch's class composition as close as possible to the remaining dataset's class proportions.\n\nWrite `stratified_batches(labels, batch_size, seed=0, drop_last=False)`.\n\n`labels` is a one-dimensional integer array of length `n`. Class labels may be nonconsecutive and must be returned in ascending order. Require `n >= 1` and `batch_size >= 1`.\n\n1. Find sorted unique class labels.\n2. Use one local generator `np.random.default_rng(seed)` to shuffle the indices of each class on their own.\n3. At each batch, let `b` be the number of examples planned for that batch. Allocate its class quotas proportionally to the number of examples of each class still unused: \\(\\displaystyle q_c=b\\,r_c/\\sum_jr_j\\)\n   where `r_c` is the remaining count of class `c`.\n4. Initially assign `floor(q_c)` examples. Allocate the remaining slots one at a time in descending order of fractional remainder; ties go to the smaller class label. (Compare the remainders as whole numbers, `b * r_c % sum(r)`, so that roundoff can't break a tie the wrong way.) Never assign more examples than remain in that class.\n5. Take the required number of examples from each class's shuffled index list. Shuffle the combined batch using the same local generator.\n6. Continue until all examples are used. If `drop_last=True`, omit the final incomplete batch instead.\n\nReturn:\n- `batches`: Python list of one-dimensional integer arrays;\n- `class_values`: sorted integer array of unique labels;\n- `class_counts`: integer matrix `(num_batches,num_classes)`, where each entry counts that class in the corresponding returned batch.\n\nDo not duplicate or lose any included example. With `drop_last=False`, every input index must appear exactly once. With `drop_last=True`, only the indices of the omitted batch may be absent. Your batches may hold other examples than the reference solution's: the tests compare how many of each class are in each batch.\n\n#### Rules\n\nOnly NumPy; do not alter global RNG state or input labels.",
+  "topics": [
+    "NumPy",
+    "data preprocessing"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "`divmod(b * remaining, remaining.sum())` gives the whole part of every quota and its remainder, with no roundoff.",
+    "Give the places left to the classes in the order of `np.lexsort((labels, -remainder))`."
+  ],
+  "explanation": "The quotas are worked out again for every batch from what is left, so rare classes are spread over the whole epoch. Whole numbers matter: as floats, two equal remainders can differ in the last digit.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

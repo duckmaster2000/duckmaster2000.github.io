@@ -1,0 +1,20 @@
+{
+ "given": "charging\nsession_id            station connector_type vehicle_group energy_kwh duration_min session_cost\n     \"G40\"    \"market garage\"         \"Fast\"         \"CAR\"  \"unknown\"         \"96\"       \"5.53\"\n     \"G11\" \"  festival site \"  \"  standard \"         \"Van\"     \"23.8\"         \"30\"      \"13.67\"\n     \"G28\"        \"Ring Road\"      \"  fast \"         \"car\"      \"8.0\"         \"32\"           \"\"\n     \"G22\"    \"Market Garage\"         \"fast\"         \"Car\" \"12 units\"         \"58\"           \"\"\n      \"G8\"   \"Festival Site \"  \"  standard \"         \"Car\"     \"31.7\"         \"50\"           \"\"\n     \"G12\"     \"Service Area\"    \"Standard \"        \" Van\"      \"0.8\"         \"99\"       \"8.42\"\n     \"G47\"   \" Festival Site\"        \" Fast\"         \"Car\"         \"\"         \"82\"       \"7.63\"\n    \"G33 \" \"  market garage \"        \"Fast \"         \"Van\"     \"24.4\"         \"39\"       \"7.82\"\n     \"G11\" \"  festival site \"  \"  standard \"         \"Van\"     \"23.8\"         \"30\"      \"13.67\"\n\nstations\n        station       city network_area\n\"Market Garage\"  \"Ashford\"      \"Urban\"\n    \"Ring Road\" \"Brookton\"   \"Suburban\"\n \"Service Area\"   \"Carlow\"    \"Highway\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(charging, stations)",
+   "expected": "[9, 4, 1, 2, 33.3333, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(charging, stations)",
+   "expected": "session_id       station     city network_area connector_type vehicle_group  energy_kwh  duration_min  session_cost  cost_imputed  kw_average energy_band\n       G11 Festival Site  Unknown      Unknown       standard           van        23.8            30         13.67             0        47.6      Medium\n       G12  Service Area   Carlow      Highway       standard           van         0.8            99          8.42             0    0.484848         Low\n       G28     Ring Road Brookton     Suburban           fast           car           8            32          7.82             1          15         Low\n       G33 Market Garage  Ashford        Urban           fast           van        24.4            39          7.82             0     37.5385      Medium\n        G8 Festival Site  Unknown      Unknown       standard           car        31.7            50        11.045             1       38.04        High"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[5, 2, 88.7, 'Unknown', 26.2692, 20]"
+  }
+ ]
+}

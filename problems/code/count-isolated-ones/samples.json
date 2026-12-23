@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "The example",
+   "call": "model = IsolatedPixelModel()\nmodel(torch.tensor([[1, 0, 1, 1, 0, 1],\n [0, 1, 0, 0, 0, 0],\n [1, 1, 0, 0, 1, 1],\n [0, 0, 0, 0, 0, 0]], dtype=torch.int32))",
+   "expected": "tensor([2, 1, 0, 0], dtype=torch.int32)"
+  },
+  {
+   "name": "Every row of 1 pixel",
+   "call": "model = IsolatedPixelModel()\nmodel(torch.tensor([[0],\n [1]], dtype=torch.int32))",
+   "expected": "tensor([0, 1], dtype=torch.int32)"
+  }
+ ]
+}

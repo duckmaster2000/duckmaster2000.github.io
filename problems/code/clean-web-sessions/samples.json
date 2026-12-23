@@ -1,0 +1,20 @@
+{
+ "given": "sessions\nsession_id visitor_id  landing_page     device duration_sec pages_viewed converted revenue\n     \"W71\"      \"V21\"        \"home\"        \" \"         \"17\"          \"5\"       \"0\"  \"0.00\"\n     \"W18\"       \"V5\" \"Summer Sale\" \" Desktop\"        \"158\"          \"2\"       \"1\"      \"\"\n    \" W60\"      \"V22\"    \"Old Blog\"         \"\"        \"489\"          \"7\"       \"0\"      \"\"\n     \"W35\"       \"V2\"        \"Home\" \"Desktop \"           \"\"          \"0\"       \"0\"      \"\"\n     \"W44\"      \"V36\" \"Help Centre\"        \" \"        \"301\"         \"11\"       \"1\" \"52.97\"\n     \"W24\"         \"\"        \"home\"  \" Mobile\"         \"64\"    \"unknown\"       \"1\" \"95.77\"\n      \"W1\"        \" \" \"Help Centre\"  \"DESKTOP\"           \"\"          \"2\"     \"N/A\"  \"0.00\"\n     \"W48\"         \"\"    \"OLD BLOG\"  \"desktop\"    \"unknown\"          \"8\"       \"0\"     \"?\"\n    \" W60\"      \"V22\"    \"Old Blog\"         \"\"        \"489\"          \"7\"       \"0\"      \"\"\n\npages\n landing_page page_group\n       \"Home\"     \"Main\"\n\"Summer Sale\" \"Campaign\"\n\"Help Centre\"  \"Support\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(sessions, pages)",
+   "expected": "[9, 4, 1, 1, 44.4444, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(sessions, pages)",
+   "expected": "session_id visitor_id landing_page page_group  device  duration_sec  pages_viewed  converted  revenue  revenue_imputed  pages_per_minute session_band\n       W18         V5  Summer Sale   Campaign desktop           158             2          1   26.485                1          0.759494       Medium\n       W44        V36  Help Centre    Support unknown           301            11          1    52.97                0           2.19269         Long\n       W60        V22     Old Blog      Other unknown           489             7          0        0                1          0.858896         Long\n       W71        V21         Home       Main unknown            17             5          0        0                0           17.6471        Short"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[4, 2, 50, 'desktop', 39.7275, 50]"
+  }
+ ]
+}

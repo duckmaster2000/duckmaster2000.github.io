@@ -1,0 +1,29 @@
+{
+  "id": "logistic-regression-best-threshold",
+  "number": 1166,
+  "title": "Logistic Regression with a Custom Decision Threshold",
+  "statement": "Implement an L2-regularized binary logistic regression model whose threshold can be selected from validation data to maximize F1.\n\nWrite the class `ThresholdLogisticRegression`. The starter code has its methods.\n\nTrain weights and bias using only `(X,y)` and ordinary full-batch logistic regression. After training, compute validation probabilities and choose the threshold maximizing F1 among all distinct validation probabilities and a value just above the maximum: `np.nextafter(p.max(), np.inf)`. If thresholds tie on F1, choose the largest threshold. Define F1 as zero when its denominator is zero. An example is labelled 1 when its probability is at least the threshold. Store the selected value as `self.threshold`, next to `weights` and `bias`.\n\n`predict` uses `self.threshold`; it must not recompute it from the input. `predict_proba` is independent of the threshold.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`. The threshold comes from the validation data only.",
+  "topics": [
+    "logistic regression",
+    "evaluation metrics",
+    "model selection"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Go through the candidates from small to large and replace the best when the F1 is at least as good: ties then end at the largest.",
+    "\\(F_1=2TP/(2TP+FP+FN)\\)."
+  ],
+  "explanation": "F1 only changes when the threshold passes one of the probabilities, so those and one value above them are all there is to try. The threshold is chosen on data the weights were not trained on.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

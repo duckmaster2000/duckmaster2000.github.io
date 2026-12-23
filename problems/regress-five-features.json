@@ -1,0 +1,39 @@
+{
+  "id": "regress-five-features",
+  "number": 1199,
+  "title": "Regression with Relevant, Redundant, and Nuisance Features",
+  "statement": "Train a model that predicts an unknown number from the given inputs. What counts is how well it does on inputs it hasn't seen, not how small the training error is.\n\n#### Data\n\nEach example has five real-valued features. The target is determined mainly by three features through nonlinear effects and pairwise interactions. One additional feature is correlated with an informative feature, while the final feature is nuisance noise. The inputs have different variances. Generalization matters more than training error.\n\n`x` is a list of 400 rows of five numbers in `train.json` and of 100 rows in `valid.json`, and `y` a list of as many targets. 200 more examples are kept back for the test.\n\n#### Your code\n\nThe file runs once from top to bottom: load the data and train the model there. Then the tests call `predict(test_path)`, where `test_path` is a JSON file with only `\"x\"`. It returns a plain list with one number for each input, in the same order.\n\n- Compare several models or settings on the validation data, and print what you find: Run shows it.\n- Work out every mean, scale or other statistic from the training data, never from the test inputs.\n- `predict` uses the trained model; it must not train anything, or read `train.json` or `valid.json`.\n- You may import NumPy, pandas, scikit-learn, SciPy and Python's standard library. PyTorch isn't available here.\n\n#### Score\n\nThe score compares your mean squared error with that of always answering the mean of the training targets:\n\n\\[\n100\\max\\left(0,\\,1-\\frac{MSE_{\\text{model}}}{MSE_{\\text{mean}}}\\right).\n\\]\n\nA score of 85 passes.",
+  "topics": [
+    "least squares",
+    "regularization",
+    "model selection"
+  ],
+  "difficulty": 3,
+  "round": 2,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas",
+      "scikit-learn"
+    ],
+    "files": [
+      "train.json",
+      "valid.json"
+    ],
+    "hidden": [
+      "test.json"
+    ],
+    "seconds": 60
+  },
+  "answer": {},
+  "hints": [
+    "Products of pairs of features are needed; `PolynomialFeatures(2)` or `(3)` makes them.",
+    "Too many terms for 400 rows need a penalty: choose its strength on the validation data."
+  ],
+  "explanation": "Scaling, polynomial features and ridge regression. The penalty shares the weight between the two correlated features and keeps the nuisance feature's terms small.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

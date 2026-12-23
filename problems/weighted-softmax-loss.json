@@ -1,0 +1,28 @@
+{
+  "id": "weighted-softmax-loss",
+  "number": 1149,
+  "title": "Weighted Label-Smoothed Softmax Loss and Gradient",
+  "statement": "A multiclass classifier produces a batch of logits. Implement stable softmax, label-smoothed cross-entropy with class weights, and its exact gradient with respect to the logits.\n\nWrite `weighted_softmax_loss(logits, labels, class_weights, smoothing=0.0)`.\n\nInputs:\n- `logits`: finite float array `(n,c)`, with `n >= 1`, `c >= 2`;\n- `labels`: integer array `(n,)`, each label in `[0,c)`;\n- `class_weights`: finite nonnegative float array `(c,)`;\n- `smoothing`: real number in `[0,1)`.\n\nFor each row, compute stable log-softmax using a rowwise maximum shift. Define the smoothed target distribution for example `i` by\n\\[\nq_{i,j}=(1-s)\\mathbf1[j=y_i]+s/c.\n\\]\nLet `a_i = class_weights[y_i]`. Define\n\\[\nL_i=-a_i\\sum_j q_{i,j}\\log p_{i,j},\\qquad\nL=\\frac1n\\sum_iL_i.\n\\]\nThe gradient is\n\\[\n\\frac{\\partial L}{\\partial z_{i,j}}\n=\\frac{a_i}{n}(p_{i,j}-q_{i,j}).\n\\]\n\nReturn:\n- `probabilities`: float `(n,c)`;\n- `log_probabilities`: float `(n,c)`;\n- `per_example_loss`: float `(n,)`;\n- `loss`: Python float;\n- `gradient`: float `(n,c)`.\n\nA class weight of zero makes that example contribute zero loss and zero gradient. Do not divide by the sum of class weights.\n\n#### Rules\n\nOnly NumPy. Do not use a framework loss, automatic differentiation, or a library softmax. Inputs must not be modified.",
+  "topics": [
+    "NumPy",
+    "softmax and cross-entropy"
+  ],
+  "difficulty": 3,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Take the largest logit off each row before `exp`: the softmax stays the same.",
+    "Work out the log probabilities directly as `z - log(sum(exp(z)))`, not as the logarithm of the probabilities."
+  ],
+  "explanation": "The shift keeps every exponent at 0 or below, so nothing overflows, and the log-softmax stays finite even where a probability rounds to 0. For cross-entropy, the gradient with respect to a logit is the probability minus the target.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

@@ -1,0 +1,20 @@
+{
+ "given": "events\nevent_id            station route_code rider_category passengers      fare         event_time\n   \"E61\"          \"Central\"       \"T6\"       \"MEMBER\"        \"1\"   \"13.68\" \"2025-07-05 01:15\"\n   \"E49\"      \"pop up stop\"       \"T1\"       \"Adult \"         \"\"        \"\" \"2025-05-03 02:30\"\n   \"E61\"          \"Central\"       \"T6\"       \"MEMBER\"        \"1\"   \"13.68\" \"2025-07-05 01:15\"\n  \" E18\"     \"Pop Up Stop \"       \"T1\"       \"Member\"      \"N/A\" \"unknown\" \"2025-07-24 00:15\"\n   \"E33\"      \"Pop Up Stop\"       \"T7\"             \"\"        \"1\"    \"6.11\" \"2025-01-16 01:30\"\n   \"E16\"    \"Harbour Front\"       \"T1\"      \"Member \"        \"6\"    \"9.57\" \"2025-01-13 23:15\"\n    \"E9\" \"  harbour front \"       \"T1\"       \"Member\"        \"2\"        \"\" \"2025-09-14 16:15\"\n   \"E58\"          \"Central\"      \"T8 \"       \"MEMBER\"        \"2\"        \"\" \"2025-09-06 21:30\"\n   \"E64\"        \"lake road\"       \"T7\"        \"Adult\"        \"6\"   \"11.46\" \"2025-09-19 05:00\"\n\nstations\n        station    district station_type\n      \"Central\"  \"Downtown\"      \"Metro\"\n\"Harbour Front\" \"Waterside\"      \"Ferry\"\n    \"Lake Road\"   \"Suburbs\"       \"Tram\"",
+ "samples": [
+  {
+   "name": "Part A, a small export",
+   "call": "explore(events, stations)",
+   "expected": "[9, 4, 1, 1, 33.3333, 1]"
+  },
+  {
+   "name": "Part B, the same small export",
+   "call": "clean(events, stations)",
+   "expected": "event_id       station  district station_type route_code rider_category       event_time  passengers   fare  fare_imputed  fare_per_passenger passenger_band\n     E16 Harbour Front Waterside        Ferry         T1         member 2025-01-13 23:15           6   9.57             0               1.595     LargeGroup\n     E33   Pop Up Stop  Unmapped     Unmapped         T7        unknown 2025-01-16 01:30           1   6.11             0                6.11         Single\n     E61       Central  Downtown        Metro         T6         member 2025-07-05 01:15           1  13.68             0               13.68         Single\n     E58       Central  Downtown        Metro         T8         member 2025-09-06 21:30           2 11.625             1              5.8125     SmallGroup\n      E9 Harbour Front Waterside        Ferry         T1         member 2025-09-14 16:15           2 11.625             1              5.8125     SmallGroup\n     E64     Lake Road   Suburbs         Tram         T7          adult 2025-09-19 05:00           6  11.46             0                1.91     LargeGroup"
+  },
+  {
+   "name": "Part C, the small table of Part B",
+   "call": "analyze(table)        # the right table of Part B",
+   "expected": "[6, 2, 18, 'Waterside', 6.725, 33.3333]"
+  }
+ ]
+}

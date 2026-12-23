@@ -1,0 +1,29 @@
+{
+  "id": "focal-loss-logistic-regression",
+  "number": 1165,
+  "title": "Focal-Loss Logistic Regression",
+  "statement": "Implement a binary linear classifier trained using focal loss, which reduces the contribution of easy examples.\n\nWrite the class `FocalLogisticRegression`. The starter code has its methods.\n\nFor each example, let `p_t = p` when `y=1`, otherwise `1-p`. Minimize\n\\[\n-\\frac1n\\sum_i \\alpha_t(1-p_{t,i})^\\gamma\\log(p_{t,i})\n+\\frac\\lambda2\\|w\\|^2,\n\\]\nwhere `alpha_t=alpha` for positive examples and `1-alpha` for negative examples. Derive the gradient with respect to the logit and implement full-batch gradient descent. Do not regularize bias.\n\n`fit` resets parameters and performs exactly `steps` updates. Store `weights` and `bias`. Use stable computations for probabilities and logarithms.\n\n#### Rules\n\nOnly NumPy; no `np.linalg`. Use stable computations for probabilities and logarithms: `gamma = 0` must give cross-entropy weighted by alpha, and very large logits must give finite weights.",
+  "topics": [
+    "logistic regression",
+    "softmax and cross-entropy",
+    "calculus"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Write the loss with \\(p_t\\) and use \\(dp_t/dz=\\pm p_t(1-p_t)\\), with + for a positive example.",
+    "That gives \\(\\frac{d\\ell}{dz}=\\pm\\alpha_t(1-p_t)^{\\gamma}\\,[\\gamma p_t\\log p_t-(1-p_t)]\\)."
+  ],
+  "explanation": "The factor \\((1-p_t)^\\gamma\\) is close to 0 for an example that is already right with confidence, so the hard ones decide the direction. With \\(\\gamma=0\\) the bracket is \\(-(1-p_t)\\), the gradient of cross-entropy.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

@@ -1,0 +1,15 @@
+{
+ "given": "",
+ "samples": [
+  {
+   "name": "Two steps on four examples with different weights",
+   "call": "model = SampleWeightedLogisticRegression(learning_rate=0.4, steps=2, regularization=0.5)\nmodel.fit(\n  [[0.],\n   [1.],\n   [2.],\n   [3.]],\n  [0, 0, 1, 1],\n  [1., 2., 1., 4.])",
+   "expected": "model.weights = [0.38297]\nmodel.bias = 0.0386398"
+  },
+  {
+   "name": "Its probabilities and labels",
+   "call": "model = SampleWeightedLogisticRegression(learning_rate=0.4, steps=2, regularization=0.5)\nmodel.fit(X, y, sample_weight)\nmodel.predict_proba(X), model.predict(X)",
+   "expected": "predict_proba(X) = [0.50966, 0.60387, 0.69095, 0.7663 ]\npredict(X) = [1, 1, 1, 1]"
+  }
+ ]
+}

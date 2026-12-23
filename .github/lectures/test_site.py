@@ -188,6 +188,37 @@ class SiteTest(unittest.TestCase):
         # attaching problems is a meta.json change that needs no new render
         self.assertEqual(self.plan(), {})
 
+    def test_a_coding_problem_needs_its_files(self):
+        def add(pid, code, leave_out=()):
+            self.add_problem(pid, type="program", answer={}, code=code)
+            at = self.repo / "problems" / "code" / pid
+            for f in ("starter.py", "solution.py", "checks.py", "samples.json", "files/a.csv", "hidden/a.csv"):
+                if f not in leave_out:
+                    (at / f).parent.mkdir(parents=True, exist_ok=True)
+                    (at / f).write_text("{}")
+        full = {"packages": ["numpy", "scikit-learn"], "files": ["a.csv"], "hidden": ["a.csv"], "seconds": 60}
+        add("fine", full)
+        add("fine-without-data", {"packages": []})
+        add("no-code", None)
+        add("packages-as-text", {"packages": "numpy"})
+        add("file-outside", {"packages": [], "files": ["../../secret"]})
+        add("no-checks", full, leave_out=("checks.py",))
+        add("no-samples", full, leave_out=("samples.json",))
+        add("no-hidden-data", full, leave_out=("hidden/a.csv",))
+        add("seconds-as-text", {"packages": [], "seconds": "60"})
+        self.fake_render(DEMO, self.plan()[DEMO])
+        self.publish()
+        bank = json.loads((self.repo / "_site" / "problems" / "bank.json").read_text())
+        self.assertEqual(sorted(p["id"] for p in bank["problems"]), ["fine", "fine-without-data"])
+        self.assertEqual(next(p for p in bank["problems"] if p["id"] == "fine")["code"], full)
+        # the page reads them from the site
+        for f in ("checks.py", "files/a.csv", "hidden/a.csv"):
+            self.assertTrue((self.repo / "_site" / "problems" / "code" / "fine" / f).is_file(), f)
+        left = {e["file"]: e["error"] for e in json.loads((self.repo / "_site" / "lectures" / "status.json").read_text())["problems"]["left_out"]}
+        self.assertEqual(sorted(left), ["file-outside.json", "no-checks.json", "no-code.json", "no-hidden-data.json", "no-samples.json",
+                                        "packages-as-text.json", "seconds-as-text.json"])
+        self.assertIn("problems/code/no-checks/checks.py is missing", left["no-checks.json"])
+
     def test_odd_problem_entries_in_meta_are_tidied_and_reported(self):
         # meta.json is edited by hand as well as by the website: a section that isn't a whole number from 0 counts
         # as the whole lecture, an entry that names no problem is left out, and "problems" must be a list
@@ -327,6 +358,14 @@ class SiteTest(unittest.TestCase):
         vary(num, ["answer", "text"], None, 5, "")
         vary(num, ["answer", "parts"], None)
         vary(num, ["title"], "", "  ")
+        pro = next(p for p in real if p["type"] == "program" and p["code"].get("hidden"))
+        vary(pro, ["code"], None, [], "numpy")
+        vary(pro, ["code", "packages"], None, [], "numpy", [3], [""], ["../x"])
+        vary(pro, ["code", "files"], None, [], "a.csv", ["../a.csv"], ["a b.csv"], [3])
+        vary(pro, ["code", "hidden"], None, [], "a.csv", ["../a.csv"])
+        vary(pro, ["code", "seconds"], None, 0, -5, "60", True, 1.5, 60, 1000000)
+        vary(pro, ["code"], delete=True)
+        vary(pro, ["answer"], None, [], {"parts": []})
         for k in ("status", "hints", "explanation", "source"):
             vary(num, [k], delete=True)
         # names every JavaScript object has: the browser must not take them for a type or a source either, or a

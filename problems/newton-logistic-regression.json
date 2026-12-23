@@ -1,0 +1,29 @@
+{
+  "id": "newton-logistic-regression",
+  "number": 1163,
+  "title": "Newton's Method for Logistic Regression",
+  "statement": "Implement binary logistic regression using Newton-Raphson updates rather than gradient descent.\n\nWrite the class `LogisticRegressionNewton`. The starter code has its methods.\n\nUse the objective equal to mean binary cross-entropy plus `regularization/2 * ||w||^2`, leaving the bias unregularized. Form the augmented design matrix by appending a column of ones, derive the gradient and Hessian, and solve the Newton system for the parameter update. The regularization contribution to the Hessian must apply only to feature weights.\n\nInitialize all parameters to zero on every fit and perform exactly `steps` updates. Use `np.linalg.solve`; do not explicitly invert the Hessian. Store `weights` and `bias`. Prediction uses threshold 0.5.\n\n#### Rules\n\nOnly NumPy. `np.linalg.solve` is allowed; `inv`, `pinv` and `lstsq` are not. `regularization` is always positive in the tests, so the system can be solved.",
+  "topics": [
+    "logistic regression",
+    "optimization",
+    "linear algebra"
+  ],
+  "difficulty": 4,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "With \\(A=[X\\;1]\\), the Hessian is \\(A^T\\operatorname{diag}(p(1-p))\\,A/n\\), plus \\(\\lambda\\) on the diagonal except in the last place.",
+    "`(A * r[:, None]).T @ A` avoids making the diagonal matrix."
+  ],
+  "explanation": "Newton's method uses the curvature, so it needs a handful of steps where gradient descent needs hundreds, at the cost of solving a system of size \\(d+1\\) in each.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}

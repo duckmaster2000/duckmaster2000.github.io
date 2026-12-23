@@ -1,0 +1,38 @@
+{
+  "id": "clean-clinic-appointments",
+  "number": 1174,
+  "title": "Medical Appointment Data Quality",
+  "statement": "A clinic network is preparing appointment records for operational analysis. The export contains duplicate appointment rows, inconsistent clinic and visit-type labels, and invalid waiting times.\n\n#### Data files\n\n- `appointments.csv`: `appointment_id`, `clinic`, `patient_group`, `visit_type`, `wait_minutes`, `appointment_status`, `charge`.\n- `clinics.csv`: `clinic`, `region`, `clinic_type`.\n\nClinic lookup keys are unique and standardized.\n\n#### Your code\n\nWrite three functions:\n\n- `explore(appointments, clinics)` returns a list with the six answers of Part A.\n- `clean(appointments, clinics)` returns the table of Part B.\n- `analyze(table)` returns a list with the six answers of Part C, worked out from the table it is given.\n\nBoth files are loaded with `dtype=str, keep_default_na=False`, as in the starter code, so every value is text and a missing one is an empty string. Compare IDs and names after stripping the spaces around them, and count a value of only spaces as blank. Turn text into numbers with `pd.to_numeric(..., errors=\"coerce\")`. An ID that occurs `k` times has `k - 1` duplicate copies. Percentages go from 0 to 100. Do not round, and do not change the tables you are given. Only NumPy and pandas may be imported.\n\n#### Part A: the raw data\n\n1. Number of appointment rows.\n2. Number of distinct clinic names after strip + title.\n3. Duplicate `appointment_id` copies.\n4. Number of nonblank `wait_minutes` values that are not numbers.\n5. Percentage of blank `appointment_status` values.\n6. Number of distinct standardized clinics absent from `clinics.csv`.\n\n#### Part B: clean, in this order\n\n1. Strip `appointment_id`; standardize clinic with strip + title; strip and lowercase `patient_group`, `visit_type` and `appointment_status`.\n2. Convert `wait_minutes` and charge to numeric using coercion.\n3. Keep first occurrence of `appointment_id`.\n4. Remove missing `patient_group`, missing `wait_minutes`, `wait_minutes` <0 or >600, and a negative charge. Keep missing charge for imputation.\n5. Replace blank `appointment_status` with `unknown`. Fill missing charge with the median for the same `visit_type`; use global median if no `visit_type` median exists. Compute medians before filling; add `charge_imputed`.\n6. Join clinics; fill missing region and `clinic_type` with `Unmapped`.\n7. Add `wait_band`: `Low` <15 min, `Moderate` [15,45), `High` >=45. Add `charge_per_wait_min` only when `wait_minutes` >0; otherwise NaN.\n8. Return the table with exactly these columns, in this order: `appointment_id`, `clinic`, `region`, `clinic_type`, `patient_group`, `visit_type`, `wait_minutes`, `appointment_status`, `charge`, `charge_imputed`, `wait_band`, `charge_per_wait_min`. Sort by `appointment_id`, as text. Flags are whole numbers, 0 or 1. The index doesn't matter.\n\n#### Part C: the clean table\n\n1. Retained appointment count.\n2. Number of imputed charges.\n3. Mean wait time.\n4. Clinic region with highest mean wait time (alphabetical tie break).\n5. Mean charge for `consultation` visits.\n6. Percentage of appointments with `appointment_status` equal to `cancelled`.",
+  "topics": [
+    "pandas",
+    "data preprocessing"
+  ],
+  "difficulty": 2,
+  "round": 1,
+  "type": "program",
+  "code": {
+    "packages": [
+      "numpy",
+      "pandas"
+    ],
+    "files": [
+      "appointments.csv",
+      "clinics.csv"
+    ],
+    "hidden": [
+      "appointments.csv",
+      "clinics.csv"
+    ]
+  },
+  "answer": {},
+  "hints": [
+    "Work on `appointments.copy()` and follow the steps in order. Dropping the duplicates after the filter gives another table: a bad first copy must take the later copies with it.",
+    "`t.groupby(...)[...].transform(\"median\")` gives every row the median of its group; `.fillna(...)` with the overall median covers the groups that have none.",
+    "Replace the blank status with `.replace(\"\", \"unknown\")` after stripping, or a status of only spaces is missed."
+  ],
+  "explanation": "The columns get different treatment: an appointment without a patient group is unusable, a missing status is an answer of its own, and a missing charge can be estimated from the type of visit.",
+  "source": "ai",
+  "origin": "USAAIO coding practice set",
+  "status": "unreviewed",
+  "added": "2026-12-22"
+}
