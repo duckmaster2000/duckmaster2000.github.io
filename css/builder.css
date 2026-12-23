@@ -141,10 +141,16 @@ h1, h2, h3, p { margin: 0; }
 /* ------------------------------------------------------------------ layout */
 
 .bld {
+  --panel-w: clamp(300px, 34vw, 440px);   /* the same for every tab, so the tabs stay under the pointer; the code needs the room */
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr) 340px;
+  grid-template-columns: 210px minmax(0, 1fr) var(--panel-w);
   height: calc(100vh - var(--header-h));
   height: calc(100dvh - var(--header-h));
+}
+
+/* no wider than leaves the toolbar on one row */
+@media (min-width: 1470px) {
+  .bld { --panel-w: clamp(380px, 100vw - 1090px, 440px); }
 }
 
 /* ----------------------------------------------------------------- palette */
@@ -243,9 +249,9 @@ h1, h2, h3, p { margin: 0; }
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--line);
-  min-height: 48px;
+  min-height: 48px;   /* level with the panel's tabs */
   flex-wrap: wrap;
   row-gap: 6px;
 }
@@ -257,8 +263,9 @@ h1, h2, h3, p { margin: 0; }
   font-size: 0.84rem;
   max-width: 150px;
 }
-.tb-sep { width: 1px; height: 20px; background: var(--line); margin: 0 6px; }
+.tb-sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
 .tb-spacer { flex: 1; }
+.tb-end { display: flex; align-items: center; gap: 2px; margin-left: auto; }   /* stays together when the toolbar needs a second row */
 .tb-btn {
   display: inline-flex;
   align-items: center;
@@ -510,23 +517,25 @@ h1, h2, h3, p { margin: 0; }
   border-left: 1px solid var(--line);
   background: var(--bg);
 }
-.panel-tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--line); min-height: 48px; }
+.panel-tabs { position: relative; display: flex; gap: 2px; padding: 0 6px; border-bottom: 1px solid var(--line); min-height: 48px; }
 .panel-tabs button {
-  position: relative;
   padding: 0 12px;
   color: var(--muted);
+  transition: color 0.15s;
   font-size: 0.875rem;
   font-weight: 500;
 }
 .panel-tabs button:hover { color: var(--ink-2); }
 .panel-tabs button[aria-selected="true"] { color: var(--ink); }
-.panel-tabs button[aria-selected="true"]::after {
-  content: "";
+/* one line for all the tabs, which slides to the chosen one (showTab in js/builder/app.js) */
+.tab-line {
   position: absolute;
-  left: 12px; right: 12px; bottom: -1px;
-  height: 2px;
+  left: 0; bottom: -1px;
+  width: 0; height: 2px;
   background: var(--accent);
+  pointer-events: none;
 }
+.tab-line.moves { transition: transform 0.22s cubic-bezier(0.3, 0.7, 0.2, 1), width 0.22s cubic-bezier(0.3, 0.7, 0.2, 1); }
 .panel-tabs .badge {
   display: inline-block;
   margin-left: 5px;
@@ -535,7 +544,9 @@ h1, h2, h3, p { margin: 0; }
   background: var(--accent);
   vertical-align: 2px;
 }
-.pane { flex: 1; overflow-y: auto; padding: 16px 18px 28px; }
+.pane { flex: 1; overflow-y: auto; padding: 16px 10px 28px 18px; scrollbar-gutter: stable; animation: pane-in 0.16s ease-out; }   /* 8px of the right side is the scrollbar's, shown or not */
+@supports not selector(::-webkit-scrollbar) { .pane { padding-right: 18px; } }
+@keyframes pane-in { from { opacity: 0; } }
 
 .p-title { font-family: var(--serif); font-weight: 600; font-size: 1.25rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 9px; }
 .p-title .dot { width: 10px; height: 10px; border-radius: 3px; }
@@ -671,7 +682,6 @@ h1, h2, h3, p { margin: 0; }
 
 /* ----------------------------------------------------------------- code tab */
 
-.bld.wide-panel { grid-template-columns: 210px minmax(0, 1fr) min(520px, 42vw); }
 .link-btn { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; font-size: inherit; }
 .editor {
   display: flex;
@@ -918,7 +928,7 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointe
 /* ---------------------------------------------------------------- narrower */
 
 @media (max-width: 1100px) {
-  .bld { grid-template-columns: 180px minmax(0, 1fr) 300px; }
+  .bld { grid-template-columns: 180px minmax(0, 1fr) var(--panel-w); }
 }
 @media (max-width: 820px) {
   body { overflow: auto; }

@@ -149,7 +149,8 @@
 
 /* ------------------------------------------------------------------ the account button, after the light / dark one */
 
-.acct-button {
+.acct-button,
+.acct-soon {
   position: relative;
   flex: none;
   align-self: center;
@@ -186,23 +187,23 @@
 .acct-badge[hidden] { display: none; }
 
 /* each header has its own gap; the button sits close to the light / dark one */
-.site-tabs ~ .acct-button { margin-left: -16px; }
-.header-row > .acct-button { margin-left: -16px; }
-.bh-nav ~ .acct-button { margin-left: -16px; }
+.site-tabs ~ :is(.acct-button, .acct-soon) { margin-left: -16px; }
+.header-row > :is(.acct-button, .acct-soon) { margin-left: -16px; }
+.bh-nav ~ :is(.acct-button, .acct-soon) { margin-left: -16px; }
 
 /* phones: the light / dark button sits top right beside the site's name; this one takes the corner */
 @media (max-width: 639px) {
   .site-header > div { position: relative; }
-  .site-tabs ~ .acct-button,
-  .header-row > .acct-button { position: absolute; top: 9px; right: 12px; margin: 0; }
-  .bh-nav ~ .acct-button { position: absolute; top: 9px; right: 12px; margin: 0; }
-  .site-tabs + .theme-toggle:has(+ .acct-button),
-  .header-row > .theme-toggle:has(+ .acct-button),
-  .bh-nav + .theme-toggle:has(+ .acct-button) { right: 50px !important; }
+  .site-tabs ~ :is(.acct-button, .acct-soon),
+  .header-row > :is(.acct-button, .acct-soon) { position: absolute; top: 9px; right: 12px; margin: 0; }
+  .bh-nav ~ :is(.acct-button, .acct-soon) { position: absolute; top: 9px; right: 12px; margin: 0; }
+  .site-tabs + .theme-toggle:has(+ .acct-button, + .acct-soon),
+  .header-row > .theme-toggle:has(+ .acct-button, + .acct-soon),
+  .bh-nav + .theme-toggle:has(+ .acct-button, + .acct-soon) { right: 50px !important; }
 }
 @media (max-width: 640px) {
-  .header-row > .acct-button { position: absolute; top: 9px; right: 12px; margin: 0; }
-  .header-row > .theme-toggle:has(+ .acct-button) { right: 50px !important; }
+  .header-row > :is(.acct-button, .acct-soon) { position: absolute; top: 9px; right: 12px; margin: 0; }
+  .header-row > .theme-toggle:has(+ .acct-button, + .acct-soon) { right: 50px !important; }
 }
 
 .acct-menu {

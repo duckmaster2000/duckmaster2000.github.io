@@ -83,6 +83,25 @@
       ':root .site-nav a[aria-current="page"]::after,:root .bh-nav a[aria-current="page"]::after,:root .site-tabs .active-bar{left:13px;right:13px}' +
       ':root .theme-toggle svg{width:19px;height:19px}' +
     '}',
+    // The header is placed from the window's edges, not the page's, so a page with a scrollbar and one without
+    // have their tabs at the same place.
+    '@media (min-width:641px){' +
+      ':root .site-header,:root .bh{overflow-x:clip}' +
+      ':root .header-row,:root .bh-row,:root .site-header>div:not(.header-row){width:min(100vw,1000px);margin-left:max(0px,calc(50vw - 500px));margin-right:0}' +
+    '}',
+    // From one page to the next: the header stays, the line slides to the new tab and the page fades.
+    // (Browsers without this just open the page.)
+    '@media (prefers-reduced-motion:no-preference){' +
+      '@view-transition{navigation:auto}' +
+      ':root .site-header,:root .bh{view-transition-name:site-header}' +
+      ':root .site-nav a[aria-current="page"]::after,:root .bh-nav a[aria-current="page"]::after,:root .site-tabs [aria-current="page"]>.active-bar{view-transition-name:site-tab-line}' +
+      '::view-transition{pointer-events:none}' +
+      '::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.18s;animation-timing-function:ease-out}' +
+      '::view-transition-old(root){animation-duration:.08s}' +               // the old page first, so the two texts don't overlap
+      '::view-transition-new(root){animation-duration:.16s;animation-delay:.05s}' +
+      '::view-transition-group(site-header){z-index:1}' +
+      '::view-transition-group(site-tab-line){z-index:2;animation-duration:.24s;animation-timing-function:cubic-bezier(.3,.7,.2,1)}' +
+    '}',
     // Christmas: snowy hills along the bottom (pages scroll clear of them; the Model builder stops above them)
     ':root[data-scheme="christmas"]{--xmas-h:clamp(84px,9.4vw,150px)}',
     ':root[data-scheme="christmas"]:has(.bld){--xmas-h:clamp(64px,6.2vw,104px)}',   // the Model builder keeps more room
@@ -220,7 +239,7 @@
 
   function addButton() {
     var nav = document.querySelector('.site-nav, .site-tabs, .bh-nav');
-    if (!nav || document.body.classList.contains('embed')) return;   // a page shown inside a lesson has no header
+    if (button || !nav || EMBED || document.body.classList.contains('embed')) return;   // a page shown inside a lesson has no header
     button = el('button', {
       type: 'button', class: 'theme-toggle', 'aria-label': 'Colours', title: 'Colours',
       'aria-haspopup': 'dialog', 'aria-expanded': 'false'
@@ -230,9 +249,20 @@
       if (menu && !menu.hidden) close(true); else open();
     });
     nav.insertAdjacentElement('afterend', button);
+    document.dispatchEvent(new Event('headerready'));   // js/account.js puts its button after this one
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addButton);
-  else addButton();
+  // As soon as the tabs are parsed, before they are first drawn: added later, the button would push them aside.
+  var EMBED = /[?&]embed=1(&|$)/.test(location.search);
+  if (document.querySelector('.site-nav, .site-tabs, .bh-nav') || document.readyState !== 'loading') addButton();
+  else {
+    var watch = new MutationObserver(function () {
+      if (!document.querySelector('.site-nav, .site-tabs, .bh-nav')) return;
+      watch.disconnect();
+      addButton();
+    });
+    watch.observe(root, { childList: true, subtree: true });
+    document.addEventListener('DOMContentLoaded', function () { watch.disconnect(); addButton(); });
+  }
 
   /* ------------------------------------------------------------ Christmas: the scene and the snow */
 

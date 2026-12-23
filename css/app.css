@@ -98,8 +98,9 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 .nav-link { color: var(--muted); text-decoration: none; }
 .nav-link:hover { color: var(--ink-2); }
 
-/* Seven tabs: a little tighter than Tailwind's px-3 and gap-1, so they sit together without crowding. */
-.site-tabs { gap: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* Tighter than Tailwind's px-3 and gap-1, and exactly as on the other pages, so the tabs stay put from page to page. */
+nav.site-tabs { gap: 0; }
+.site-tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .site-tabs::-webkit-scrollbar { display: none; }
 .site-tabs > .tab-btn,
 .site-tabs > .nav-link { padding: 0 10px; font-size: 0.84rem; }

@@ -607,12 +607,29 @@
     return svg;
   }
 
-  // Signed in: the initials, for the menu. Nobody signed in: Sign in. Signed in without a profile yet: nothing.
+  // Until it is known who is signed in: a picture of the button, as this browser last knew it, so the tabs beside it
+  // are drawn where they will stay.
+  var soon = null;
+  function holdPlace() {
+    var toggle = document.querySelector('.theme-toggle');
+    if (soon || button || !toggle) return;
+    var m = null;
+    try { m = JSON.parse(localStorage.getItem(ME) || 'null'); } catch (e) { /* none, or unreadable */ }
+    var name = m && m.profile && m.profile.full_name;
+    soon = el('span', { class: 'acct-soon', 'aria-hidden': 'true' },
+      typeof name === 'string' && name ? el('span', { class: 'acct-initials', text: initials(name) }) : personIcon());
+    toggle.insertAdjacentElement('afterend', soon);
+  }
+  if (document.querySelector('.theme-toggle')) holdPlace();
+  else document.addEventListener('headerready', holdPlace);
+
+  // Signed in: the initials, for the menu. Nobody signed in: Sign in. Signed in without a profile yet: its place only.
   function addHeaderButton() {
     var kind = state.profile ? 'account' : state.user ? '' : 'signin';
     if (button && button.getAttribute('data-kind') === kind) return;
     if (button) removeHeaderButton();
-    if (!kind) return;
+    if (!kind) { holdPlace(); return; }
+    if (soon) { soon.remove(); soon = null; }
     var after = document.querySelector('.theme-toggle') || document.querySelector('.site-nav, .site-tabs, .bh-nav');
     if (!after) {
       // signed in before the header was parsed (a slow script above it): once the page is all there

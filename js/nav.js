@@ -18,11 +18,18 @@
     var current = nav.querySelector('[aria-current="page"]');
     width = nav.clientWidth;
     if (current && nav.scrollWidth > nav.clientWidth) {
-      var over = current.getBoundingClientRect().right - nav.getBoundingClientRect().right;
-      if (over > -36) nav.scrollLeft += over + 36;
+      var tab = current.getBoundingClientRect(), box = nav.getBoundingClientRect();
+      if (tab.right - box.right > -36) nav.scrollLeft += tab.right - box.right + 36;
+      else if (tab.left - box.left < 36) nav.scrollLeft += tab.left - box.left - 36;
     }
     edges();
   }
+  // scrolled as it was on the page before, so the tabs stay where they were tapped
+  var KEY = 'prep.nav.x';
+  try { nav.scrollLeft = Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { /* storage blocked: from the start */ }
+  window.addEventListener('pagehide', function () {
+    try { sessionStorage.setItem(KEY, String(Math.round(nav.scrollLeft))); } catch (e) { /* not important */ }
+  });
   nav.addEventListener('scroll', edges, { passive: true });
   window.addEventListener('resize', function () { if (nav.clientWidth !== width) reveal(); else edges(); });
   reveal();
