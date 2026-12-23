@@ -30,6 +30,11 @@ function chain(...specs) {
   return { nodes, edges: nodes.slice(1).map((n, i) => ({ id: uid('e'), from: nodes[i].id, to: n.id })) };
 }
 const input = (shape) => ['Input', { match: false, shape }];
+// A graph from nodes and wires by name: graph({ a: ['Input'], b: ['ReLU'] }, [['a', 'b']]). Wires into Add keep their order.
+function graph(nodes, wires) {
+  const made = Object.fromEntries(Object.entries(nodes).map(([k, [t, p]]) => [k, node(t, p)]));
+  return { nodes: Object.values(made), edges: wires.map(([a, b]) => ({ id: uid('e'), from: made[a].id, to: made[b].id })) };
+}
 const defaults = { optimizer: 'adam', lr: 0.001, batchSize: 64, epochs: 5, limit: 0, earlyStop: false, patience: 3, loss: 'ce', smoothing: 0, gamma: 2, margin: 1 };
 const settings = (over) => Object.assign({}, defaults, over);
 
@@ -37,6 +42,7 @@ export const KINDS = [
   { id: 'fix', label: 'Fix this model', note: 'Something is wrong. Find it, fix it, and train it to the target.' },
   { id: 'budget', label: 'Accuracy on a budget', note: 'Reach the accuracy with fewer parameters than the limit.' },
   { id: 'shape', label: 'Shape puzzles', note: 'Work out the sizes. Checked at once, with no training.' },
+  { id: 'code', label: 'Write the code', note: 'Read a description, as a paper would give it, and write the PyTorch in the Code tab. Checked against the model it describes.' },
 ];
 
 export const CHALLENGES = [
@@ -235,6 +241,189 @@ export const CHALLENGES = [
     rules: [{ t: 'input', shape: [3, 32, 32] }, { t: 'add' }, { t: 'complete' }, { t: 'output', shape: [10] }],
     hints: ['Turn Shape checking on and compare the two shapes going into Add.', 'One path halves the size and doubles the channels. The skip path has to do the same.', 'ResNet puts a 1×1 Conv2d with stride 2 on the skip path.'],
     solution: 'The branch gives (32, 16, 16) but the skip path gives (16, 32, 32). Add a Conv2d(32, kernel 1, stride 2) on the skip path: a “projection shortcut”, as in ResNet. Making the branch keep 16 channels and stride 1 also works.',
+  },
+
+  /* ------------------------------------------------------------- write the code */
+  // start(): only the Input, so the workspace doesn't give the answer away; answer(): the model the description gives.
+  {
+    id: 'code-mlp', kind: 'code', level: 'Starter', title: 'An MLP with dropout',
+    brief: 'Write this model for MNIST as an nn.Sequential.',
+    description: [
+      'Flatten each 1×28×28 image to 784 numbers.',
+      'A hidden layer of 256 units with ReLU, then dropout with p = 0.2.',
+      'A hidden layer of 128 units with ReLU, then dropout with p = 0.2.',
+      'A linear layer to the 10 classes (no softmax: the loss applies it).',
+    ],
+    dataset: 'mnist', start: () => chain(['Input']),
+    answer: () => chain(['Input'], ['Flatten'], ['Linear', { out_features: 256 }], ['ReLU'], ['Dropout', { p: 0.2 }],
+      ['Linear', { out_features: 128 }], ['ReLU'], ['Dropout', { p: 0.2 }], ['Linear', { out_features: 10 }]),
+    rules: [],
+    hints: ['nn.Linear needs the number of features coming in as well as going out: the first one is nn.Linear(784, 256).', 'nn.Dropout(0.2) goes after each ReLU.'],
+    solution: 'nn.Sequential(nn.Flatten(), nn.Linear(784, 256), nn.ReLU(), nn.Dropout(0.2), nn.Linear(256, 128), nn.ReLU(), nn.Dropout(0.2), nn.Linear(128, 10)).',
+  },
+  {
+    id: 'code-lenet', kind: 'code', level: 'Starter', title: 'LeNet-5, from the paper',
+    brief: 'Write LeCun et al.’s LeNet-5 (1998), with today’s ReLU and max pooling, for MNIST.',
+    description: [
+      'C1: 6 filters of 5×5 with padding 2 (so 28×28 stays 28×28), then ReLU.',
+      'S2: 2×2 max pooling.',
+      'C3: 16 filters of 5×5, no padding, then ReLU.',
+      'S4: 2×2 max pooling.',
+      'Flatten, then fully connected layers of 120 and 84 units, each with ReLU, and 10 outputs.',
+    ],
+    dataset: 'mnist', start: () => chain(['Input']),
+    answer: () => chain(['Input'], ['Conv2d', { out_channels: 6, kernel_size: 5, padding: 2 }], ['ReLU'], ['MaxPool2d', { kernel_size: 2 }],
+      ['Conv2d', { out_channels: 16, kernel_size: 5, padding: 0 }], ['ReLU'], ['MaxPool2d', { kernel_size: 2 }], ['Flatten'],
+      ['Linear', { out_features: 120 }], ['ReLU'], ['Linear', { out_features: 84 }], ['ReLU'], ['Linear', { out_features: 10 }]),
+    rules: [],
+    hints: ['After C3 and S4 the image is 16×5×5. How many numbers is that after Flatten?', 'The first fully connected layer is nn.Linear(16 * 5 * 5, 120).'],
+    solution: 'Conv2d(1, 6, 5, padding=2), ReLU, MaxPool2d(2), Conv2d(6, 16, 5), ReLU, MaxPool2d(2), Flatten, Linear(400, 120), ReLU, Linear(120, 84), ReLU, Linear(84, 10).',
+  },
+  {
+    id: 'code-vgg', kind: 'code', level: 'Medium', title: 'Two VGG stages',
+    brief: 'Write a small VGG-style network for CIFAR-10.',
+    description: [
+      'Stage 1: two 3×3 convolutions with 32 filters and padding 1, each followed by ReLU, then 2×2 max pooling.',
+      'Stage 2: the same with 64 filters.',
+      'Flatten, then one linear layer to the 10 classes.',
+    ],
+    dataset: 'cifar10', start: () => chain(['Input']),
+    answer: () => chain(['Input'],
+      ['Conv2d', { out_channels: 32, kernel_size: 3, padding: 1 }], ['ReLU'], ['Conv2d', { out_channels: 32, kernel_size: 3, padding: 1 }], ['ReLU'], ['MaxPool2d', { kernel_size: 2 }],
+      ['Conv2d', { out_channels: 64, kernel_size: 3, padding: 1 }], ['ReLU'], ['Conv2d', { out_channels: 64, kernel_size: 3, padding: 1 }], ['ReLU'], ['MaxPool2d', { kernel_size: 2 }],
+      ['Flatten'], ['Linear', { out_features: 10 }]),
+    rules: [],
+    hints: ['CIFAR-10 images are 3×32×32: the first convolution is nn.Conv2d(3, 32, 3, padding=1).', 'Two poolings halve 32 twice: the last image is 64×8×8.'],
+    solution: 'Conv2d(3, 32, 3, padding=1), ReLU, Conv2d(32, 32, 3, padding=1), ReLU, MaxPool2d(2), the same with 64, Flatten, Linear(64 * 8 * 8, 10).',
+  },
+  {
+    id: 'code-resnet-stem', kind: 'code', level: 'Medium', title: 'The ResNet stem',
+    brief: 'Write the first layers of ResNet (He et al., 2015), then a classifier, for CIFAR-10.',
+    description: [
+      'A 7×7 convolution with 64 filters, stride 2, padding 3 and no bias (BatchNorm comes next and has its own shift).',
+      'Batch normalization, then ReLU.',
+      '3×3 max pooling with stride 2 and padding 1.',
+      'Global average pooling to 1×1 (nn.AdaptiveAvgPool2d), flatten, and a linear layer to the 10 classes.',
+    ],
+    dataset: 'cifar10', start: () => chain(['Input']),
+    answer: () => chain(['Input'], ['Conv2d', { out_channels: 64, kernel_size: 7, stride: 2, padding: 3, bias: false }], ['BatchNorm'], ['ReLU'],
+      ['MaxPool2d', { kernel_size: 3, stride: 2, padding: 1 }], ['AdaptiveAvgPool2d'], ['Flatten'], ['Linear', { out_features: 10 }]),
+    rules: [],
+    hints: ['nn.Conv2d(3, 64, kernel_size=7, stride=2, padding=3, bias=False).', 'For images the batch norm is nn.BatchNorm2d(64).'],
+    solution: 'Conv2d(3, 64, 7, stride=2, padding=3, bias=False), BatchNorm2d(64), ReLU, MaxPool2d(3, stride=2, padding=1), AdaptiveAvgPool2d(1), Flatten, Linear(64, 10).',
+  },
+  {
+    id: 'code-residual', kind: 'code', level: 'Hard', title: 'A residual block, as a class',
+    brief: 'Write an nn.Module whose forward adds a shortcut, for CIFAR-10.',
+    description: [
+      'Stem: a 3×3 convolution from 3 to 32 channels with padding 1, BatchNorm, ReLU. Call its output x.',
+      'Block: 3×3 convolution 32 → 32 with padding 1 and no bias, BatchNorm, ReLU, another such convolution, BatchNorm.',
+      'Add x to the block’s output (the shortcut), then ReLU.',
+      'Global average pooling to 1×1, flatten, and a linear layer to the 10 classes.',
+    ],
+    dataset: 'cifar10', start: () => chain(['Input']),
+    answer: () => graph({
+      i: ['Input'], c0: ['Conv2d', { out_channels: 32, kernel_size: 3, padding: 1 }], b0: ['BatchNorm'], r0: ['ReLU'],
+      c1: ['Conv2d', { out_channels: 32, kernel_size: 3, padding: 1, bias: false }], b1: ['BatchNorm'], r1: ['ReLU'],
+      c2: ['Conv2d', { out_channels: 32, kernel_size: 3, padding: 1, bias: false }], b2: ['BatchNorm'],
+      add: ['Add'], r2: ['ReLU'], gap: ['AdaptiveAvgPool2d'], f: ['Flatten'], fc: ['Linear', { out_features: 10 }],
+    }, [['i', 'c0'], ['c0', 'b0'], ['b0', 'r0'], ['r0', 'c1'], ['c1', 'b1'], ['b1', 'r1'], ['r1', 'c2'], ['c2', 'b2'],
+      ['b2', 'add'], ['r0', 'add'], ['add', 'r2'], ['r2', 'gap'], ['gap', 'f'], ['f', 'fc']]),
+    rules: [],
+    starter: `import torch
+import torch.nn as nn
+
+
+class Net(nn.Module):
+    def __init__(self):
+        super().__init__()
+        # the layers
+
+    def forward(self, x):
+        # the stem, the block with its shortcut, the classifier
+        return x
+
+
+model = Net()
+`,
+    hints: ['In forward: x = self.stem(x), then out = self.block(x), then out = torch.relu(out + x).', 'Make the layers in __init__ (self.conv1 = nn.Conv2d(32, 32, 3, padding=1, bias=False), …) and use them in forward.'],
+    solution: 'The shortcut is just a + in forward: out = self.bn2(self.conv2(torch.relu(self.bn1(self.conv1(x))))); out = torch.relu(out + x). It works because the block keeps the shape 32×32×32.',
+  },
+  {
+    id: 'code-autoencoder', kind: 'code', level: 'Hard', title: 'A convolutional autoencoder',
+    brief: 'Write an autoencoder for MNIST: down to a small code and back up to a 1×28×28 image.',
+    description: [
+      'Encoder: a 3×3 convolution with 16 filters, stride 2 and padding 1, ReLU (now 16×14×14); then the same with 32 filters, ReLU (now 32×7×7).',
+      'Decoder: a 3×3 transposed convolution to 16 channels with stride 2, padding 1 and output_padding 1, ReLU (back to 16×14×14); then one to 1 channel, the same way, and a Sigmoid (1×28×28, values from 0 to 1).',
+    ],
+    dataset: 'mnist', start: () => chain(['Input']),
+    answer: () => chain(['Input'], ['Conv2d', { out_channels: 16, kernel_size: 3, stride: 2, padding: 1 }], ['ReLU'],
+      ['Conv2d', { out_channels: 32, kernel_size: 3, stride: 2, padding: 1 }], ['ReLU'],
+      ['ConvTranspose2d', { out_channels: 16, kernel_size: 3, stride: 2, padding: 1, output_padding: 1 }], ['ReLU'],
+      ['ConvTranspose2d', { out_channels: 1, kernel_size: 3, stride: 2, padding: 1, output_padding: 1 }], ['Sigmoid']),
+    rules: [],
+    hints: ['nn.ConvTranspose2d(32, 16, 3, stride=2, padding=1, output_padding=1) turns 7×7 into 14×14.', 'The output size of a transposed convolution is (H − 1)·stride − 2·padding + kernel + output_padding.'],
+    solution: 'Conv2d(1, 16, 3, 2, 1), ReLU, Conv2d(16, 32, 3, 2, 1), ReLU, ConvTranspose2d(32, 16, 3, 2, 1, output_padding=1), ReLU, ConvTranspose2d(16, 1, 3, 2, 1, output_padding=1), Sigmoid.',
+  },
+  {
+    id: 'code-training-loop', kind: 'code', level: 'Medium', title: 'The whole training loop',
+    brief: 'Write the model and a complete, correct training loop for MNIST. The Code tab checks the loop for the classic mistakes.',
+    description: [
+      'Model: Flatten, Linear to 128 with ReLU, Dropout(0.2), Linear to 10.',
+      'An Adam optimizer (made once) and nn.CrossEntropyLoss.',
+      'For each epoch: model.train(); for each (x, y) in train_loader: clear the gradients, forward, loss, backward, step.',
+      'After each epoch: model.eval(), and under torch.no_grad() count the correct predictions on test_loader with argmax over the classes.',
+    ],
+    needsLoop: true,
+    dataset: 'mnist', start: () => chain(['Input']),
+    answer: () => chain(['Input'], ['Flatten'], ['Linear', { out_features: 128 }], ['ReLU'], ['Dropout', { p: 0.2 }], ['Linear', { out_features: 10 }]),
+    rules: [],
+    starter: `import torch
+import torch.nn as nn
+
+model = nn.Sequential(
+    # the layers
+)
+
+# the optimizer and the loss
+
+# train_loader and test_loader give batches (x, y)
+for epoch in range(5):
+    # train on every batch, then evaluate
+    pass
+`,
+    hints: ['Inside the batch loop the order is optimizer.zero_grad(), loss = loss_fn(model(x), y), loss.backward(), optimizer.step().',
+      'Evaluation leaves Dropout on unless you call model.eval(), and then the next epoch needs model.train() again.'],
+    solution: 'optimizer.zero_grad() → forward → loss → loss.backward() → optimizer.step() for every batch; then model.eval() and torch.no_grad() for the test set, counting (model(x).argmax(dim=1) == y).sum().item(); model.train() at the start of the next epoch.',
+    answerCode: `import torch
+import torch.nn as nn
+
+model = nn.Sequential(
+    nn.Flatten(),
+    nn.Linear(784, 128),
+    nn.ReLU(),
+    nn.Dropout(0.2),
+    nn.Linear(128, 10),
+)
+
+optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+loss_fn = nn.CrossEntropyLoss()
+
+for epoch in range(5):
+    model.train()
+    for x, y in train_loader:
+        optimizer.zero_grad()
+        loss = loss_fn(model(x), y)
+        loss.backward()
+        optimizer.step()
+
+    model.eval()
+    correct = 0
+    with torch.no_grad():
+        for x, y in test_loader:
+            correct += (model(x).argmax(dim=1) == y).sum().item()
+    print(epoch, correct / len(test_loader.dataset))
+`,
   },
 ];
 

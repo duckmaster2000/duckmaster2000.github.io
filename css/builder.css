@@ -726,6 +726,9 @@ h1, h2, h3, p { margin: 0; }
 .check-head { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; margin-bottom: 8px; }
 .check-head.ok { color: var(--ok); }
 .check-head.err { color: var(--danger); }
+.code-brief { margin: 8px 0 10px; padding-left: 18px; font-size: 0.84rem; line-height: 1.5; color: var(--ink-2); }
+.code-brief li { margin: 3px 0; }
+.chal-body .code-brief { margin: 4px 0 8px; font-size: 0.8rem; }
 .check-item { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.86rem; line-height: 1.45; }
 .check-icon { flex: none; width: 16px; text-align: center; font-weight: 700; }
 .check-item.ok .check-icon { color: var(--ok); }

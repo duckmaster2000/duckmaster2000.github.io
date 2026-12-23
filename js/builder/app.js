@@ -10,6 +10,7 @@ import { analyze, tidy, uid, incoming, outgoing, createsCycle, expandCustom } fr
 import { toPyTorch } from './codegen.js';
 import { TEMPLATES } from './templates.js';
 import { readCode, compareModels } from './pycheck.js';
+import { lintTraining } from './trainlint.js';
 import { CHALLENGES, CHALLENGE, KINDS, checkRules } from './challenges.js';
 import { toTrainingScript } from './scriptgen.js';
 import { BUILT_IN, loadBuiltIn, imagesFromFiles, parseCsv, tableFromCsv, drawSample, batchX } from './data.js';
@@ -2513,13 +2514,27 @@ model = nn.Sequential(
 let practiceCode = STARTER_CODE;
 let lastCheck = null;   // { result, compare } from the last Check
 
+// A "Write the code" challenge keeps its own code (CODE_STORE + '.' + its id); the usual code waits meanwhile.
+const codeChallenge = () => { const ch = state.challenge && CHALLENGE[state.challenge]; return ch && ch.kind === 'code' ? ch : null; };
+const codeKey = () => { const ch = codeChallenge(); return ch ? CODE_STORE + '.' + ch.id : CODE_STORE; };
+const starterFor = (ch) => (ch && ch.starter) || STARTER_CODE;
+let codeResult = null;   // the active code challenge: { runs, same, loopOk } from its last Check
 function loadPracticeCode() {
-  try { const c = localStorage.getItem(CODE_STORE); if (typeof c === 'string') practiceCode = c; } catch (e) { /* use the starter */ }
+  practiceCode = starterFor(codeChallenge());
+  try { const c = localStorage.getItem(codeKey()); if (typeof c === 'string') practiceCode = c; } catch (e) { /* use the starter */ }
 }
 let codeSaveTimer = 0;
 function savePracticeCode() {
   clearTimeout(codeSaveTimer);
-  codeSaveTimer = setTimeout(() => { try { localStorage.setItem(CODE_STORE, practiceCode); } catch (e) { /* ignore */ } }, 300);
+  const key = codeKey();
+  const code = practiceCode;
+  codeSaveTimer = setTimeout(() => { try { localStorage.setItem(key, code); } catch (e) { /* ignore */ } }, 300);
+}
+function flushPracticeCode() {
+  if (!codeSaveTimer) return;
+  clearTimeout(codeSaveTimer);
+  codeSaveTimer = 0;
+  try { localStorage.setItem(codeKey(), practiceCode); } catch (e) { /* ignore */ }
 }
 
 function renderCodePane() {
@@ -2571,17 +2586,24 @@ function renderCodePane() {
     ? el('p', { class: 'callout' }, 'For a real test, switch Shape checking off first, so the blocks don\u2019t give the sizes away. ',
       el('button', { type: 'button', class: 'link-btn', text: 'Switch it off', onclick: () => $('#shapes-btn').click() }))
     : null;
+  const cch = codeChallenge();
   fill(pane,
-    el('h2', { class: 'p-title', text: 'Write the code' }),
-    el('p', { class: 'p-help', id: 'code-help', text: 'Write the PyTorch code for the model in the workspace, then check it. Sizes such as in_features are checked against what really arrives at each layer. Ctrl+Enter checks; Esc then Tab leaves the editor.' }),
-    tip,
+    el('h2', { class: 'p-title', text: cch ? cch.title : 'Write the code' }),
+    cch
+      ? el('div', { class: 'p-help', id: 'code-help' },
+        el('p', { text: cch.brief }),
+        el('ul', { class: 'code-brief' }, cch.description.map((d) => el('li', { text: d }))),
+        el('p', { text: 'Checked against the model this describes' + (cch.needsLoop ? ', and the training loop for the classic mistakes' : '') + '. Ctrl+Enter checks.' }))
+      : el('p', { class: 'p-help', id: 'code-help', text: 'Write the PyTorch code for the model in the workspace, then check it. Add a training loop below the model and it gets checked too. Sizes such as in_features are checked against what really arrives at each layer. Ctrl+Enter checks; Esc then Tab leaves the editor.' }),
+    cch ? null : tip,
     el('div', { class: 'editor p-section' }, gutter, area),
     el('div', { class: 'p-row', style: { marginTop: '10px' } },
       el('button', { type: 'button', class: 'btn', text: 'Check', onclick: checkPractice }),
-      el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Show the answer', onclick: () => showCode('model') }),
+      el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Show the answer', onclick: () => (cch ? showAnswerCode(cch) : showCode('model')) }),
       el('button', { type: 'button', class: 'btn-quiet', text: 'Start over', onclick: () => {
-        if (practiceCode !== STARTER_CODE && !confirm('Replace your code with the empty starter?')) return;
-        practiceCode = STARTER_CODE; lastCheck = null; savePracticeCode(); renderCodePane();
+        const start = starterFor(cch);
+        if (practiceCode !== start && !confirm('Replace your code with the empty starter?')) return;
+        practiceCode = start; lastCheck = null; savePracticeCode(); renderCodePane();
       } })),
     el('div', { id: 'code-results', class: 'p-section', 'aria-live': 'polite' }),
   );
@@ -2603,26 +2625,77 @@ function jumpToLine(n) {
   area.scrollTop = Math.max(0, (n - 4) * lh);
 }
 
+// What the training code needs to know about the model: its last layer, and whether eval() changes anything.
+function modelInfo(result) {
+  if (!result || !result.graph || !result.an || !result.an.outputId) return {};
+  const byId = Object.fromEntries(result.graph.nodes.map((n) => [n.id, n]));
+  const last = byId[result.an.outputId];
+  return { lastLayer: last && last.type, hasDropoutOrNorm: result.graph.nodes.some((n) => n.type === 'Dropout' || n.type === 'BatchNorm') };
+}
+
 function checkPractice() {
-  const shape = (an && an.inputId && an.shapes[an.inputId]) || datasetShape();
+  const ch = codeChallenge();
+  const target = ch ? ch.answer() : null;
+  const targetShape = target ? (BUILT_IN.find((d) => d.id === ch.dataset) || {}).shape : null;
+  const shape = targetShape || (an && an.inputId && an.shapes[an.inputId]) || datasetShape();
   const result = readCode(practiceCode, shape);
   let compare = null;
-  const wsReady = an.outputId && !an.order.some((id) => an.status[id] !== 'ok');
-  if (!result.problems.length && result.an && wsReady) {
-    const flat = expandCustom(state.graph);
-    compare = compareModels(result, flat, flat === state.graph ? an : analyze(flat, datasetShape()));
+  let wsReady;
+  if (target) {
+    wsReady = true;
+    if (!result.problems.length && result.an) compare = compareModels(result, target, analyze(target, shape));
+  } else {
+    wsReady = an.outputId && !an.order.some((id) => an.status[id] !== 'ok');
+    if (!result.problems.length && result.an && wsReady) {
+      const flat = expandCustom(state.graph);
+      compare = compareModels(result, flat, flat === state.graph ? an : analyze(flat, datasetShape()));
+    }
   }
-  const lines = result.problems.map((p) => p.line).concat(compare && !compare.same && compare.line ? [compare.line] : []);
-  lastCheck = { result, compare, wsReady, lines };
+  const lint = lintTraining(practiceCode, modelInfo(result));
+  const lines = result.problems.map((p) => p.line).concat(compare && !compare.same && compare.line ? [compare.line] : [],
+    lint.items.filter((i) => i.ok === false && i.line).map((i) => i.line));
+  lastCheck = { result, compare, wsReady, lines, lint };
+  const loopOk = lint.present && !lint.items.some((i) => i.ok === false) && ['backward', 'step', 'Clears', 'eval', 'no_grad'].every((w) => lint.items.some((i) => i.ok && i.text.includes(w)));
   renderCodePane();
+  if (ch) {
+    codeResult = { runs: !result.problems.length && !!result.an, same: !!(compare && compare.same), loopOk };
+    const ok = codeResult.runs && codeResult.same && (!ch.needsLoop || loopOk);
+    renderChallenge();
+    if (ok) {
+      const first = !(loadProgress()[ch.id] || {}).done;
+      markSolved(ch.id);
+      celebrated = null;
+      celebrate(ch, first);
+      renderChallenge();
+    }
+    return;
+  }
   const ok = !result.problems.length && compare && compare.same;
   if (ok) toast('Correct: your code builds the same model.');
+}
+
+// A code challenge's answer: the model's code (or the whole script, when it asks for the training loop too).
+function showAnswerCode(ch) {
+  const shape = (BUILT_IN.find((d) => d.id === ch.dataset) || {}).shape || datasetShape();
+  const g = ch.answer();
+  const code = ch.answerCode || toPyTorch(g, analyze(g, shape), { datasetShape: shape, showShapes: true });
+  $('#code-title').textContent = 'One answer: ' + ch.title;
+  $('#code-note').textContent = 'Other ways of writing the same model are just as right: the check compares the layers, not the text.';
+  $('#code-text').innerHTML = highlight(code);
+  $('#code-text').scrollTop = 0;
+  if (!$('#code-dialog').open) $('#code-dialog').showModal();
+  $('#code-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(code); toast('Copied.'); } catch (e) { toast('Couldn\u2019t copy. Select the text and copy it instead.'); }
+  };
+  $('#code-download').textContent = 'Download answer.py';
+  $('#code-download').onclick = () => download('answer.py', code, 'text/x-python');
 }
 
 function renderCheckResults() {
   const box = $('#code-results');
   if (!box || !lastCheck) return;
-  const { result, compare, wsReady } = lastCheck;
+  const { result, compare, wsReady, lint } = lastCheck;
+  const cch = codeChallenge();
   const item = (kind, text, line) => el('div', { class: 'check-item ' + kind },
     el('span', { class: 'check-icon', 'aria-hidden': 'true', text: kind === 'ok' ? '✓' : kind === 'err' ? '✗' : '•' }),
     el('div', {},
@@ -2637,12 +2710,19 @@ function renderCheckResults() {
     items.push(el('p', { class: 'check-head ' + (compare && compare.same ? 'ok' : compare ? 'err' : ''), text: compare && compare.same ? 'Correct' : compare ? 'Runs, but it\u2019s a different model' : 'Your code runs' }));
     items.push(item('ok', `It runs: ${fmtShape(result.an.shapes[result.an.inputId])} in, ${fmtShape(out)} out, ${fmtInt(result.total)} parameters.`));
     if (!wsReady) items.push(item('note', 'Finish the model in the workspace (no red blocks) to check your code against it.'));
-    else if (compare.same) items.push(item('ok', 'It matches the model in the workspace, layer for layer.'));
-    else items.push(item('err', compare.text, compare.line));
-    if (!compare || !compare.same) {
+    else if (compare.same) items.push(item('ok', cch ? 'It builds the model described, layer for layer.' : 'It matches the model in the workspace, layer for layer.'));
+    else items.push(item('err', cch ? compare.text.replace(/the workspace/g, 'the description') : compare.text, compare.line));
+    if (!cch && (!compare || !compare.same)) {
       items.push(el('div', { class: 'p-row', style: { marginTop: '10px' } },
         el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Put my model in the workspace', onclick: () => useCodeModel(result) })));
     }
+  }
+  if (lint && lint.present) {
+    const bad = lint.items.filter((i) => i.ok === false).length;
+    items.push(el('p', { class: 'check-head ' + (bad ? 'err' : 'ok'), style: { marginTop: '16px' }, text: bad ? `Training loop: ${bad === 1 ? 'one mistake' : `${bad} mistakes`}` : 'Training loop: no mistakes found' }));
+    for (const i of lint.items) items.push(item(i.ok === true ? 'ok' : i.ok === false ? 'err' : 'note', i.text, i.line));
+  } else if (cch && cch.needsLoop) {
+    items.push(item('err', 'There is no training yet: an optimizer, and a loop that calls loss.backward() and optimizer.step().'));
   }
   fill(box, items);
 }
@@ -2805,11 +2885,15 @@ function startChallenge(id) {
   const ch = CHALLENGE[id];
   if (!ch) return;
   if (trainer.running) { toast('Stop training before starting a challenge.'); return; }
+  flushPracticeCode();
   checkpoint();
   state.graph = ch.start();
   state.sel = null;
   state.challenge = id;
   challengeRun = null;
+  codeResult = null;
+  lastCheck = null;
+  loadPracticeCode();
   celebrated = null;
   hintsShown = 0;
   showAnswer = false;
@@ -2832,12 +2916,19 @@ function startChallenge(id) {
   fitView();
   if (state.tab === 'train') renderTrain();
   if (state.tab === 'data') renderData();
+  if (ch.kind === 'code') showTab('code');
+  else if (state.tab === 'code') renderCodePane();
+  if (ch.kind === 'code') { toast(`${ch.title}: write the code in the Code tab. Your own code is kept for later.`); return; }
   toast(ch.kind === 'shape' ? `${ch.title}: shape checking is off for this puzzle. Undo brings back your model.` : `${ch.title}: the model and settings are loaded. Undo brings back your model.`);
 }
 
 function leaveChallenge() {
+  flushPracticeCode();
+  const wasCode = !!codeChallenge();
   state.challenge = null;
   challengeRun = null;
+  codeResult = null;
+  if (wasCode) { lastCheck = null; loadPracticeCode(); if (state.tab === 'code') renderCodePane(); }
   if (puzzleHidShapes) {
     setShowShapes(true);
     puzzleHidShapes = false;
@@ -2849,6 +2940,12 @@ function leaveChallenge() {
 
 // Ticks for the card: the rules, the epoch limit and the accuracy target.
 function challengeChecks(ch) {
+  if (ch.kind === 'code') {
+    const r = codeResult || {};
+    const out = [{ ok: !!r.runs, text: 'Your code runs (Code tab, then Check)' }, { ok: !!r.same, text: 'It builds the model described' }];
+    if (ch.needsLoop) out.push({ ok: !!r.loopOk, text: 'A complete training loop, with no mistakes' });
+    return out;
+  }
   const items = checkRules(ch, state.graph, an, { datasetId: state.datasetId, optimizer: state.train.optimizer, showValues: state.showShapes || ch.kind !== 'shape' });
   if (ch.target) {
     const maxE = ch.target.maxEpochs;
@@ -2872,7 +2969,8 @@ function renderChallenge() {
       if (first) markSolved(ch.id);
       celebrate(ch, first);
     } else if (!solved && celebrated === ch.id) celebrated = null;   // broken again: solving it again celebrates again
-  } else solved = !!(challengeRun && challengeRun.ok);
+  } else if (ch.kind === 'code') solved = items.every((i) => i.ok);
+  else solved = !!(challengeRun && challengeRun.ok);
   const tick = (i) => el('li', { class: i.ok ? 'ok' : 'no' }, el('span', { class: 'chal-tick', 'aria-hidden': 'true', text: i.ok ? '✓' : '○' }), el('span', { text: i.text }));
   let result = null;
   if (ch.target) {
@@ -2891,14 +2989,16 @@ function renderChallenge() {
         el('b', {}, solved ? el('span', { class: 'chal-check on pop', 'aria-label': 'Solved' }, '✓') : null, ch.title)),
       el('button', { type: 'button', class: 'btn-quiet', title: 'Stop this challenge (keeps the model)', 'aria-label': 'Leave the challenge', text: '×', onclick: leaveChallenge })),
     cardOpen ? el('div', { class: 'chal-body' },
-      solved ? el('p', { class: 'chal-solved', text: ch.kind === 'shape' ? 'Solved! All the rules pass.' : `Solved! ${challengeRun.text}` }) : null,
+      solved ? el('p', { class: 'chal-solved', text: ch.kind === 'shape' || ch.kind === 'code' ? 'Solved! All the rules pass.' : `Solved! ${challengeRun.text}` }) : null,
       el('p', { class: 'chal-brief', text: ch.brief }),
+      ch.kind === 'code' ? el('ul', { class: 'code-brief' }, ch.description.map((d) => el('li', { text: d }))) : null,
       el('ul', { class: 'chal-rules' }, items.map(tick), result),
       hints.length ? el('ol', { class: 'chal-hints' }, hints.map((h) => el('li', { text: h }))) : null,
       showAnswer || solved ? el('p', { class: 'chal-answer' }, el('b', { text: solved ? 'How it works: ' : 'One answer: ' }), ch.solution) : null,
       el('div', { class: 'p-row' },
         hintsShown < ch.hints.length && !solved ? el('button', { type: 'button', class: 'btn-quiet bordered', text: `Hint ${hintsShown + 1} of ${ch.hints.length}`, onclick: () => { hintsShown++; renderChallenge(); } }) : null,
         !showAnswer && !solved ? el('button', { type: 'button', class: 'btn-quiet', text: 'Show an answer', onclick: () => { showAnswer = true; renderChallenge(); } }) : null,
+        ch.kind === 'code' && state.tab !== 'code' ? el('button', { type: 'button', class: 'btn-quiet bordered', text: 'Open the Code tab', onclick: () => showTab('code') }) : null,
         el('button', { type: 'button', class: 'btn-quiet', text: 'All challenges', onclick: openChallenges }))) : null);
 }
 
