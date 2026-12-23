@@ -1278,14 +1278,24 @@ function onKey(e) {
 
 /* -------------------------------------------------------------- inspector */
 
+// The line under the chosen tab. It slides there, except the first time and when the window changes.
+let tabLine = null;
+function placeTabLine(slide = true) {
+  const chosen = $('#ptab-' + state.tab);
+  if (!tabLine) { tabLine = el('span', { class: 'tab-line', 'aria-hidden': 'true' }); chosen.parentElement.append(tabLine); slide = false; }
+  const pad = parseFloat(getComputedStyle(chosen).paddingLeft);
+  tabLine.classList.toggle('moves', slide);
+  tabLine.style.width = chosen.offsetWidth - 2 * pad + 'px';
+  tabLine.style.transform = `translateX(${chosen.offsetLeft + pad}px)`;
+}
+
 function showTab(tab) {
   state.tab = tab;
   for (const t of ['block', 'code', 'data', 'train']) {
     $('#ptab-' + t).setAttribute('aria-selected', String(t === tab));
     $('#pane-' + t).hidden = t !== tab;
   }
-  // The code editor needs room, so the panel gets wider on that tab.
-  $('#app').classList.toggle('wide-panel', tab === 'code');
+  placeTabLine();
   if (tab === 'block') renderInspector();
   if (tab === 'code') renderCodePane();
   if (tab === 'data') { renderData(); ensureDataset().catch(() => {}); renderData(); }
@@ -3151,7 +3161,7 @@ function init() {
   w.addEventListener('scroll', () => { w.scrollTop = 0; w.scrollLeft = 0; });
   w.addEventListener('dblclick', (e) => { if (!e.target.closest('.node')) fitView(); });
   document.addEventListener('keydown', onKey);
-  window.addEventListener('resize', () => { if (state.tab === 'train') drawCharts(); });
+  window.addEventListener('resize', () => { placeTabLine(false); if (state.tab === 'train') drawCharts(); });
   // the light / dark button (js/theme.js): charts are drawn, so draw them again in the new colours
   window.addEventListener('themechange', () => { if (state.tab === 'train') { renderTrainResults(); renderHistory(); } });
 

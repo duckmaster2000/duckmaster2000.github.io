@@ -1053,6 +1053,15 @@ not be fixed. This file stays in the repository; the website build leaves it out
     editor and the regression projects. All 12 solutions pass on it and the known mistakes are still caught. The
     rules ("outside the layers, only change dtype or shape, sum, and round") are now checked while `forward` runs.
     Tried in Chrome only. Test: torch_page_test (new).
+124. **Tabs that stay put, and smoother changes (asked for):** The site's tabs are at the same place on every page and
+    from the first moment a page is drawn. Before, the palette and account buttons arrived after them and pushed
+    them aside on each page load, Lessons spaced them wider, and coding problems had a wider header. A page with a
+    scrollbar no longer moves them, and a phone's tab strip stays where it was scrolled. In the Model builder, the
+    Block, Code, Data and Train tabs no longer jump when Code is opened: its panel has one width for all four
+    (up to 440px; Code had up to 520px), with the labels over the content and the toolbar's line level with theirs.
+    The line under the current tab slides to the next one, and pages and panels fade; browsers without page
+    transitions just open the page, and "reduce motion" turns it all off. Tests: tabs on every frame, tabs at seven
+    widths, panel_test (new).
 
 ## Ideas for bigger or visible changes (not made)
 

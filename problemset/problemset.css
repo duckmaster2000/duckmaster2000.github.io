@@ -548,7 +548,6 @@ input[type="search"] { padding: 6px 10px; }
 
 /* the statement on the left, the editor on the right, both in view */
 .code-page main,
-.code-page .header-row,
 .code-page .site-footer div { max-width: 1440px; }
 .pp-code {
   grid-template-columns: minmax(0, 11fr) minmax(0, 12fr);
