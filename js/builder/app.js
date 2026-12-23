@@ -1278,6 +1278,14 @@ function onKey(e) {
 
 /* -------------------------------------------------------------- inspector */
 
+// The tab that was open when the page was left is open again next time.
+const TAB_STORE = 'prep.builder.tab';
+function lastTab() {
+  let tab = null;
+  try { tab = localStorage.getItem(TAB_STORE); } catch (e) { /* storage blocked */ }
+  return ['block', 'code', 'data', 'train'].includes(tab) ? tab : 'block';
+}
+
 // The line under the chosen tab. It slides there, except the first time and when the window changes.
 let tabLine = null;
 function placeTabLine(slide = true) {
@@ -1291,6 +1299,7 @@ function placeTabLine(slide = true) {
 
 function showTab(tab) {
   state.tab = tab;
+  try { localStorage.setItem(TAB_STORE, tab); } catch (e) { /* it opens on Block next time */ }
   for (const t of ['block', 'code', 'data', 'train']) {
     $('#ptab-' + t).setAttribute('aria-selected', String(t === tab));
     $('#pane-' + t).hidden = t !== tab;
@@ -3169,7 +3178,7 @@ function init() {
   changed(true);
   renderChallenge();
   if (hadSaved) applyView(); else requestAnimationFrame(fitView);
-  showTab('block');
+  showTab(lastTab());
 }
 
 init();

@@ -24,6 +24,7 @@ import {
 } from './problems.js';
 import { FREE, makeIde, fillSamples, fillSolution, solutionBox } from './ide.js';
 import { editorHTML, wireEditor, readEditor, slugOf } from './editor.js';
+import { wireCodingForm } from './coding-form.js';
 import { BRANCH, findTeacher as askForTeacher, changeLecture as commitLecture } from './teacher.js';
 
 const $ = id => document.getElementById(id);
@@ -31,6 +32,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const WS_KEY = 'prep.problemset.v1';
 const UI_KEY = 'prep.problemset.ui';
 const LIST_KEY = 'prep.problemset.list';   // the list a problem page was opened from: its Back, Previous and Next
+const DRAFT_KEY = 'prep.problemset.draft'; // a coding problem that is being written, until it is saved
 const RELATED = 6;
 const embed = new URLSearchParams(location.search).get('embed') === '1';
 
@@ -181,9 +183,6 @@ function nav(search) {
   render();
   window.scrollTo(0, 0);
 }
-
-// Coding problems have no place in a mock test (test.js leaves them out).
-const testable = list => list.filter(p => !isCoding(p));
 
 function testLink(ids, title) {
   const q = new URLSearchParams({ set: ids.join(','), title });
@@ -381,7 +380,7 @@ function folderView(ref) {
       `${kind === 'shared' && canRemove(folder) ? `<button type="button" class="btn-quiet" data-act="remove-shared" data-ref="${esc(ref)}">Take down</button>` : ''}
       ${editable ? `<button type="button" class="btn-quiet" data-act="folder-dialog" data-ref="${esc(ref)}">Rename or delete</button>
       <button type="button" class="btn-quiet bordered" data-act="add" data-ref="${esc(ref)}">Add problems</button>` : ''}
-      ${testable(list).length ? `<a class="btn-quiet bordered" href="${esc(testLink(testable(list).map(p => p.id), folder.name))}">Test yourself</a>` : ''}`)}
+      ${list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), folder.name))}">Test yourself</a>` : ''}`)}
     ${list.length ? probTable(list, { ref, editable }) : `<p class="ps-quiet">${editable ? 'Empty. Use “Add problems”.' : 'This folder is empty.'}</p>`}`;
 }
 
@@ -418,7 +417,7 @@ function allView(q) {
   const ids = list.map(p => p.id);
   listShown = { title, ids };
   return `${titleRow(esc(title), list.length === all.length ? esc(countLine(ids)) : `${list.length} of ${all.length} problems`,
-      `<a class="btn-quiet bordered" id="test-these" href="${esc(testLink(testable(list).map(p => p.id), title === 'All problems' ? 'Practice test' : title))}"${testable(list).length ? '' : ' hidden'}>Test yourself on these</a>`)}
+      `<a class="btn-quiet bordered" id="test-these" href="${esc(testLink(list.map(p => p.id), title === 'All problems' ? 'Practice test' : title))}"${list.length ? '' : ' hidden'}>Test yourself on these</a>`)}
     <form class="filters" id="filters" role="search">
       <input type="search" name="q" value="${esc(q.get('q') || '')}" placeholder="Search by name, text or number" aria-label="Search problems">
       <select name="round" aria-label="Round"><option value="">Every round</option>${Object.entries(ROUNDS).map(([k, v]) => `<option value="${k}"${k === q.get('round') ? ' selected' : ''}>${v}</option>`).join('')}</select>
@@ -442,8 +441,8 @@ function applyFilters() {
   saveList();
   $('results').innerHTML = list.length ? probTable(list) : '<p class="ps-quiet">No problem matches. Try fewer filters.</p>';
   $('shown-count').textContent = list.length === total ? countLine(list.map(p => p.id)) : `${list.length} of ${total} problems`;
-  $('test-these').hidden = !testable(list).length;
-  $('test-these').href = testLink(testable(list).map(p => p.id), title === 'All problems' ? 'Practice test' : title);
+  $('test-these').hidden = !list.length;
+  $('test-these').href = testLink(list.map(p => p.id), title === 'All problems' ? 'Practice test' : title);
   document.querySelector('.folder-title').textContent = title;
   document.title = `${title} · Problemset`;
 }
@@ -503,7 +502,7 @@ function setView(q) {
   listShown = { title, ids: list.map(p => p.id) };
   const leftOut = missing ? `<p class="ps-quiet">${missing === 1 ? 'One problem of this list is' : `${missing} problems of this list are`} no longer in the bank and ${missing === 1 ? 'is' : 'are'} left out.</p>` : '';
   return `${titleRow(esc(title), esc(countLine(list.map(p => p.id))),
-      testable(list).length ? `<a class="btn-quiet bordered" href="${esc(testLink(testable(list).map(p => p.id), title))}">Test yourself</a>` : '')}
+      list.length ? `<a class="btn-quiet bordered" href="${esc(testLink(list.map(p => p.id), title))}">Test yourself</a>` : '')}
     ${list.length ? probTable(list) + leftOut : '<p class="ps-quiet">None of these problems are in the bank any more.</p>'}`;
 }
 
@@ -1239,11 +1238,65 @@ async function removeFromLecture(id, slug, button) {
 // ------------------------------------------------------------------------------------------ editing
 // The problem editor, in the dialog.  into: {folder, kind} to add a new problem to; toBank: save it to the
 // bank (else in this browser); choose: let a teacher pick between the two.
+// A coding problem takes a while to write: what is written is kept in this browser until it is saved.
+function readDraft() {
+  let d = null;
+  try { d = JSON.parse(store.get(DRAFT_KEY) || 'null'); } catch { /* damaged */ }
+  const text = v => (typeof v === 'string' ? v : '');
+  const src = d && d.code && d.code.sources;
+  if (!src || !['starter', 'solution', 'checks'].every(k => typeof src[k] === 'string')) return null;
+  return {
+    title: text(d.title), statement: text(d.statement), explanation: text(d.explanation), type: 'program', answer: {},
+    topics: Array.isArray(d.topics) ? d.topics.filter(t => typeof t === 'string') : [],
+    hints: Array.isArray(d.hints) ? d.hints.filter(t => typeof t === 'string') : [],
+    difficulty: Object.hasOwn(LEVELS, d.difficulty) ? Number(d.difficulty) : 2,
+    round: Object.hasOwn(ROUNDS, d.round) ? Number(d.round) : 1,
+    source: 'hand-written', status: 'approved',
+    code: { packages: ['numpy'], seconds: Number(d.code.seconds) || 10, sources: { ...src, samples: '' } },
+  };
+}
+const dropDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch { /* off */ } };
+
+// The files of a published coding problem: as they are in the repository now, which can be newer than the website.
+async function codeInRepo(p) {
+  const files = await teacher.gh.files(BRANCH);
+  const [starter, solution, checks] = await Promise.all(['starter.py', 'solution.py', 'checks.py'].map(name => {
+    const f = files.find(x => x.path === `problems/code/${p.id}/${name}`);
+    if (!f) throw new Error(`${name} is not in the repository.`);
+    return teacher.gh.text(f.sha);
+  }));
+  return { starter, solution, checks };
+}
+
 function mountEditor(box, base, { into = null, toBank = false, choose = false } = {}) {
-  box.innerHTML = editorHTML(base, { topics: allTopics(allProblems()), bank: toBank, canChooseBank: choose })
+  const draft = base ? null : readDraft();
+  box.innerHTML = (draft ? '<p class="help draft-line">Your unfinished coding problem is back. <button type="button" class="linkish" id="new-draft">Start a new one instead</button></p>' : '')
+    + editorHTML(base || draft, { topics: allTopics(allProblems()), bank: toBank, canChooseBank: choose, fresh: !base })
     + (base && (isMine(base.id) || teacher) ? `<div class="danger-zone"><button type="button" class="btn-quiet danger" id="delete-problem">${isMine(base.id) ? 'Delete this problem' : 'Delete from the bank'}</button></div>` : '');
   const form = box.querySelector('form');
   wireEditor(form);
+  let keeping = 0;
+  const keepDraft = () => {
+    clearTimeout(keeping);
+    if (base || !box.isConnected || form.querySelector('[name="type"]').value !== 'program') return;
+    const val = n => form.querySelector(`[name="${n}"]`).value;
+    const r = coding.read();
+    if (!r.sources) return;
+    store.set(DRAFT_KEY, JSON.stringify({ title: val('title'), statement: val('statement'), explanation: val('explanation'), topics: val('topics').split(',').map(t => t.trim()).filter(Boolean),
+      hints: val('hints').split('\n').filter(t => t.trim()), difficulty: (form.querySelector('[name="difficulty"]:checked') || {}).value, round: (form.querySelector('[name="round"]:checked') || {}).value,
+      code: { seconds: r.code ? r.code.seconds : 10, sources: r.sources } }));
+  };
+  const written = () => { clearTimeout(keeping); keeping = setTimeout(keepDraft, 500); };
+  const coding = form.querySelector('.code-form') ? wireCodingForm(form, base || draft, { load: teacher ? codeInRepo : null, changed: written }) : null;
+  if (coding) {
+    const type = form.querySelector('[name="type"]');
+    coding.show(type.value === 'program');
+    type.addEventListener('change', () => coding.show(type.value === 'program'));
+    if (!base) form.addEventListener('input', written);
+    $('dialog').addEventListener('close', () => { coding.close(); clearTimeout(keeping); }, { once: true });
+  }
+  const again = box.querySelector('#new-draft');
+  if (again) again.addEventListener('click', () => { dropDraft(); clearTimeout(keeping); coding.close(); mountEditor(box, base, { into, toBank, choose }); });
   const msg = form.querySelector('.editor-msg');
   const say = (text, kind = 'bad') => { msg.textContent = text; msg.className = `message ${kind} editor-msg`; msg.hidden = !text; };
   form.querySelector('[data-edit="cancel"]').addEventListener('click', closeDialog);
@@ -1255,9 +1308,26 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
       if (inBank) return uniqueId(s, new Set([...bank.keys()]));
       return `my-${s.slice(0, 60)}-${Math.random().toString(36).slice(2, 6)}`;
     };
-    const { problem: read, bank: saveToBank, error } = readEditor(form, base, idFor);
-    if (error) { say(error); return; }
     const save = form.querySelector('button[type="submit"]');
+    if (save.disabled) return;
+    let code = null, files = null;         // a coding problem's code; the files to publish, when they changed
+    if (coding && form.querySelector('[name="type"]').value === 'program') {
+      code = base && base.code;
+      const words = readEditor(form, base, idFor, { ...(coding.read().code || code || { packages: ['numpy'] }), sources: { starter: '', solution: '', checks: '', samples: '' } });
+      if (words.error) { say(words.error); return; }        // before the tests are run, which can take a while
+      if (!base || coding.touched() || words.bank !== !!(base && !isMine(base.id))) {
+        save.disabled = true;
+        say('Trying the solution on the tests…', '');
+        const good = await coding.tryIt();
+        save.disabled = false;
+        if (!box.isConnected || !$('dialog').open) return;
+        if (!good || good.error) { say(good ? `Not saved. ${good.error}` : 'Not saved, because the tests were stopped.'); return; }
+        code = { ...good.code, sources: good.sources };
+        files = good.sources;
+      }
+    }
+    const { problem: read, bank: saveToBank, error } = readEditor(form, base, idFor, code);
+    if (error) { say(error); return; }
     // A problem new to the bank must not take the address or number of one published since this page's
     // bank.json was built: that commit would overwrite the other problem's file.
     let newer = [];
@@ -1285,7 +1355,9 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
       save.disabled = true;
       say('Publishing…', '');
       try {
-        await teacher.gh.commit(BRANCH, new Map([[`problems/${problem.id}.json`, `${JSON.stringify(problem, null, 2)}\n`]]),
+        const { sources, ...rest } = problem.code || {};      // the code goes into files of its own
+        await teacher.gh.commit(BRANCH, new Map([[`problems/${problem.id}.json`, `${JSON.stringify(problem.code ? { ...problem, code: rest } : problem, null, 2)}\n`],
+          ...(files ? [['starter.py', files.starter], ['solution.py', files.solution], ['checks.py', files.checks], ['samples.json', files.samples]].map(([name, text]) => [`problems/code/${problem.id}/${name}`, text]) : [])]),
           `${base && !isMine(base.id) ? 'Change' : 'Add'} problem ${problem.number}: ${problem.title}`);
       } catch (err) {
         say(err.message);
@@ -1296,6 +1368,10 @@ function mountEditor(box, base, { into = null, toBank = false, choose = false } 
       if (base && isMine(base.id)) replaceMine(base.id, problem.id);
     } else {
       ws.mine[problem.id] = problem;
+    }
+    if (files) {
+      if (!base) dropDraft();
+      if (ide && ide.id === problem.id) { ide.close(); ide = null; }      // its page shows the new starter code
     }
     cards.delete(problem.id);
     if (into && !into.folder.problems.includes(problem.id)) {
@@ -1369,7 +1445,8 @@ async function deleteProblem(p, button, say) {
   if (button.dataset.sure !== '1') { button.dataset.sure = '1'; button.textContent = 'Delete it for everyone? Click again'; return; }
   button.disabled = true;
   try {
-    await teacher.gh.commit(BRANCH, new Map([[`problems/${p.id}.json`, null]]), `Delete problem ${p.number}: ${p.title}`);
+    const code = isCoding(p) ? (await teacher.gh.files(BRANCH)).map(f => f.path).filter(f => f.startsWith(`problems/code/${p.id}/`)) : [];
+    await teacher.gh.commit(BRANCH, new Map([`problems/${p.id}.json`, ...code].map(f => [f, null])), `Delete problem ${p.number}: ${p.title}`);
   } catch (err) {
     say(err.message);
     button.disabled = false;

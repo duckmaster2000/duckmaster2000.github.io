@@ -4,12 +4,15 @@
 //   test.html?set=<id>,<id>&title=&time=<minutes>   a fixed test; the same link gives a class the same test
 //   ...&print=1 / &print=key           the test on paper, or its answer key
 //
-// While a test runs there are no hints and nothing is checked: answers are marked when it is finished.
+// While a test runs there are no hints and nothing is checked: answers are marked when it is finished. A coding problem
+// has its editor in the test (ide.js), where Run tries the samples; when the test is finished every test is run on its
+// code, and the part of them that passes is the mark.
 
 import {
-  TYPES, LEVELS, ROUNDS, roundOf, MINUTES, loadBank, loadLectures, lectureManifest, allTopics, checkable, isCoding, checkPart,
-  partPlaceholder, markdown, solutionHTML, progress, rng, shuffle, pageHref, keptClassFolders, siteClassFolders,
+  TYPES, LEVELS, ROUNDS, roundOf, MINUTES, minutesFor, loadBank, loadLectures, lectureManifest, allTopics, checkable, isCoding, checkPart,
+  partPlaceholder, markdown, solutionHTML, progress, rng, shuffle, pageHref, keptClassFolders, siteClassFolders, problemError,
 } from './problems.js';
+import { makeIde, fillSamples, fillSolution, fillCode, solutionBox, problemFile, execute, resultHTML } from './ide.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,9 +20,11 @@ const CURRENT = 'prep.test.current';   // the test being taken
 const HISTORY = 'prep.tests.v1';       // finished tests: [{at, title, ids, score, total}]
 const FORM = 'prep.test.form';         // the last choices in the form
 const RECENT_TESTS = 3;                // "no repeats": leave out the problems of the last three tests
+const KINDS = { any: 'Any kind', text: 'Without coding', code: 'Only coding' };
 const WEAK = 0.6;                      // a topic scored under 60% is worth practising
 
-let bank = new Map();
+let published = [];                     // the problems of the bank
+let bank = new Map();                   // those and the ones written in this browser, by id
 let classFolders = [];
 let lectures = [];
 let made = null;                       // the test the form just made: {title, ids, time}
@@ -27,7 +32,7 @@ let run = null;                        // the test being taken (saved as CURRENT
 let tick = 0;
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const minutesOf = ids => ids.reduce((t, id) => t + MINUTES[bank.get(id).difficulty], 0);
+const minutesOf = ids => ids.reduce((t, id) => t + minutesFor(bank.get(id)), 0);
 const clock = ms => {
   const s = Math.max(0, Math.round(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -75,9 +80,14 @@ function savedRun() {
     answers: only(r.answers, fits),
     spent: only(r.spent, v => Number.isFinite(v) && v >= 0),
     marks: only(r.marks, v => [0, 0.5, 1].includes(v)),
+    code: only(r.code, goodCode),
     flagged: Array.isArray(r.flagged) ? r.flagged.filter(x => typeof x === 'string') : [],
   };
 }
+
+// How a coding problem's tests went, as kept: { passed, total, allowed, turn: what came out }
+const goodCode = c => !!c && typeof c === 'object' && Number.isInteger(c.passed) && Number.isInteger(c.total) && c.total > 0 && c.passed >= 0 && c.passed <= c.total
+  && !!c.turn && typeof c.turn === 'object' && Array.isArray(c.turn.done);
 
 // Finished tests, oldest first; anything in the list that isn't one is left out.
 function pastTests() {
@@ -97,6 +107,7 @@ function savedForm() {
     chosen: Array.isArray(f.chosen) ? f.chosen.filter(x => typeof x === 'string') : [],
     by: f.by === 'time' ? 'time' : 'count',
     round: Number.isInteger(f.round) && Object.hasOwn(ROUNDS, f.round) ? f.round : 0,
+    kind: Object.hasOwn(KINDS, f.kind) ? f.kind : 'any',
     count: number(f.count),
     minutes: number(f.minutes),
     min: level(f.min),
@@ -105,6 +116,12 @@ function savedForm() {
     unreviewed: f.unreviewed !== false,
     fresh: f.fresh !== false,
   };
+}
+
+// The problems written in this browser: a test has them when its folder or its address does.
+function ownProblems() {
+  const { mine } = read('prep.problemset.v1', {});
+  return Object.entries(mine && typeof mine === 'object' ? mine : {}).filter(([id, p]) => id.startsWith('my-') && p && !problemError(p, id)).map(([, p]) => p);
 }
 
 function ownFolders() {
@@ -124,17 +141,17 @@ function formView(q) {
   document.title = 'Mock test · Problemset';
   const saved = savedForm();
   const withProblems = lectures.filter(l => (l.problems || []).length);
-  const topics = allTopics([...bank.values()]);
+  const topics = allTopics(published);
   const folders = [...classFolders.map(f => ({ key: `c-${f.id}`, name: f.name, ids: f.problems })),
     ...ownFolders().map(f => ({ key: `m-${f.id}`, name: f.name, ids: f.problems.filter(id => bank.has(id)) }))].filter(f => f.ids.length);
   let cover = saved.cover || (withProblems.length ? 'lectures' : 'topics');
   const chosen = new Set(saved.chosen || []);
   if (q.get('lecture')) { cover = 'lectures'; chosen.clear(); chosen.add(q.get('lecture')); }
   if (q.get('topic')) { cover = 'topics'; chosen.clear(); chosen.add(q.get('topic')); }
-  const topicCount = t => [...bank.values()].filter(p => p.topics.includes(t)).length;
+  const topicCount = t => published.filter(p => p.topics.includes(t)).length;
   const list = (kind, items) => `<div class="choice-list" data-cover="${kind}"${cover === kind ? '' : ' hidden'}>${items.join('') || '<p class="ps-quiet">Nothing here yet.</p>'}</div>`;
   const box = (kind, value, label, n) => `<label class="check"><input type="checkbox" name="${kind}" value="${esc(value)}"${cover === kind && chosen.has(value) ? ' checked' : ''}> ${esc(label)} <small>${n}</small></label>`;
-  const unchecked = [...bank.values()].filter(p => p.status !== 'approved').length;
+  const unchecked = published.filter(p => p.status !== 'approved').length;
   return `<a class="back-link" href="./">← Problemset</a>
     <div class="page-head"><h1>Make a mock test</h1>
       <p>Pick what it covers and how long it is. The test mixes topics, starts easy and gets harder, and leaves out problems you met in your last ${RECENT_TESTS} tests when it can.</p></div>
@@ -150,7 +167,7 @@ function formView(q) {
           ${list('topics', topics.map(t => box('topics', t, t, topicCount(t))))}
           ${list('folders', folders.map(f => box('folders', f.key, f.name, f.ids.length)))}
           <p class="hint-line" data-cover="lectures"${cover === 'lectures' ? '' : ' hidden'}>A lecture brings its own problems first, then related ones from the bank.</p>
-          <p class="hint-line" data-cover="all"${cover === 'all' ? '' : ' hidden'}>Any of the ${bank.size} problems in the bank, without the coding problems.</p>
+          <p class="hint-line" data-cover="all"${cover === 'all' ? '' : ' hidden'}>Any of the ${published.length} problems in the bank.</p>
         </div>
       </fieldset>
       <fieldset>
@@ -159,7 +176,14 @@ function formView(q) {
           <label class="check"><input type="radio" name="by" value="count"${saved.by !== 'time' ? ' checked' : ''}> <input type="number" name="count" min="1" max="60" value="${esc(saved.count || 10)}" aria-label="Number of problems"> problems</label>
           <label class="check"><input type="radio" name="by" value="time"${saved.by === 'time' ? ' checked' : ''}> <input type="number" name="minutes" min="5" max="300" step="5" value="${esc(saved.minutes || 45)}" aria-label="Minutes"> minutes</label>
         </div>
-        <p class="hint-line">By time, the test is filled to fit, at ${Object.entries(MINUTES).map(([k, m]) => `${m} min`).join(', ')} a problem from warm-up to very hard, and the clock counts down.</p>
+        <p class="hint-line">By time, the test is filled to fit, at ${Object.entries(MINUTES).map(([k, m]) => `${m} min`).join(', ')} a problem from warm-up to very hard and three times as long for a coding problem, and the clock counts down.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Kind of problem</legend>
+        <div class="segmented" role="radiogroup" aria-label="Kind of problem">
+          ${Object.entries(KINDS).map(([k, t]) => `<label><input type="radio" name="kind" value="${k}"${k === (saved.kind || 'any') ? ' checked' : ''}><span>${t}</span></label>`).join('')}
+        </div>
+        <p class="hint-line">A coding problem has its editor in the test. Its tests run when you finish, and each one that passes counts.</p>
       </fieldset>
       <fieldset>
         <legend>Round</legend>
@@ -179,7 +203,7 @@ function formView(q) {
         <legend>Style</legend>
         <div style="display:grid;gap:8px">
           <label class="check"><input type="checkbox" name="olympiad"${saved.olympiad ? ' checked' : ''}> Olympiad style: no warm-ups, only answers the site can mark, and a time limit</label>
-          <label class="check"><input type="checkbox" name="unreviewed"${saved.unreviewed === false ? '' : ' checked'}> Include problems whose answers a teacher has not checked yet${unchecked ? ` <small>(${unchecked} of ${bank.size})</small>` : ''}</label>
+          <label class="check"><input type="checkbox" name="unreviewed"${saved.unreviewed === false ? '' : ' checked'}> Include problems whose answers a teacher has not checked yet${unchecked ? ` <small>(${unchecked} of ${published.length})</small>` : ''}</label>
           <label class="check"><input type="checkbox" name="fresh"${saved.fresh === false ? '' : ' checked'}> Leave out problems from my last ${RECENT_TESTS} tests</label>
         </div>
       </fieldset>
@@ -203,6 +227,7 @@ function readForm() {
     count: Math.max(1, Math.min(60, Math.round(Number(f.count.value)) || 10)),
     minutes: Math.max(5, Math.min(300, Math.round(Number(f.minutes.value)) || 45)),
     round: Number((f.querySelector('input[name="round"]:checked') || {}).value) || 0,
+    kind: (f.querySelector('input[name="kind"]:checked') || {}).value || 'any',
     min, max,
     olympiad: f.olympiad.checked,
     unreviewed: f.unreviewed.checked,
@@ -217,7 +242,8 @@ function pool(v) {
   const ok = p => p.difficulty >= v.min && p.difficulty <= v.max
     && (!v.round || roundOf(p) === v.round)
     && (v.unreviewed || p.status === 'approved')
-    && (!v.olympiad || (checkable(p) && p.difficulty >= 2));
+    && (v.kind === 'any' || isCoding(p) === (v.kind === 'code'))
+    && (!v.olympiad || ((checkable(p) || isCoding(p)) && p.difficulty >= 2));
   const out = new Map();
   const add = (p, group, rank) => { if (p && ok(p) && !out.has(p.id)) out.set(p.id, { p, group, rank }); };
   if (v.cover === 'lectures') {
@@ -225,12 +251,12 @@ function pool(v) {
     const attached = chosen.flatMap(l => (l.problems || []).map(x => bank.get(x.id)).filter(Boolean));
     for (const p of attached) add(p, p.topics[0], 0);
     const topics = new Set(attached.flatMap(p => p.topics));
-    for (const p of bank.values()) {
+    for (const p of published) {
       const shared = p.topics.find(t => topics.has(t));
       if (shared) add(p, shared, 1);
     }
   } else if (v.cover === 'topics') {
-    for (const p of bank.values()) {
+    for (const p of published) {
       const t = p.topics.find(x => v.chosen.includes(x));
       if (t) add(p, t, 0);
     }
@@ -238,7 +264,7 @@ function pool(v) {
     const folders = [...classFolders.map(f => ({ key: `c-${f.id}`, ids: f.problems })), ...ownFolders().map(f => ({ key: `m-${f.id}`, ids: f.problems }))];
     for (const f of folders.filter(x => v.chosen.includes(x.key))) for (const id of f.ids) add(bank.get(id), bank.get(id) && bank.get(id).topics[0], 0);
   } else {
-    for (const p of bank.values()) add(p, p.topics[0], 0);
+    for (const p of published) add(p, p.topics[0], 0);
   }
   return [...out.values()];
 }
@@ -262,11 +288,11 @@ function pick(candidates, { count, minutes, recent = new Set(), seed = Date.now(
     for (const g of turns) {
       if (chosen.length >= limit) break;
       const list = groups.get(g);
-      const k = list.findIndex(c => MINUTES[c.p.difficulty] <= budget);
+      const k = list.findIndex(c => minutesFor(c.p) <= budget);
       if (k < 0) continue;
       const [c] = list.splice(k, 1);
       chosen.push(c);
-      budget -= MINUTES[c.p.difficulty];
+      budget -= minutesFor(c.p);
       progressMade = true;
     }
   }
@@ -302,7 +328,7 @@ function make() {
   }
   const candidates = pool(v);
   if (!candidates.length) {
-    say('No problem fits these choices. Choose another round, widen the difficulty, or include problems whose answers are not checked yet.');
+    say('No problem fits these choices. Choose another round or kind, widen the difficulty, or include problems whose answers are not checked yet.');
     $('made').innerHTML = '';
     return;
   }
@@ -333,7 +359,7 @@ function previewHTML(t, note = '') {
       <h2>${esc(t.title)}</h2>
       <p class="facts">${plural(t.ids.length, 'problem')} · ${t.time ? `${t.time} min time limit` : `about ${est} min, no time limit`} · ${esc([...topics.keys()].slice(0, 6).join(', '))}${topics.size > 6 ? ` and ${topics.size - 6} more topics` : ''}</p>
       ${note ? `<p class="message">${esc(note)}</p>` : ''}
-      <ol>${t.ids.map(id => { const p = bank.get(id); return `<li>${esc(p.title)} <span>${p.number ? `${p.number} · ` : ''}${esc(ROUNDS[roundOf(p)])} · ${esc(LEVELS[p.difficulty])}</span></li>`; }).join('')}</ol>
+      <ol>${t.ids.map(id => { const p = bank.get(id); return `<li>${esc(p.title)} <span>${p.number ? `${p.number} · ` : ''}${esc(ROUNDS[roundOf(p)])} · ${esc(LEVELS[p.difficulty])}${isCoding(p) ? ' · Coding' : ''}</span></li>`; }).join('')}</ol>
       <div class="row">
         <button type="button" class="btn" data-act="start">${same ? 'Continue the test' : 'Start the test'}</button>
         ${same ? '<button type="button" class="btn-quiet bordered" data-act="restart">Start again</button>' : ''}
@@ -353,11 +379,12 @@ const keyOf = t => `${t.title}|${t.time}|${t.ids.join(',')}`;
 
 // --------------------------------------------------------------------------------------- taking it
 function start(t, fresh) {
+  stopMarking();
   const saved = savedRun();
   if (!fresh && saved && !saved.finished && saved.key === keyOf(t)) {
     run = saved;
   } else {
-    run = { key: keyOf(t), title: t.title, ids: t.ids, time: t.time, started: Date.now(), answers: {}, spent: {}, flagged: [], current: 0, shownAt: Date.now(), finished: 0, marks: {} };
+    run = { key: keyOf(t), title: t.title, ids: t.ids, time: t.time, started: Date.now(), answers: {}, spent: {}, flagged: [], current: 0, shownAt: Date.now(), finished: 0, marks: {}, code: {} };
   }
   run.shownAt = Date.now();
   write(CURRENT, run);
@@ -372,6 +399,7 @@ function start(t, fresh) {
 function save() {
   if (!run) return;
   if (!run.finished) {
+    if (ide) ide.save();
     const id = run.ids[run.current];
     run.spent[id] = (run.spent[id] || 0) + (Date.now() - run.shownAt);
     run.shownAt = Date.now();
@@ -417,7 +445,8 @@ function runHTML() {
   const n = run.ids.length;
   const a = run.answers[id];
   const parts = p.answer.parts || [];
-  const inputs = parts.length ? parts.map((part, k) => {
+  const coding = isCoding(p);
+  const inputs = coding ? '' : parts.length ? parts.map((part, k) => {
     const v = (a || [])[k] ?? '';
     if (part.kind === 'choice') {
       return `<fieldset class="part part-choice"><legend>${esc(part.label)}</legend>
@@ -437,9 +466,12 @@ function runHTML() {
     <nav class="squares" aria-label="Problems">${run.ids.map((x, k) => `<button type="button" data-act="go" data-k="${k}" class="${answered(x) ? 'answered' : ''}${run.flagged.includes(x) ? ' flagged' : ''}"${k === run.current ? ' aria-current="true"' : ''} aria-label="Problem ${k + 1}${answered(x) ? ', answered' : ''}${run.flagged.includes(x) ? ', flagged' : ''}">${k + 1}</button>`).join('')}</nav>
     <section class="test-q" aria-labelledby="q-title">
       <h2 id="q-title" tabindex="-1">${run.current + 1}. ${esc(p.title)}</h2>
-      <div class="prob-facts">${esc(ROUNDS[roundOf(p)])}<span class="sep">·</span><span class="level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span><span class="sep">·</span>${esc(TYPES[p.type])}<span class="sep">·</span>about ${MINUTES[p.difficulty]} min</div>
-      <div class="md statement">${markdown(p.statement)}</div>
-      <form class="answer" id="answer" autocomplete="off">${inputs}</form>
+      <div class="prob-facts">${esc(ROUNDS[roundOf(p)])}<span class="sep">·</span><span class="level l${p.difficulty}">${esc(LEVELS[p.difficulty])}</span><span class="sep">·</span>${esc(TYPES[p.type])}<span class="sep">·</span>about ${minutesFor(p)} min</div>
+      ${coding ? `<div class="pp pp-code">
+        <div class="pp-main"><div class="md statement">${markdown(p.statement)}</div><div class="samples" data-samples="${esc(id)}"></div></div>
+        <div data-ide-for="${esc(id)}"></div>
+      </div>` : `<div class="md statement">${markdown(p.statement)}</div>
+      <form class="answer" id="answer" autocomplete="off">${inputs}</form>`}
       <div class="test-nav">
         <button type="button" class="btn-quiet bordered" data-act="go" data-k="${run.current - 1}"${run.current === 0 ? ' disabled' : ''}>← Previous</button>
         <button type="button" class="btn-quiet" data-act="flag" aria-pressed="${flagged}">${flagged ? 'Flagged' : 'Flag to come back to'}</button>
@@ -459,7 +491,31 @@ function go(k) {
   window.scrollTo(0, 0);
 }
 
+// The editor of the coding problem on screen. It stays the same one when the page is drawn again (a flag), and its code
+// is this test's answer: the code kept for the problem's own page is another.
+let ide = null;
+function placeIde() {
+  const place = document.querySelector('[data-ide-for]');
+  const id = place ? place.dataset.ideFor : null;
+  if (ide && ide.id !== id) { ide.close(); ide = null; }
+  if (!place) return;
+  if (!ide) {
+    const mine = run;
+    ide = makeIde(bank.get(id), { exam: {
+      get: () => (typeof mine.answers[id] === 'string' ? mine.answers[id] : ''),
+      set(code) {
+        if (mine.finished || run !== mine) return;
+        if (code) mine.answers[id] = code; else delete mine.answers[id];
+        noted(id);
+      },
+    } });
+  }
+  place.replaceWith(ide.el);
+  ide.measure();
+}
+
 function finish(timeUp) {
+  save();
   const unanswered = run.ids.filter(id => !answered(id)).length;
   const button = document.querySelector('.test-bar [data-act="finish"]');
   if (!timeUp && unanswered && button && button.dataset.sure !== '1') {
@@ -469,6 +525,7 @@ function finish(timeUp) {
     msg.hidden = false;
     return;
   }
+  if (ide) { ide.close(); ide = null; }
   save();
   run.finished = Date.now();
   run.timeUp = !!timeUp;
@@ -480,18 +537,23 @@ function finish(timeUp) {
   write(HISTORY, hist.slice(-30));
   for (const id of run.ids) {
     const r = result(id);
-    if (r.auto) progress.set(id, r.got === 1 ? 'solved' : 'tried');
+    if (r.auto && r.got !== null) progress.set(id, r.got === 1 ? 'solved' : 'tried');
   }
   draw();
   window.scrollTo(0, 0);
+  markCode();
 }
 
 // ----------------------------------------------------------------------------------------- results
-// {got (0..1, or null while a written answer is unmarked), auto, verdicts}
+// {got (0..1, or null while a written answer is unmarked or the tests haven't run on some code), auto, verdicts}
 function result(id) {
   const p = bank.get(id);
   const parts = p.answer.parts || [];
   const a = run.answers[id];
+  if (isCoding(p)) {
+    const c = run.code[id];
+    return { got: !answered(id) ? 0 : !c ? null : c.allowed ? c.passed / c.total : 0, auto: true, verdicts: [] };
+  }
   if (!parts.length) {
     const m = run.marks[id];
     return { got: m === undefined ? (answered(id) ? null : 0) : m, auto: false, verdicts: [] };
@@ -505,10 +567,84 @@ function score() {
   let unmarked = 0;
   for (const id of run.ids) {
     const r = result(id);
-    if (r.got === null) unmarked++;
-    else got += r.got;
+    if (r.got === null) { if (!r.auto) unmarked++; } else got += r.got;
   }
   return { got: Math.round(got * 100) / 100, unmarked };
+}
+
+// ------------------------------------------------------------------------------------ marking the code
+// Every test of each coding problem with some code, one problem after the other; what is done is kept, so a page that
+// is closed meanwhile carries on when the results are opened again.
+let marking = null;                    // what runs now: { stop() }
+let markNote = '';                     // what the results say about it
+let markFailed = false;
+const unrun = () => (run && run.finished ? run.ids.filter(id => isCoding(bank.get(id)) && answered(id) && !run.code[id]) : []);
+
+function sayMarking(text) {
+  markNote = text;
+  const el = $('marking');
+  if (el) el.textContent = text;
+}
+
+function stopMarking() {
+  if (!marking) return;
+  const m = marking;
+  marking = null;
+  m.stop();
+}
+
+async function markCode() {
+  const mine = run;
+  // those with PyTorch last: they need another Python, which takes a while to start
+  const torch = id => (bank.get(id).code.packages.includes('torch') ? 1 : 0);
+  const todo = unrun().sort((a, b) => torch(a) - torch(b));
+  if (marking || !todo.length) return;
+  let now = null;
+  const me = marking = { stop() { if (now) now.stop(); } };
+  markFailed = false;
+  for (const [k, id] of todo.entries()) {
+    const p = bank.get(id);
+    const say = text => { if (marking === me) sayMarking(`Running the tests on your code${todo.length > 1 ? `, problem ${run.ids.indexOf(id) + 1} (${k + 1} of ${todo.length})` : ''}: ${text}`); };
+    let all = null;
+    // a test that is stopped for taking too long doesn't take the ones after it with it
+    for (let from = 0; ;) {
+      now = execute(p, mine.answers[id], { all: true, from, state: say });
+      const turn = await now.result;
+      if (marking !== me || !turn) return;
+      if (turn.failed) {
+        marking = null;
+        markFailed = true;
+        markNote = `Your code is not marked yet. ${turn.failed}`;
+        refreshResults();
+        return;
+      }
+      if (!all) all = { all: true, ran: turn.ran, slow: turn.slow, done: [], total: turn.tests.length };
+      all.done.push(...turn.done);
+      if (!turn.slow || turn.slow.test === undefined) break;
+      all.done.push({ name: turn.slow.what, ok: false, text: `Stopped after ${turn.slow.seconds} seconds.` });
+      all.slow = null;
+      from = turn.slow.test + 1;
+      if (from >= all.total) break;
+    }
+    const { total, ...turn } = all;
+    const broken = turn.ran ? turn.ran.broken : [];
+    if (turn.ran) turn.ran = { ok: turn.ran.ok, error: turn.ran.error, broken, output: '' };
+    mine.code[id] = { passed: turn.done.filter(t => t.ok).length, total, allowed: !broken.length, turn };
+    write(CURRENT, mine);
+    rescored();
+    progress.set(id, result(id).got === 1 ? 'solved' : 'tried');
+    if (k < todo.length - 1) refreshResults();
+  }
+  marking = null;
+  sayMarking('');
+  refreshResults();
+}
+
+// The score kept in the list of finished tests, after a mark came later.
+function rescored() {
+  const hist = pastTests();
+  const last = hist[hist.length - 1];
+  if (last && last.ids.join() === run.ids.join()) { last.score = score().got; write(HISTORY, hist); }
 }
 
 const nice = x => (Number.isInteger(x) ? String(x) : x.toFixed(2).replace(/0$/, ''));
@@ -575,6 +711,7 @@ function resultsHTML() {
       <span class="of">took ${clock(used)}${run.time ? ` of ${run.time}:00` : ''}</span>
       ${unmarked ? `<span class="message">${plural(unmarked, 'written answer')} still to mark, below.</span>` : ''}
     </div>
+    ${unrun().length ? `<div class="row marking"><p class="message${markFailed ? ' bad' : ''}" id="marking" role="status">${esc(markNote)}</p>${markFailed ? '<button type="button" class="btn-quiet bordered" data-act="mark-code">Try again</button>' : ''}</div>` : ''}
     <h2 class="ps-sub" style="margin-top:0">By topic</h2>
     <table class="res-table">
       <thead><tr><th>Topic</th><th class="num">Problems</th><th>Score</th></tr></thead>
@@ -602,9 +739,13 @@ function reviewItem(id, k) {
   const r = result(id);
   const parts = p.answer.parts || [];
   const a = run.answers[id];
+  const c = isCoding(p) && answered(id) ? run.code[id] : null;
   const got = r.got === null ? '<span class="got">to mark</span>'
-    : `<span class="got ${r.got === 1 ? 'full' : r.got === 0 ? 'none' : ''}">${parts.length > 1 ? `${Math.round(r.got * parts.length)} of ${parts.length}` : r.got === 1 ? 'Right' : r.got === 0.5 ? 'Half' : r.got === 0 ? (answered(id) ? 'Wrong' : 'No answer') : nice(r.got)}</span>`;
-  const yours = parts.length
+    : `<span class="got ${r.got === 1 ? 'full' : r.got === 0 ? 'none' : ''}">${c ? (c.allowed ? `${c.passed} of ${plural(c.total, 'test')}` : 'Not allowed') : parts.length > 1 ? `${Math.round(r.got * parts.length)} of ${parts.length}` : r.got === 1 ? 'Right' : r.got === 0.5 ? 'Half' : r.got === 0 ? (answered(id) ? 'Wrong' : 'No answer') : nice(r.got)}</span>`;
+  const yours = isCoding(p) ? (answered(id)
+    ? `<div class="code-solution your-code"><h3 class="code-h">Your code</h3><div data-code="${esc(id)}"></div></div>${c ? resultHTML(c.turn).html : ''}`
+    : '<p class="code-note your-code">You left the starter code as it was.</p>')
+    : parts.length
     ? `<dl class="yours">${parts.map((part, j) => {
         const v = (a || [])[j];
         const shown = part.kind === 'choice' ? (v === undefined || v === '' ? '' : part.options[Number(v)]) : v;
@@ -613,13 +754,13 @@ function reviewItem(id, k) {
     : `<div class="yours"><dl><div><dt>Your answer</dt><dd><pre>${a && a.trim() ? esc(a) : '<span class="faint">no answer</span>'}</pre></dd></div></dl>
         <div class="self-mark"><span>Compare it with the model answer below. It was</span>
           ${[[1, 'Right'], [0.5, 'Half right'], [0, 'Not right']].map(([v, t]) => `<button type="button" class="btn-quiet bordered" data-act="mark" data-id="${esc(id)}" data-v="${v}" aria-pressed="${run.marks[id] === v}">${t}</button>`).join('')}</div></div>`;
-  return `<li><details${r.got === null ? ' open' : ''}>
+  return `<li><details${r.got === null && !r.auto ? ' open' : ''}>
       <summary><span class="prob-n">${k + 1}</span><span class="prob-title">${esc(p.title)}</span>${got}<span class="t">${clock(run.spent[id] || 0)}</span></summary>
       <div class="inner">
         <div class="md statement">${markdown(p.statement)}</div>
         ${yours}
-        ${solutionHTML(p)}
-        <p class="review-page"><a href="${esc(pageHref(p))}">Open problem ${p.number || ''} on its own page</a></p>
+        ${isCoding(p) ? solutionBox(p) : solutionHTML(p)}
+        <p class="review-page"><a href="${esc(pageHref(p))}">Open ${p.number ? `problem ${p.number}` : 'it'} on its own page</a></p>
       </div>
     </details></li>`;
 }
@@ -639,7 +780,9 @@ function printHTML(t, key) {
         return `<section class="print-q">
           <h2>${k + 1}. ${esc(p.title)}<span>${p.number ? `Problem ${p.number} · ` : ''}${esc(LEVELS[p.difficulty])}</span></h2>
           <div class="md">${markdown(p.statement)}</div>
-          ${key ? `<div class="key">${solutionHTML(p)}</div>`
+          ${isCoding(p) ? (key ? `<div class="key">${solutionBox(p)}</div>`
+              : `<div class="samples" data-samples="${esc(id)}"></div><h3 class="code-h">Starter code</h3><div class="code-solution" data-starter="${esc(id)}"></div><div class="blank"></div>`)
+            : key ? `<div class="key">${solutionHTML(p)}</div>`
             : parts.length ? `<dl class="answers" style="margin-top:14px">${parts.map(part => `<div><dt>${esc(part.label)}</dt><dd>${part.kind === 'choice' ? part.options.map((o, j) => `${String.fromCharCode(65 + j)}. ${esc(o)}`).join('&nbsp;&nbsp; ') : '______________________'}</dd></div>`).join('')}</dl>`
             : '<div class="blank"></div>'}
         </section>`;
@@ -656,7 +799,26 @@ function fixed(q) {
   return { ids, title: (q.get('title') || 'Mock test').slice(0, 120), time, missing: asked.length - ids.length };
 }
 
+// The parts of the page that are made after it is drawn: the editor, samples, and code in colour.
+function fillCoding() {
+  placeIde();
+  const each = (name, f) => document.querySelectorAll(`[data-${name}]`).forEach(box => f(bank.get(box.dataset[name]), box));
+  each('samples', fillSamples);
+  each('solution', fillSolution);
+  each('code', (p, box) => fillCode(run.answers[p.id], box, 'Your code'));
+  each('starter', async (p, box) => {
+    try { await fillCode((await problemFile(p, 'starter.py')).trimEnd(), box, 'Starter code'); } catch { box.innerHTML = '<p class="code-note">The starter code could not be loaded.</p>'; }
+  });
+}
+
 function draw() {
+  drawPage();
+  // a test with a coding problem in it is wide all the way through, so nothing moves from one problem to the next
+  document.body.classList.toggle('code-page', !!run && !run.finished && run.ids.some(id => isCoding(bank.get(id))));
+  fillCoding();
+}
+
+function drawPage() {
   const q = new URLSearchParams(location.search);
   const app = $('app');
   if (run && !run.finished) {
@@ -693,6 +855,7 @@ function refreshResults() {
   const open = [...document.querySelectorAll('.review details')].map(d => d.open);
   const y = window.scrollY;
   $('app').innerHTML = resultsHTML();
+  fillCoding();
   document.querySelectorAll('.review details').forEach((d, k) => { if (open[k] !== undefined) d.open = open[k]; });
   window.scrollTo(0, y);
   moreSectionLinks();
@@ -752,12 +915,15 @@ function wire() {
     else if (act === 'mark') {
       run.marks[b.dataset.id] = Number(b.dataset.v);
       write(CURRENT, run);
-      const hist = pastTests();
-      const last = hist[hist.length - 1];
-      if (last && last.ids.join() === run.ids.join()) { last.score = score().got; write(HISTORY, hist); }
+      rescored();
       progress.set(b.dataset.id, Number(b.dataset.v) === 1 ? 'solved' : 'tried');
       refreshResults();
+    } else if (act === 'mark-code') {
+      sayMarking('');
+      markCode();
+      refreshResults();
     } else if (act === 'retake') {
+      stopMarking();
       const t = { ids: run.ids, title: run.title, time: run.time };
       run = null;
       forget(CURRENT);
@@ -768,6 +934,7 @@ function wire() {
   });
   window.addEventListener('popstate', () => {
     if (run && !run.finished) { history.pushState(null, '', testURL(run)); return; }   // keep the test on screen
+    stopMarking();
     run = null;
     draw();
   });
@@ -782,8 +949,13 @@ function record(el) {
     a[Number(el.dataset.part)] = el.value;
     run.answers[id] = a;
   }
+  noted(id);
+}
+
+// An answer changed: kept, and shown on its square.
+function noted(id) {
   write(CURRENT, run);
-  const sq = document.querySelector(`.squares button[data-k="${run.current}"]`);
+  const sq = document.querySelector(`.squares button[data-k="${run.ids.indexOf(id)}"]`);
   if (sq) sq.classList.toggle('answered', answered(id));
   const finishButtons = document.querySelectorAll('[data-act="finish"][data-sure="1"]');
   if (finishButtons.length) {
@@ -801,9 +973,9 @@ async function main() {
     $('notice').hidden = false;
     return;
   }
-  // A coding problem needs its own page, with the editor and the tests: it can't be in a mock test.
-  bank = new Map(data.problems.filter(p => !isCoding(p)).map(p => [p.id, p]));
-  const known = new Set(bank.keys());
+  published = data.problems;
+  const known = new Set(published.map(p => p.id));
+  bank = new Map([...published, ...ownProblems()].map(p => [p.id, p]));
   classFolders = keptClassFolders(known) || data.folders;
   wire();
   // A test left running (the tab was closed or reloaded) carries on, if this is its address.
@@ -819,6 +991,7 @@ async function main() {
     }
   }
   draw();
+  markCode();
   // The moderators' class folders, when they changed since this browser last saw them; not under someone's hands.
   let touched = false;
   $('app').addEventListener('input', () => { touched = true; }, { once: true });

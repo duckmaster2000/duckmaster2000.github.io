@@ -1062,17 +1062,19 @@ not be fixed. This file stays in the repository; the website build leaves it out
     The line under the current tab slides to the next one, and pages and panels fade; browsers without page
     transitions just open the page, and "reduce motion" turns it all off. Tests: tabs on every frame, tabs at seven
     widths, panel_test (new).
+125. **Coding problems in mock tests, a form to write them, and the Model builder's tab (asked for):** A mock test can
+    have coding problems, with the editor in the test: Run tries the samples, every test runs at the end, and each one
+    that passes counts. They count three times as long as others of the same difficulty, and "Kind of problem" leaves
+    them out or takes only them. The printed test and its answer key have them too. A new problem can be a coding
+    problem: starter code, solution, and tests given as inputs or as Python, tried in the browser before it is saved;
+    an unfinished one is kept. A teacher can also change the code of the bank's problems, and deleting one removes its
+    files. A test made from a folder has the problems written in this browser (it left them out as "no longer in the
+    bank"). The Model builder opens on the tab last used. The Individual tab already started empty (the note
+    about that was out of date). Tests: coding_mock_test, coding_form_test, coding_teacher_test, checks_unit (new).
 
 ## Ideas for bigger or visible changes (not made)
 
-- Coding problems in mock tests: they would need an editor inside the test, a mark for part of the tests passing, and
-  more time per problem. For now a mock test leaves them out and says so.
-- Writing a coding problem in the browser: the Problemset editor changes its text only. A form for the starter,
-  solution and tests, with a "try it" button, would let a teacher add one without the repository.
-- Individual and Teaching start from a copy of the Lessons template (Start here, Neural networks, …), so a new
-  visitor's "My lessons" is the site's own lessons, and + Public could republish them under their username.
-  Starting Individual empty (and Teaching with its own template) would be clearer, but it changes what a first
-  visit shows, so it is left for a decision.
+- Data files in the form for coding problems: a problem that reads a table still needs its files put in the repository.
 
 - Fix the backslash-in-docstring bug in Manim Teaching's `app/lecture_io.py` export (see change 1), then copy
   the fixed file into `manim-teaching/`.

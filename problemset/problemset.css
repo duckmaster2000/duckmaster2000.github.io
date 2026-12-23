@@ -7,7 +7,8 @@ select.plain,
 .filters select,
 .editor select,
 .test-form select,
-.test-form input[type="number"] {
+.test-form input[type="number"],
+.code-form input[type="number"] {
   background: var(--bg-sunken);
   color: var(--ink);
   border: 1px solid var(--line-strong);
@@ -673,6 +674,23 @@ pre.io.err { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); 
 /* a phone zooms in on smaller text when it is typed in */
 @media (pointer: coarse) { :root { --code-size: 16px; } }
 
+/* writing a coding problem (coding-form.js) */
+.code-box { height: 230px; min-width: 0; contain: inline-size; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; resize: vertical; }
+.code-box .cm-editor { height: 100%; }
+.code-form[hidden], .code-parts[hidden] { display: none; }
+.code-form .fn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 8px; font-size: 0.86rem; color: var(--ink-2); }
+.code-form .fn-line select { width: auto; }
+.code-form .tests-python { margin-top: 12px; }
+.code-form .field { min-width: 0; }
+.code-parts { padding-bottom: 20px; }
+.code-form .test-list { margin-bottom: 8px; }
+.code-form .c-inputs { width: 100%; min-height: 0; font-family: var(--mono); font-size: 0.8rem; line-height: 1.5; }
+.code-form .code-rules { margin-top: 14px; }
+.code-form input[type="number"] { width: 7em; }
+.code-form .try-state { margin: 0; flex: 1 1 14em; }
+.code-form .try-results { margin-top: 10px; padding: 4px 14px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.draft-line { margin: 0 0 14px !important; }
+
 /* ---------------------------------------------------------------- dialogs */
 
 .dialog {
@@ -846,7 +864,7 @@ pre.io.err { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); 
 /* the test itself */
 .test-bar {
   position: sticky;
-  top: 64px;
+  top: calc(var(--header-h, 65px) - 1px);
   z-index: 10;
   display: flex;
   flex-wrap: wrap;
@@ -882,6 +900,11 @@ pre.io.err { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); 
 
 .test-q h2 { font-size: 1.2rem; margin-bottom: 4px; }
 .test-q .prob-facts { margin-bottom: 14px; }
+.test-q .ide { top: calc(var(--header-h, 65px) + 62px); height: calc(100vh - 330px); height: calc(100dvh - 330px); min-height: 460px; }
+.marking { margin: 0 0 22px; }
+.marking .message { margin: 0; }
+.your-code { margin-top: 18px; }
+.your-code + .io-label { margin-top: 14px; }
 .test-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); }
 .test-nav .push { margin-left: auto; }
 
@@ -975,7 +998,7 @@ pre.io.err { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); 
 .print-q h2 span { font: 400 0.8rem var(--sans); color: var(--muted); margin-left: 8px; }
 .print-q .blank { margin-top: 14px; height: 7em; border: 1px dashed var(--line-strong); border-radius: var(--radius); }
 .print-q .key { margin-top: 10px; }
-.print-tools { display: flex; gap: 8px; margin-bottom: 18px; }
+.print-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 
 @media print {
   :root {
