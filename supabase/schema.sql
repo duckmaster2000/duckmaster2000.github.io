@@ -20,6 +20,8 @@
 --                   go to site_workspace_history, which only moderators read
 --   individual_workspaces  each person's Individual tab (My lessons, My teaching materials): one row per
 --                   account, read and changed only by its owner
+--   share_links     a copy of one of your Individual folders behind a link (Share): not listed anywhere; anyone
+--                   with the link reads it, through read_share_link(); its owner makes, updates and deletes it
 
 -- ------------------------------------------------------------------ tables
 
@@ -342,3 +344,60 @@ revoke all on public.moderators from anon, authenticated;
 
 grant execute on function public.username_taken(text) to anon, authenticated;
 grant execute on function public.is_moderator() to authenticated;
+
+-- ------------------------------------------------------------------ sharing links (at the end, so it can be run alone)
+
+-- A folder from someone's Individual tab, shared by a link instead of being published. Nobody can list these:
+-- the table has no policy for others, and the link's id (122 random bits) is the only way in, through
+-- read_share_link(). The owner keeps it up to date as they change their folder, and can delete it.
+create table if not exists public.share_links (
+  id         uuid primary key default gen_random_uuid(),
+  space      text not null check (space in ('lessons', 'teaching')),
+  folder     jsonb not null check (jsonb_typeof(folder) = 'object' and octet_length(folder::text) < 2000000),
+  owner      uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  author     text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists share_links_owner on public.share_links (owner);
+
+-- The owner is whoever is signed in, shown by username; at most 200 links each.
+create or replace function public.share_link_author() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    if (select count(*) from public.share_links where owner = auth.uid()) >= 200 then
+      raise exception 'too many sharing links';
+    end if;
+    new.created_at := now();
+  else
+    new.id := old.id;
+    new.created_at := old.created_at;
+  end if;
+  new.owner := auth.uid();
+  new.author := coalesce((select username from public.profiles where id = new.owner), '');
+  new.updated_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists share_link_author on public.share_links;
+create trigger share_link_author before insert or update on public.share_links
+  for each row execute function public.share_link_author();
+
+-- What a link shows, for anyone who has it (with or without an account).
+create or replace function public.read_share_link(link uuid)
+returns table (space text, folder jsonb, author text, updated_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select s.space, s.folder, s.author, s.updated_at from public.share_links s where s.id = link;
+$$;
+
+alter table public.share_links enable row level security;
+drop policy if exists "own sharing links" on public.share_links;
+create policy "own sharing links" on public.share_links
+  for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
+
+revoke all on public.share_links from anon, authenticated;
+grant select, insert, update, delete on public.share_links to authenticated;
+revoke all on function public.read_share_link(uuid) from public;
+grant execute on function public.read_share_link(uuid) to anon, authenticated;
+revoke all on function public.share_link_author() from public, anon, authenticated;

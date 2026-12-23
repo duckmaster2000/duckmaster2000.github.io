@@ -49,6 +49,8 @@
     if (/folder_pictures/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before pictures can be changed for everyone (supabase/README.md).';
     if (/site_workspaces_workspace_check/i.test(m)) return 'This tab is too big to save for everyone (the limit is about 5 MB, and pictures count most).';
     if (/site_workspace/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before changes can reach everyone (supabase/README.md).';
+    if (/share_link/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'Sharing links need the site’s database updated first: run supabase/schema.sql again in Supabase (supabase/README.md).';
+    if (/too many sharing links/i.test(m)) return 'You have 200 sharing links already. Stop sharing some folders first.';
     if (/only moderators can/i.test(m)) return 'Only moderators can change this for everyone.';
     if (/set_shared_picture/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before pictures can be changed for everyone (supabase/README.md).';
     if (/only the person who shared it/i.test(m)) return 'Only the person who shared this folder and the moderators can change its picture.';
@@ -157,6 +159,34 @@
           { onConflict: 'owner' }
         ));
       });
+    },
+    // Sharing links: one of your Individual folders behind a link, listed nowhere. Resolves with the link's id.
+    createLink: function (space, folder) {
+      return needClient().then(function (c) {
+        return result(c.from('share_links').insert({ space: space, folder: folder }).select('id'));
+      }).then(function (rows) {
+        if (!rows || !rows[0]) throw new Error('The link couldn’t be made. Try again.');
+        return rows[0].id;
+      });
+    },
+    // The folder behind your link, made like your folder is now. Fails with gone: true when the link is gone.
+    updateLink: function (id, space, folder) {
+      return needClient().then(function (c) {
+        return result(c.from('share_links').update({ space: space, folder: folder }).eq('id', id).select('id'));
+      }).then(function (rows) {
+        if (!rows || !rows.length) { var e = new Error('That sharing link is gone.'); e.gone = true; throw e; }
+      });
+    },
+    removeLink: function (id) {
+      return needClient().then(function (c) {
+        return result(c.from('share_links').delete().eq('id', id).select('id'));
+      });
+    },
+    // What a link shows, for anyone: { space, folder, author, updated_at }, or null when there's no such link.
+    readLink: function (id) {
+      return needClient(true).then(function (c) {
+        return result(c.rpc('read_share_link', { link: id }));
+      }).then(function (rows) { return Array.isArray(rows) ? rows[0] || null : rows || null; });
     },
     signOut: signOut,
     // the sign-in screen, with a line saying why (optional)

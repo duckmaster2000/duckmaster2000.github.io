@@ -37,6 +37,10 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
   one stays. In the Problemset, class folders change for everyone on **Publish**; writing bank problems and
   attaching problems to lectures still go through the Teacher page's GitHub sign-in. (After updating to this, run
   `schema.sql` again: that adds the table `site_workspaces`. Until then changes wait in the moderator's browser.)
+- **Sharing links.** In the Individual tab, *Share* on a folder makes a link that anyone can open, without an
+  account, in the Lessons tab (My lessons) or the Teaching tab (My teaching materials); it is listed nowhere and
+  follows the folder as it changes. *Stop sharing* deletes it. (After updating to this, run `schema.sql` again:
+  that adds the table `share_links`. Until then, Share says the database needs updating.)
 - A recording uploaded as a file stays in the moderator's browser, so others can't play it: use a link (YouTube).
 - Once a moderator has changed a tab, it shows the copy in the database, not `js/template.js` (or
   `problemset/folders.json`). To go back to those: `delete from public.site_workspaces where space = 'lessons';`

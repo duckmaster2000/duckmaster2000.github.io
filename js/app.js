@@ -63,9 +63,11 @@
     return { emoji: folder.emoji, image: folder.image };
   }
   function sharedIn(key) { return shared.filter(function (f) { return groupOf(f) === key; }); }
-  // Every folder in the order shown: each part's own folders, then its shared ones.
+  // Lessons and Teaching: a folder someone shared with a link (?share=…), shown above the rest. Never saved here.
+  var linked = [];
+  // Every folder in the order shown: a linked folder, then each part's own folders, then its shared ones.
   function allFolders() {
-    return GROUPS.reduce(function (all, g) { return all.concat(groupFolders(g.key), sharedIn(g.key)); }, []);
+    return GROUPS.reduce(function (all, g) { return all.concat(groupFolders(g.key), sharedIn(g.key)); }, linked.slice());
   }
   // Keep ws.folders in the order shown: every Curated folder, then every Public one.
   function orderFolders() {
@@ -328,6 +330,10 @@
         return p && (p.space === 'lessons' || p.space === 'teaching') && typeof p.id === 'string' && /^[0-9a-f-]{36}$/i.test(p.id);
       }).slice(0, 20).map(function (p) { return { space: p.space, id: p.id }; });
       if (published.length) folder.published = published;
+      // Individual: the folder's sharing link (Share), and a fingerprint of what the link last got
+      if (f.shareLink && typeof f.shareLink === 'object' && typeof f.shareLink.id === 'string' && /^[0-9a-f-]{36}$/i.test(f.shareLink.id)) {
+        folder.shareLink = { id: f.shareLink.id, v: typeof f.shareLink.v === 'string' ? f.shareLink.v.slice(0, 16) : '' };
+      }
       // the template folder this one was copied from (its name there), which a picture set for everyone follows
       if (typeof f.origin === 'string' && f.origin.trim()) folder.origin = str(f.origin, 80);
       var source = folder.image && typeof f.imageSource === 'string' && f.imageSource.length <= MAX_IMAGE_SOURCE &&
@@ -498,7 +504,7 @@
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(ws));
       if (wholes) keepWholes(wholes);
-      if (INDIVIDUAL && accountId) queueSync();
+      if (INDIVIDUAL && accountId) { queueSync(); queueLinks(); }
       if (SITE) queueSite();
       return true;
     } catch (e) {
@@ -556,7 +562,7 @@
 
   // fi is the folder's place in ws.folders, or -1 for a shared folder.
   function findItem(itemId) {
-    var folders = ws.folders.concat(shared);
+    var folders = ws.folders.concat(shared, linked);
     for (var fi = 0; fi < folders.length; fi++) {
       var items = folders[fi].items;
       for (var ii = 0; ii < items.length; ii++) {
@@ -569,6 +575,7 @@
   function findFolder(folderId) {
     for (var i = 0; i < ws.folders.length; i++) if (ws.folders[i].id === folderId) return ws.folders[i];
     for (var j = 0; j < shared.length; j++) if (shared[j].id === folderId) return shared[j];
+    for (var k = 0; k < linked.length; k++) if (linked[k].id === folderId) return linked[k];
     return null;
   }
 
@@ -709,16 +716,30 @@
       );
     }
 
+    // A folder opened from a sharing link: on top, with a way to keep a copy.
+    linked.forEach(function (folder) {
+      box.append(el('section', { class: 'folder-group', 'aria-labelledby': 'folder-group-linked' },
+        el('div', { class: 'folder-group-head' },
+          el('h2', { class: 'folder-group-title', id: 'folder-group-linked', text: 'Shared with you' }),
+          el('span', { class: 'folder-group-actions' },
+            el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { copyLinked(folder); } }, 'Save a copy to Individual'))),
+        el('div', { class: 'folder-grid' },
+          el('div', { class: 'folder-card is-shared', 'data-id': folder.id },
+            cardFace(folder, itemCount(folder) + (folder.shared.author ? ' · @' + folder.shared.author : ''))))
+      ));
+    });
+
     GROUPS.forEach(function (group) {
       var folders = groupFolders(group.key);
       var others = sharedIn(group.key);
       var grid = el('div', { class: 'folder-grid', 'data-group': group.key });
       folders.forEach(function (folder, fi) {
-        var count = itemCount(folder);
+        var count = itemCount(folder) + (folder.shareLink ? ' · shared by link' : '');
         grid.append(el('div', { class: 'folder-card', 'data-id': folder.id, 'data-drag': dev },
           cardFace(folder, count),
           dev && el('span', { class: 'tools' },
             toolButton('+', 'Add to “' + folder.name + '”', function () { openItemDialog(null, folder.id); }),
+            INDIVIDUAL && toolButton('Share', 'Share “' + folder.name + '” with a link', function () { openLinkDialog(folder); }),
             toolButton('Edit', 'Rename, move or delete “' + folder.name + '”', function () { openFolderDialog(folder.id); }),
             toolButton('←', 'Move “' + folder.name + '” earlier', function () { moveFolder(folder.id, -1); }, fi === 0),
             toolButton('→', 'Move “' + folder.name + '” later', function () { moveFolder(folder.id, 1); }, fi === folders.length - 1)
@@ -960,6 +981,207 @@
     });
   }
 
+  /* --------------------------------------------------- sharing links (Individual folders, without publishing) */
+
+  // Share: one of your Individual folders behind a link. Anyone with the link sees it in the Lessons tab (My
+  // lessons) or the Teaching tab (My teaching materials), without an account; it is listed nowhere. The link
+  // follows the folder: changes made here reach it a moment later. Stop sharing deletes it.
+  function linkSpace(folder) { return groupOf(folder) === 'public' ? 'teaching' : 'lessons'; }
+  function linkUrl(folder) {
+    var space = linkSpace(folder);
+    return location.origin + location.pathname + '?' + (space === 'teaching' ? 'space=teaching&' : '') + 'share=' + folder.shareLink.id;
+  }
+  // A short fingerprint of what a link shows, so it is only sent again after a change.
+  function fingerprint(text) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16) + ':' + text.length.toString(16);
+  }
+  function linkContent(folder) {
+    var copy = shareable(folder);
+    var text = JSON.stringify({ space: linkSpace(folder), folder: copy.folder });
+    return { folder: copy.folder, dropped: copy.dropped, v: fingerprint(text) };
+  }
+
+  function openLinkDialog(folder) {
+    if (!ACCOUNTS_ON || !ACCOUNT.createLink) { toast('Sharing links need accounts, which aren’t set up on this copy of the site.'); return; }
+    if (!ACCOUNT.user) { if (ACCOUNT.signIn) ACCOUNT.signIn('Sign in to share a folder with a link.'); return; }
+    var error = el('p', { class: 'form-error', role: 'alert', hidden: true });
+    var body = el('div', { class: 'link-body' });
+    var dialog = el('dialog', { class: 'sheet sheet-small share-dialog', 'aria-labelledby': 'link-title' },
+      el('form', { novalidate: true, onsubmit: function (e) { e.preventDefault(); } },
+        el('h2', { class: 'sheet-title', id: 'link-title', text: 'Share “' + folder.name + '”' }),
+        body, error));
+    dialog.addEventListener('close', function () { dialog.remove(); });
+    document.body.append(dialog);
+
+    function fail(err) { error.textContent = err.message || String(err); error.hidden = false; }
+    function render() {
+      error.hidden = true;
+      var content = linkContent(folder);
+      var note = content.dropped
+        ? ' Recordings saved in this browser (' + content.dropped + ') stay out: use a YouTube link for those.' : '';
+      if (!folder.shareLink) {
+        var make = el('button', { type: 'button', class: 'btn', text: 'Create link' });
+        make.addEventListener('click', function () {
+          if (!content.folder.items.length) { fail(new Error('Add something to “' + folder.name + '” first.' + note)); return; }
+          if (storedSize(content.folder) >= MAX_SHARED_BYTES) { fail(new Error('That folder is too big to share (the limit is about 2 MB, and pictures count most).')); return; }
+          make.disabled = true;
+          make.textContent = 'Making the link…';
+          ACCOUNT.createLink(linkSpace(folder), content.folder).then(function (id) {
+            folder.shareLink = { id: String(id), v: content.v };
+            save();
+            renderOutline();
+            render();
+            copyLink(true);
+          }, function (err) { make.disabled = false; make.textContent = 'Create link'; fail(err); });
+        });
+        body.replaceChildren(
+          el('p', { class: 'share-lead', text: 'Anyone with the link can open this folder in the ' + SPACE_NAMES[linkSpace(folder)] +
+            ' tab, without an account, and save a copy. It isn’t listed anywhere, and changes you make to the folder reach the link. You can stop sharing at any time.' + note }),
+          el('div', { class: 'sheet-actions' },
+            el('span', { class: 'spacer' }),
+            el('button', { type: 'button', class: 'btn-quiet', onclick: function () { dialog.close(); } }, 'Cancel'),
+            make));
+        return;
+      }
+      var url = linkUrl(folder);
+      var field = el('input', { type: 'text', class: 'link-field', readonly: true, value: url, 'aria-label': 'Sharing link', onfocus: function (e) { e.target.select(); } });
+      var stop = el('button', { type: 'button', class: 'btn-quiet danger', text: 'Stop sharing' });
+      stop.addEventListener('click', function () {
+        if (!window.confirm('Stop sharing “' + folder.name + '”? The link stops working. Copies people saved stay theirs.')) return;
+        stop.disabled = true;
+        ACCOUNT.removeLink(folder.shareLink.id).then(function () {
+          delete folder.shareLink;
+          save();
+          renderOutline();
+          renderViewer();
+          dialog.close();
+          toast('“' + folder.name + '” isn’t shared any more.');
+        }, function (err) { stop.disabled = false; fail(err); });
+      });
+      body.replaceChildren(
+        el('p', { class: 'share-lead', text: 'Anyone with this link can open the folder, without an account. Changes you make to it reach the link a few seconds later.' + note }),
+        el('div', { class: 'link-row' }, field,
+          el('button', { type: 'button', class: 'btn', onclick: function () { copyLink(false); } }, 'Copy link')),
+        el('div', { class: 'sheet-actions' },
+          stop,
+          el('span', { class: 'spacer' }),
+          el('a', { class: 'btn-quiet', href: url, target: '_blank', rel: 'noopener' }, 'Open it'),
+          el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { dialog.close(); } }, 'Done')));
+    }
+    function copyLink(fresh) {
+      var url = linkUrl(folder);
+      var done = function () { toast(fresh ? 'Link made and copied. Anyone with it can open “' + folder.name + '”.' : 'Link copied.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done, function () { var f = dialog.querySelector('.link-field'); if (f) { f.focus(); f.select(); } });
+      } else {
+        var f = dialog.querySelector('.link-field');
+        if (f) { f.focus(); f.select(); }
+      }
+    }
+    render();
+    dialog.showModal();
+    var first = dialog.querySelector('.link-field, .btn');
+    if (first) first.focus();
+  }
+
+  // Each change in Individual reaches the folders' links a moment after it is saved (only what changed is sent).
+  var linkTimer = null, linkWarned = false;
+  function queueLinks() {
+    if (!ws.folders.some(function (f) { return f.shareLink; })) return;
+    clearTimeout(linkTimer);
+    linkTimer = setTimeout(pushLinks, 2000);
+  }
+  function pushLinks() {
+    linkTimer = null;
+    if (!INDIVIDUAL || !accountId || !ACCOUNT.user || ACCOUNT.user.id !== accountId || !ACCOUNT.updateLink) return;
+    ws.folders.forEach(function (folder) {
+      if (!folder.shareLink) return;
+      var content = linkContent(folder);
+      if (content.v === folder.shareLink.v) return;
+      var link = folder.shareLink;
+      if (storedSize(content.folder) >= MAX_SHARED_BYTES) {
+        if (!linkWarned) toast('“' + folder.name + '” is now too big for its sharing link (about 2 MB), so the link shows it as it was.');
+        linkWarned = true;
+        return;
+      }
+      ACCOUNT.updateLink(link.id, linkSpace(folder), content.folder).then(function () {
+        if (folder.shareLink !== link) return;          // stopped sharing meanwhile
+        link.v = content.v;
+        save();
+      }, function (err) {
+        if (err && err.gone && folder.shareLink === link) {
+          delete folder.shareLink;                       // stopped elsewhere (another device): forget it here too
+          save();
+          renderOutline();
+          return;
+        }
+        if (!linkWarned) toast('The sharing link of “' + folder.name + '” didn’t get your change: ' + err.message + ' It is sent again with your next change.');
+        linkWarned = true;
+      });
+    });
+  }
+
+  // Lessons and Teaching, opened with ?share=<id>: that folder, read only, above the rest.
+  var LINK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function urlParam(name) {
+    try { return new URLSearchParams(location.search).get(name); } catch (e) { return null; }
+  }
+  function folderFromLink(row, id) {
+    if (!row || !row.folder || typeof row.folder !== 'object') return null;
+    var f = normalize({ folders: [Object.assign({}, row.folder, { group: row.space === 'teaching' ? 'public' : 'curated' })] }).folders[0];
+    if (!f) return null;
+    var key = id.replace(/[^\w]/g, '').slice(0, 40);
+    f.id = 'l' + key;
+    f.items.forEach(function (it, i) { it.id = 'l' + key + '-' + i; });
+    f.shared = { link: id, author: typeof row.author === 'string' ? row.author : '' };
+    delete f.shareLink;
+    delete f.published;
+    return f;
+  }
+  function loadLinked() {
+    var id = urlParam('share');
+    if (!SHARED_SPACE || !id) return;
+    if (!LINK_ID.test(id)) { toast('That sharing link isn’t complete. Ask for it again.'); return; }
+    if (!ACCOUNT.configured || !ACCOUNT.readLink) { toast('Sharing links need accounts, which aren’t set up on this copy of the site.'); return; }
+    ACCOUNT.ready.then(function () { return ACCOUNT.readLink(id); }).then(function (row) {
+      var f = folderFromLink(row, id);
+      if (!f) { toast('That sharing link doesn’t work any more: its owner may have stopped sharing the folder.'); return; }
+      linked = [f];
+      // Opened over the cards (a history entry of its own), so ← All folders comes back to this page.
+      if (history.state && history.state.prepFolder === f.id) showFolder(f.id, false);
+      else if (!openId) showFolder(f.id, true);
+      else renderOutline();
+    }, function (err) { toast('Couldn’t open the shared folder: ' + err.message); });
+  }
+
+  // Keep a copy: in the Individual tab, under My lessons or My teaching materials (after signing in, if needed).
+  function copyLinked(folder) {
+    location.href = location.pathname + '?space=individual&copy=' + encodeURIComponent(folder.shared.link);
+  }
+  var copyTaken = false;
+  function takeLinkedCopy() {
+    var id = urlParam('copy');
+    if (!INDIVIDUAL || copyTaken || !id || !LINK_ID.test(id) || !accountId) return;
+    copyTaken = true;
+    var forget = function () {
+      try { history.replaceState(history.state, '', location.pathname + '?space=individual'); } catch (e) { /* asked again on reload: harmless */ }
+    };
+    ACCOUNT.readLink(id).then(function (row) {
+      forget();
+      var f = folderFromLink(row, id);
+      if (!f) { toast('That sharing link doesn’t work any more, so there is nothing to copy.'); return; }
+      delete f.shared;
+      f.id = uid();
+      f.items.forEach(function (it) { it.id = uid(); });
+      ws.folders.push(f);
+      if (!save()) return;
+      showFolder(f.id, false);
+      toast('A copy of “' + f.name + '” is in ' + (groupOf(f) === 'public' ? SPACE.groups.public : SPACE.groups.curated) + '. It’s yours to change.');
+    }, function (err) { forget(); toast('Couldn’t copy the shared folder: ' + err.message); });
+  }
+
   // The shared folders of this tab, as folders of this page (normalize() cleans them like any other). Their ids
   // start with s, so they never meet this browser's own.
   var loading = null, loadAgain = false, loadFailed = false;
@@ -1026,8 +1248,10 @@
       el('div', { class: 'folder-title-row' },
         !pictureOf(folder).image && pictureOf(folder).emoji && el('span', { class: 'folder-title-emoji', 'aria-hidden': 'true', text: pictureOf(folder).emoji }),
         el('h2', { class: 'folder-title', text: folder.name, tabindex: '-1' }),
-        el('span', { class: 'folder-title-count', text: itemCount(folder) + (folder.shared && folder.shared.author ? ' · shared by @' + folder.shared.author : '') }),
+        el('span', { class: 'folder-title-count', text: itemCount(folder) + (folder.shared && folder.shared.author ? ' · shared by @' + folder.shared.author : '') + (folder.shareLink ? ' · shared by link' : '') }),
         el('span', { class: 'folder-actions' },
+          folder.shared && folder.shared.link && el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { copyLinked(folder); } }, 'Save a copy to Individual'),
+          dev && INDIVIDUAL && el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { openLinkDialog(folder); } }, 'Share'),
           dev && el('button', { type: 'button', class: 'btn-quiet', onclick: function () { openFolderDialog(folder.id); } }, 'Rename or delete'),
           dev && el('button', {
             type: 'button', class: 'btn-quiet bordered',
@@ -2655,6 +2879,7 @@
     var before = snapshot();
     ws.folders = ws.folders.filter(function (f) { return f !== folder; });
     delete ui.last[folder.id];
+    if (folder.shareLink && ACCOUNT.removeLink) ACCOUNT.removeLink(folder.shareLink.id).catch(function () { /* it stays, showing the folder as it was */ });
     if (!findItem(ui.selected)) ui.selected = null;
     var kept = saveOrUndo(before);
     if (!kept) return;
@@ -2911,7 +3136,7 @@
   // The account's copy, once signed in. Changes made here that never reached the account win: they are sent.
   function pullIndividual() {
     var id = accountId;
-    ACCOUNT.loadIndividual().then(function (row) {
+    return ACCOUNT.loadIndividual().then(function (row) {
       if (id !== accountId) return;                       // signed out or switched meanwhile
       if (isUnsynced()) { pushIndividual(); return; }
       if (!row || !row.workspace) {
@@ -2925,7 +3150,7 @@
       if (openId && !findFolder(openId)) openId = null;
       ensureSelection();
       renderAll();
-    }).catch(syncProblem);
+    }).catch(syncProblem).then(function () { if (id === accountId) takeLinkedCopy(); });
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushSync(); });
   window.addEventListener('pagehide', flushSync);
@@ -2995,6 +3220,7 @@
     openId = history.state.prepFolder;
   }
   renderAll();
+  loadLinked();
 
   // Signed in (or out), or a folder shared or taken down: fetch the shared folders again.
   if (ACCOUNT.configured && ACCOUNT.on) {

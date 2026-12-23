@@ -377,6 +377,19 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 }
 
 .share-lead { margin: -8px 0 16px; font-size: 0.84rem; line-height: 1.5; color: var(--muted); }
+.link-row { display: flex; gap: 8px; margin-bottom: 18px; }
+.link-field {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: var(--radius, 6px);
+  background: var(--bg-sunken, transparent);
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+.link-field:focus { outline: none; border-color: var(--accent); }
 
 .lessons[hidden] { display: none; }
 
