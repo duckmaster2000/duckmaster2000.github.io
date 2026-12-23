@@ -274,7 +274,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 176px;            /* every card the same size, with a picture or without */
+  height: 196px;            /* every card the same size, with a picture or without */
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--bg-raised);
@@ -326,7 +326,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 76px;
+  height: 96px;
   overflow: hidden;
   border-bottom: 1px solid var(--line);
   border-radius: 13px 13px 0 0;
@@ -356,7 +356,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 176px;
+  height: 196px;
   border: 1px dashed var(--line-strong);
   border-radius: 14px;
   font-size: 0.88rem;
@@ -370,8 +370,8 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 @media (max-width: 639px) {
   .folder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .folder-card,
-  .folder-new { height: 168px; }
-  .folder-card-pic { height: 68px; }
+  .folder-new { height: 186px; }
+  .folder-card-pic { height: 86px; }
   .folder-card-name { padding: 10px 12px 0; font-size: 0.98rem; }
   .folder-card-count { padding: 4px 12px 12px; }
 }
@@ -569,7 +569,7 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
     pointer-events: auto;
   }
   .folder-card .tools { padding: 0 10px 8px; }
-  [data-mode="developer"] .folder-card { height: auto; min-height: 176px; }   /* the tools sit under the card's face here */
+  [data-mode="developer"] .folder-card { height: auto; min-height: 196px; }   /* the tools sit under the card's face here */
 }
 
 .tool {
@@ -1102,11 +1102,11 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
 .folder-crop-handle[data-corner="ne"]::after { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; }
 .folder-crop-handle[data-corner="sw"]::after { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; }
 .folder-crop-handle[data-corner="se"]::after { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; }
-/* the card's picture band (about 3 : 1 on most screens): the picture is dragged and zoomed inside it */
+/* the card's picture band (about 2.5 : 1 on most screens): the picture is dragged and zoomed inside it */
 .folder-crop {
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 1;
+  aspect-ratio: 5 / 2;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);

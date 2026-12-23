@@ -44,7 +44,7 @@ window.PREP_TEMPLATE = {
             '- **Study materials** is a reading list: courses, books and documentation.',
             '- Signed in, you can add slides, YouTube videos, recordings, web pages and Manim lectures, and sort them into folders. The **Individual** tab is your own.',
             '',
-            'To suggest a lesson for everyone, sign in and use the buttons beside Curated and Public.'
+            'To share a lesson with everyone, sign in: publish it in Public, or suggest it for Curated with the buttons beside them.'
           ].join('\n')
         },
         {

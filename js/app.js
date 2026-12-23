@@ -762,11 +762,16 @@
   // material) for either part; suggestions go to the moderators. Individual: put one of your folders in Public
   // of the Lessons tab (My lessons) or the Teaching tab (My teaching materials), or suggest it for Curated.
   var SUGGEST_LABEL = SHARED_SPACE === 'teaching' ? 'Suggest teaching material' : 'Suggest a lesson';
+  var PUBLISH_LABEL = SHARED_SPACE === 'teaching' ? 'Publish teaching material' : 'Publish lesson';
   function groupActions(group) {
     var buttons = [];
     if (SHARED_SPACE) {
-      if (group.key === 'curated') buttons.push(['Suggest a change', 'change']);
-      buttons.push([SUGGEST_LABEL, group.key]);
+      // Curated is chosen by the moderators, so there you suggest. Public is open to everyone signed in, so
+      // there you publish one of your folders straight away (as + Public does in Individual).
+      if (group.key === 'curated') {
+        buttons.push(['Suggest a change', 'change']);
+        buttons.push([SUGGEST_LABEL, 'curated']);
+      } else buttons.push([PUBLISH_LABEL, 'publish']);
     } else if (SPACE.id === 'individual') {
       buttons.push(['+ Public', 'publish']);
       buttons.push(['Suggest to Curated', 'curated']);
@@ -870,7 +875,7 @@
     } else {
       choices = individualFolders(space).filter(function (f) { return f.items.length; });
       if (kind === 'publish') {
-        title = 'Add to Public in ' + where;
+        title = inIndividual ? 'Add to Public in ' + where : (noun === 'lesson' ? 'Publish a lesson' : 'Publish teaching material');
         lead = 'Everyone will see a copy of the folder in ' + where + ' → Public, with your username. Your own folder stays here; changes to it later aren’t copied.';
         submitLabel = 'Add to Public';
       } else {
@@ -1717,7 +1722,7 @@
     var at = itemId ? findItem(itemId) : null;
     if (at && at.folder.shared) return;                 // shared folders are changed through a suggestion
     if (!at && SHARED_SPACE && !ws.folders.length) {    // Lessons and Teaching make no new folders here
-      toast('There is no folder here to add to. Suggest a lesson instead.');
+      toast('There is no folder here to add to. Publish a lesson from one of your folders instead.');
       return;
     }
     if (folderId && findFolder(folderId) && findFolder(folderId).shared) folderId = null;
@@ -2109,10 +2114,10 @@
   var folderImageRemoved = false;   // "Remove image" was pressed in the open dialog
   var folderPreviewUrl = null;
 
-  // The folder's picture is cut to the shape of its card's picture band (about 3 : 1 on most screens; phones trim
+  // The folder's picture is cut to the shape of its card's picture band (about 2.5 : 1 on most screens; phones trim
   // a little from the sides). The dialog shows that band: the picture is dragged to choose what shows, and zoomed
   // to show less of it. Only that part is kept.
-  var PIC_ASPECT = 3;
+  var PIC_ASPECT = 2.5;
   var PIC_WIDTH = 720;              // pixels across, at most: sharp on a card twice over
   var cropFrame = $('#folder-crop'), cropView = $('#folder-crop img'), cropZoom = $('#folder-crop-zoom');
   var cropWhole = $('#folder-crop-whole'), cropPicture = $('#folder-crop-whole .folder-crop-picture');
