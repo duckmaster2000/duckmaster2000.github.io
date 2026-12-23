@@ -799,6 +799,29 @@ h1, h2, h3, p { margin: 0; }
 .chal-level.lv-intermediate { background: var(--accent-soft); color: var(--accent); }
 .chal-level.lv-hard { background: var(--danger-soft); color: var(--danger); }
 .chal-done { font-size: 0.76rem; font-weight: 600; color: var(--ok); }
+.chal-check {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  color: transparent;
+}
+.chal-check.on { border-color: var(--ok); background: var(--ok); color: var(--bg); }
+.chal-title .chal-check { width: 18px; height: 18px; margin-right: 6px; font-size: 0.68rem; vertical-align: -3px; }
+.chal-check.pop { animation: chal-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes chal-pop { 0% { transform: scale(0.2); } 100% { transform: scale(1); } }
+.chal-item.done .chal-item-top b { color: var(--ink); }
+.chal-count { display: inline-flex; align-items: center; gap: 10px; }
+.chal-progress { display: inline-block; width: 120px; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.chal-progress span { display: block; height: 100%; border-radius: inherit; background: var(--ok); transition: width 0.4s; }
+.chal-badge { margin-left: 7px; padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: rgba(143, 199, 138, 0.16); color: var(--ok); }
+canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1000; }
 
 /* ------------------------------------------------------------------ history */
 

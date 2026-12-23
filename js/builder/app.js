@@ -2686,13 +2686,92 @@ function markSolved(id, extra) {
   const best = extra && Number.isFinite(extra.acc) ? Math.max(extra.acc, was.best || 0) : was.best;
   p[id] = Object.assign({}, was, { done: true, time: was.time || Date.now() }, best !== undefined ? { best } : {});
   saveProgress(p);
+  updateChallengeBadge();
+}
+
+// The toolbar's Challenges button shows how many are solved.
+function updateChallengeBadge() {
+  const btn = $('#chal-btn');
+  if (!btn) return;
+  const p = loadProgress();
+  const solved = CHALLENGES.filter((c) => p[c.id] && p[c.id].done).length;
+  fill(btn, 'Challenges', solved ? el('span', { class: 'chal-badge', text: `✓ ${solved}/${CHALLENGES.length}` }) : null);
+  btn.setAttribute('aria-label', `Challenges, ${solved} of ${CHALLENGES.length} solved`);
+}
+
+// A burst of confetti over the page, for a solved challenge. Skipped for people who ask for less motion.
+function confetti() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const old = document.querySelector('canvas.confetti');
+  if (old) old.remove();
+  const canvas = el('canvas', { class: 'confetti', 'aria-hidden': 'true' });
+  document.body.append(canvas);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const colors = ['#e8a54b', '#7fa7e8', '#93c47d', '#d98fc4', '#e8915c', '#5fb8a8', '#f2d16b'];
+  const parts = [];
+  // Two bursts from the lower corners, aimed up and inwards, and a few pieces falling from the top.
+  for (const side of [0, 1]) {
+    for (let i = 0; i < 90; i++) {
+      const a = (50 + Math.random() * 30) * Math.PI / 180;   // 50 to 80 degrees above the horizontal
+      const speed = (12 + Math.random() * 10) * Math.sqrt(H / 800);
+      parts.push({ x: side ? W + 10 : -10, y: H * 0.8, vx: (side ? -1 : 1) * Math.cos(a) * speed, vy: -Math.sin(a) * speed,
+        w: 6 + Math.random() * 6, h: 3 + Math.random() * 5, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0], round: Math.random() < 0.25 });
+    }
+  }
+  for (let i = 0; i < 50; i++) {
+    parts.push({ x: Math.random() * W, y: -20 - Math.random() * H * 0.4, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2,
+      w: 6 + Math.random() * 5, h: 3 + Math.random() * 4, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: colors[(Math.random() * colors.length) | 0], round: Math.random() < 0.25 });
+  }
+  const start = performance.now();
+  const LIFE = 3200;
+  let last = start;
+  const frame = (now) => {
+    const t = now - start;
+    const dt = Math.min(2, (now - last) / 16.7);
+    last = now;
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = t > LIFE - 600 ? Math.max(0, (LIFE - t) / 600) : 1;
+    for (const p of parts) {
+      p.vy += 0.32 * dt;
+      p.vx *= Math.pow(0.985, dt);
+      p.vy *= Math.pow(0.985, dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += p.vr * dt;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.r);
+      ctx.scale(1, Math.cos(p.r * 1.7));   // a piece of paper turning over
+      ctx.fillStyle = p.c;
+      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.h / 1.4, 0, Math.PI * 2); ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (t < LIFE) requestAnimationFrame(frame); else canvas.remove();
+  };
+  requestAnimationFrame(frame);
+}
+
+// Solved now: the tick, a toast and confetti, once each time a challenge is solved.
+let celebrated = null;
+function celebrate(ch, firstTime) {
+  if (celebrated === ch.id) return;
+  celebrated = ch.id;
+  confetti();
+  toast(firstTime ? `Challenge solved: ${ch.title}` : `Solved again: ${ch.title}`);
 }
 
 function openChallenges() {
   const p = loadProgress();
   const box = $('#chal-list');
   const solved = CHALLENGES.filter((c) => p[c.id] && p[c.id].done).length;
-  $('#chal-count').textContent = `${solved} of ${CHALLENGES.length} solved`;
+  fill($('#chal-count'), `${solved} of ${CHALLENGES.length} solved`,
+    el('span', { class: 'chal-progress', 'aria-hidden': 'true' }, el('span', { style: { width: (100 * solved / CHALLENGES.length).toFixed(1) + '%' } })));
   fill(box, KINDS.map((k) => el('section', { class: 'chal-group' },
     el('h3', { class: 'chal-kind', text: k.label }),
     el('p', { class: 'field-hint', style: { margin: '0 0 8px' }, text: k.note }),
@@ -2700,11 +2779,12 @@ function openChallenges() {
       const done = p[c.id] && p[c.id].done;
       const active = state.challenge === c.id;
       return el('div', { class: 'chal-item' + (done ? ' done' : '') },
+        el('span', { class: 'chal-check' + (done ? ' on' : ''), title: done ? 'Solved' : 'Not solved yet', 'aria-label': done ? 'Solved' : 'Not solved yet' }, done ? '✓' : ''),
         el('div', { class: 'chal-item-body' },
           el('div', { class: 'chal-item-top' },
             el('b', { text: c.title }),
             el('span', { class: 'chal-level lv-' + c.level.toLowerCase(), text: c.level }),
-            done ? el('span', { class: 'chal-done', text: '✓ Solved' + (p[c.id].best ? ` · best ${pct(p[c.id].best)}` : '') }) : null),
+            done ? el('span', { class: 'chal-done', text: 'Solved' + (p[c.id].best ? ` · best ${pct(p[c.id].best)}` : '') }) : null),
           el('p', { class: 'chal-brief', text: c.brief })),
         el('button', { type: 'button', class: active ? 'btn-quiet bordered' : 'btn-small', text: active ? 'Restart' : done ? 'Try again' : 'Start', onclick: () => startChallenge(c.id) }));
     }))));
@@ -2720,6 +2800,7 @@ function startChallenge(id) {
   state.sel = null;
   state.challenge = id;
   challengeRun = null;
+  celebrated = null;
   hintsShown = 0;
   showAnswer = false;
   cardOpen = true;
@@ -2776,7 +2857,11 @@ function renderChallenge() {
   let solved = false;
   if (ch.kind === 'shape') {
     solved = items.every((i) => i.ok);
-    if (solved && !(loadProgress()[ch.id] || {}).done) { markSolved(ch.id); toast(`Challenge solved: ${ch.title}`); }
+    if (solved && celebrated !== ch.id) {
+      const first = !(loadProgress()[ch.id] || {}).done;
+      if (first) markSolved(ch.id);
+      celebrate(ch, first);
+    } else if (!solved && celebrated === ch.id) celebrated = null;   // broken again: solving it again celebrates again
   } else solved = !!(challengeRun && challengeRun.ok);
   const tick = (i) => el('li', { class: i.ok ? 'ok' : 'no' }, el('span', { class: 'chal-tick', 'aria-hidden': 'true', text: i.ok ? '✓' : '○' }), el('span', { text: i.text }));
   let result = null;
@@ -2793,7 +2878,7 @@ function renderChallenge() {
     el('div', { class: 'chal-head' },
       el('button', { type: 'button', class: 'chal-title', 'aria-expanded': String(cardOpen), onclick: () => { cardOpen = !cardOpen; renderChallenge(); } },
         el('span', { class: 'chal-kicker', text: (KINDS.find((k) => k.id === ch.kind) || {}).label + ' · ' + ch.level }),
-        el('b', { text: (solved ? '✓ ' : '') + ch.title })),
+        el('b', {}, solved ? el('span', { class: 'chal-check on pop', 'aria-label': 'Solved' }, '✓') : null, ch.title)),
       el('button', { type: 'button', class: 'btn-quiet', title: 'Stop this challenge (keeps the model)', 'aria-label': 'Leave the challenge', text: '×', onclick: leaveChallenge })),
     cardOpen ? el('div', { class: 'chal-body' },
       solved ? el('p', { class: 'chal-solved', text: ch.kind === 'shape' ? 'Solved! All the rules pass.' : `Solved! ${challengeRun.text}` }) : null,
@@ -2833,7 +2918,12 @@ async function checkChallengeRun(v, graph, analysis, settings) {
   const ok = acc >= ch.target.accuracy;
   const desc = `${pct(acc)} on all ${fmtInt(res.n)} test images after ${epochs} epoch${epochs === 1 ? '' : 's'}, with ${fmtInt(analysis.total)} parameters.`;
   challengeRun = { ok, acc, epochs, text: ok ? desc : `${desc} Not quite: keep going.` };
-  if (ok) { markSolved(ch.id, { acc }); toast(`Challenge solved: ${ch.title}`); }
+  if (ok) {
+    const first = !(loadProgress()[ch.id] || {}).done;
+    markSolved(ch.id, { acc });
+    celebrated = null;            // every run that reaches the target is worth it
+    celebrate(ch, first);
+  }
   renderChallenge();
 }
 
@@ -2999,6 +3089,7 @@ function init() {
     toast(state.showShapes ? 'Shape checking is on.' : 'Shape checking is off. Shapes and shape mistakes are hidden until you switch it back on.');
   });
   $('#chal-btn').addEventListener('click', openChallenges);
+  updateChallengeBadge();
   $('#chal-dialog').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === $('#chal-dialog')) $('#chal-dialog').close(); });
   $('#tidy-btn').addEventListener('click', () => { checkpoint(); tidy(state.graph, an); changed(false); fitView(); });
   $('#fit-btn').addEventListener('click', fitView);
