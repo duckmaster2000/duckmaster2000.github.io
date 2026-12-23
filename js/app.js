@@ -11,6 +11,7 @@
 
   // The space this page shows (js/space.js): Lessons, Individual or Teaching, each saved under its own keys.
   var SPACE = window.PREP_SPACE || { id: 'lessons', name: 'Lessons', storage: '', groups: { curated: 'Curated', public: 'Public' } };
+  var SITE_NAME = 'Oly Prep';
   var STORE_KEY = 'prep.workspace.v1' + SPACE.storage;
   var UI_KEY = 'prep.ui.v1' + SPACE.storage;
   // The Individual tab is each person's own, and starts empty. With accounts set up it belongs to the account
@@ -308,7 +309,7 @@
 
     var out = {
       version: 1,
-      name: str(data && data.name, 60) || 'USAAIO Prep',
+      name: str(data && data.name, 60) || SITE_NAME,
       folders: [],
       materials: [],      // no longer used: study materials are links in a folder (below)
       // folders added to the template after this copy was made that it has been given (addTemplateFolders)
@@ -638,8 +639,9 @@
 
   function renderChrome() {
     document.body.setAttribute('data-mode', isDev() ? 'developer' : 'presenter');
-    $('#brand-name').textContent = ws.name;
-    document.title = SPACE.id === 'lessons' ? ws.name : SPACE.name + ' · ' + ws.name;
+    // The site's name, whatever older copies saved as their workspace's name.
+    $('#brand-name').textContent = SITE_NAME;
+    document.title = SPACE.id === 'lessons' ? SITE_NAME : SPACE.name + ' · ' + SITE_NAME;
     $('#storage-note').textContent = !storageWorks
       ? 'This browser is blocking storage, so changes will be lost when you leave.'
       : INDIVIDUAL && accountId ? 'Your Individual tab is saved to your account.'

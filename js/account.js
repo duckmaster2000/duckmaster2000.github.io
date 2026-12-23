@@ -424,7 +424,7 @@
     var box = el('div', { class: 'acct-box' });
     gate = el('div', { class: 'acct-gate', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'acct-title' }, box);
     document.body.appendChild(gate);
-    box.append(el('p', { class: 'acct-brand', text: 'USAAIO Prep' }));
+    box.append(el('p', { class: 'acct-brand', text: 'Oly Prep' }));
     // without an account the site works too; signed in (a new password, a profile to finish) it is asked for
     var leavable = !state.user && mode !== 'reset';
     var leave = leavable && el('div', {}, el('button', { type: 'button', class: 'acct-link', onclick: leaveGate }, 'Continue without an account'));

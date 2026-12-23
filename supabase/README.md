@@ -98,7 +98,7 @@ Without this, moderators see new suggestions when they sign in. To also get an e
 
 1. Make a [Resend](https://resend.com) account and verify a domain you send from.
 2. Deploy the function: `supabase functions deploy notify-moderators --no-verify-jwt` (Supabase CLI), and set
-   its secrets: `supabase secrets set RESEND_API_KEY=… MAIL_FROM="USAAIO Prep <prep@your-domain>"
+   its secrets: `supabase secrets set RESEND_API_KEY=… MAIL_FROM="Oly Prep <prep@your-domain>"
    SITE_URL=https://hlenlaw.github.io/ WEBHOOK_SECRET=<any long random text>`.
 3. Database → Webhooks → Create: table `suggestions`, event *Insert*, type *Supabase Edge Functions*,
    function `notify-moderators`, and an HTTP header `x-webhook-secret` with the same random text.

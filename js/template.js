@@ -29,7 +29,7 @@
                                                 problem bank (problems/<id>.json)
 */
 window.PREP_TEMPLATE = {
-  name: 'USAAIO Prep',
+  name: 'Oly Prep',
   folders: [
     {
       name: 'Start here',

@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
       from: Deno.env.get('MAIL_FROM'),
       to: mods.map((m) => m.email),
       reply_to: s.author_email || undefined,
-      subject: `USAAIO Prep: a suggestion ${KIND[s.kind] ?? ''} ${s.author ? `from @${s.author_username}` : '(anonymous)'}`,
+      subject: `Oly Prep: a suggestion ${KIND[s.kind] ?? ''} ${s.author ? `from @${s.author_username}` : '(anonymous)'}`,
       text: lines.join('\n')
     })
   });

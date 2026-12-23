@@ -263,7 +263,7 @@ function folderCard(f, kind, i, list) {
 }
 
 function homeView() {
-  document.title = 'Problemset · USAAIO Prep';
+  document.title = 'Problemset · Oly Prep';
   const all = allProblems();
   const withProblems = lectures.filter(l => (l.problems || []).length);
   const mine = ws.folders;
@@ -591,7 +591,7 @@ function placeIde() {
 
 // Any code, without a problem.
 function pythonView() {
-  document.title = 'Python editor · USAAIO Prep';
+  document.title = 'Python editor · Oly Prep';
   return `<div class="pp-top"><a class="back-link" href="./" data-nav>← Problemset</a></div>
     <h1 class="pp-title">Python editor</h1>
     <p class="free-note">Your code runs in this browser and is kept in it. You can import NumPy, pandas, SciPy, scikit-learn and PyTorch. The first run with PyTorch downloads about 40 MB.</p>
