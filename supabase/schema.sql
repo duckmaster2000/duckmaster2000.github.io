@@ -13,6 +13,8 @@
 --   suggestions     sent by anyone; without an account anonymously (no author), and at most 30 of those an hour
 --                   in all; read by the sender and the moderators; moderators close them
 --   moderators      a list of email addresses, read only inside the database
+--   folder_pictures the picture (emoji or image) a moderator gave a Curated folder of the Lessons or Teaching
+--                   tab, by its name: everyone sees it on their copy of that folder; moderators change it
 --   individual_workspaces  each person's Individual tab (My lessons, My teaching materials): one row per
 --                   account, read and changed only by its owner
 
@@ -40,6 +42,16 @@ create table if not exists public.shared_folders (
   created_at timestamptz not null default now()
 );
 create index if not exists shared_folders_space on public.shared_folders (space, shelf, created_at);
+
+create table if not exists public.folder_pictures (
+  space      text not null check (space in ('lessons', 'teaching')),
+  folder     text not null check (char_length(folder) between 1 and 80),
+  emoji      text not null default '' check (char_length(emoji) <= 16),
+  image      text not null default '' check (image = '' or (char_length(image) <= 700000 and image ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$')),
+  updated_by uuid default auth.uid() references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now(),
+  primary key (space, folder)
+);
 
 create table if not exists public.individual_workspaces (
   owner      uuid primary key default auth.uid() references auth.users (id) on delete cascade,
@@ -177,6 +189,25 @@ drop trigger if exists suggestion_status_only on public.suggestions;
 create trigger suggestion_status_only before update on public.suggestions
   for each row execute function public.suggestion_status_only();
 
+-- A shared folder's picture (emoji and image), changed by its owner or a moderator; nothing else of it changes.
+create or replace function public.set_shared_picture(folder_id uuid, new_emoji text, new_image text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  new_emoji := coalesce(new_emoji, '');
+  new_image := coalesce(new_image, '');
+  if char_length(new_emoji) > 16 then raise exception 'That emoji is too long.'; end if;
+  if new_image <> '' and (char_length(new_image) > 700000 or new_image !~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$') then
+    raise exception 'That picture can''t be used.';
+  end if;
+  update public.shared_folders
+     set folder = jsonb_set(jsonb_set(folder, '{emoji}', to_jsonb(new_emoji)), '{image}', to_jsonb(new_image))
+   where id = folder_id and (owner = auth.uid() or public.is_moderator());
+  if not found then raise exception 'permission denied: only the person who shared it and moderators can'; end if;
+end;
+$$;
+revoke all on function public.set_shared_picture(uuid, text, text) from public, anon;
+
 -- ------------------------------------------------------------------ who can do what
 
 alter table public.profiles enable row level security;
@@ -184,6 +215,7 @@ alter table public.moderators enable row level security;      -- no policies: no
 alter table public.shared_folders enable row level security;
 alter table public.suggestions enable row level security;
 alter table public.individual_workspaces enable row level security;
+alter table public.folder_pictures enable row level security;
 
 drop policy if exists "read own profile, moderators read all" on public.profiles;
 create policy "read own profile, moderators read all" on public.profiles
@@ -206,6 +238,13 @@ create policy "add own to Public, moderators to either" on public.shared_folders
 drop policy if exists "owners and moderators remove" on public.shared_folders;
 create policy "owners and moderators remove" on public.shared_folders
   for delete to authenticated using (owner = auth.uid() or public.is_moderator());
+
+drop policy if exists "everyone sees folder pictures" on public.folder_pictures;
+create policy "everyone sees folder pictures" on public.folder_pictures
+  for select to anon, authenticated using (true);
+drop policy if exists "moderators set folder pictures" on public.folder_pictures;
+create policy "moderators set folder pictures" on public.folder_pictures
+  for all to authenticated using (public.is_moderator()) with check (public.is_moderator());
 
 drop policy if exists "own Individual tab" on public.individual_workspaces;
 create policy "own Individual tab" on public.individual_workspaces
@@ -232,6 +271,9 @@ grant select on public.shared_folders to anon;
 grant select, insert, update on public.suggestions to authenticated;
 grant insert on public.suggestions to anon;
 grant select, insert, update, delete on public.individual_workspaces to authenticated;
+grant select on public.folder_pictures to anon, authenticated;
+grant insert, update, delete on public.folder_pictures to authenticated;
+grant execute on function public.set_shared_picture(uuid, text, text) to authenticated;
 revoke all on public.moderators from anon, authenticated;
 
 grant execute on function public.username_taken(text) to anon, authenticated;

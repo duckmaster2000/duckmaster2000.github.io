@@ -46,6 +46,9 @@
     if (/check constraint "\w*_folder_check"|payload too large|entity too large/i.test(m)) return 'That folder is too big to send (the limit is about 2 MB). Split it into smaller folders and try again.';
     if (/individual_workspaces_workspace_check/i.test(m)) return 'Your Individual tab is too big to save to your account (the limit is about 5 MB, and pictures count most).';
     if (/individual_workspaces/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before it can keep your Individual tab (supabase/README.md).';
+    if (/folder_pictures/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before pictures can be changed for everyone (supabase/README.md).';
+    if (/set_shared_picture/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before pictures can be changed for everyone (supabase/README.md).';
+    if (/only the person who shared it/i.test(m)) return 'Only the person who shared this folder and the moderators can change its picture.';
     if (/row-level security|permission denied/i.test(m)) return 'You aren’t allowed to do that.';
     if (/jwt|not authenticated|session/i.test(m)) return 'You’ve been signed out. Sign in again.';
     return m || 'Something went wrong. Try again.';
@@ -75,11 +78,36 @@
           .eq('space', space).order('created_at', { ascending: true }));
       }).then(function (rows) { return rows || []; });
     },
-    // One of your folders, into Public of the Lessons, Teaching or Problemset tab, for everyone to see.
+    // One of your folders, into Public of the Lessons, Teaching or Problemset tab, for everyone to see. Resolves
+    // with the new shared folder's id.
     publish: function (space, folder) {
       return needClient().then(function (c) {
-        return result(c.from('shared_folders').insert({ space: space, shelf: 'public', folder: folder }));
-      }).then(function () { emit('shared'); });
+        return result(c.from('shared_folders').insert({ space: space, shelf: 'public', folder: folder }).select('id'));
+      }).then(function (rows) {
+        emit('shared');
+        return rows && rows[0] ? rows[0].id : null;
+      });
+    },
+    // A shared folder's picture, for everyone (its owner or a moderator).
+    setSharedPicture: function (id, emoji, image) {
+      return needClient().then(function (c) {
+        return result(c.rpc('set_shared_picture', { folder_id: id, new_emoji: emoji || '', new_image: image || '' }));
+      });
+    },
+    // The pictures moderators gave the Curated folders of the Lessons or Teaching tab: [{ folder, emoji, image }].
+    listFolderPictures: function (space) {
+      return needClient(true).then(function (c) {
+        return result(c.from('folder_pictures').select('folder, emoji, image').eq('space', space));
+      }).then(function (rows) { return rows || []; });
+    },
+    // A Curated folder's picture, for everyone (moderators).
+    setFolderPicture: function (space, folder, emoji, image) {
+      return needClient().then(function (c) {
+        return result(c.from('folder_pictures').upsert(
+          { space: space, folder: folder, emoji: emoji || '', image: image || '', updated_at: new Date().toISOString() },
+          { onConflict: 'space,folder' }
+        ));
+      });
     },
     // Asks for the rows it removed: the database's rules make a delete it doesn't allow remove nothing, not fail.
     removeShared: function (id) {
