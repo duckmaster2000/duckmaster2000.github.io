@@ -12,6 +12,11 @@ export const LEVELS = { 1: 'Warm-up', 2: 'Easy', 3: 'Medium', 4: 'Hard', 5: 'Ver
 export const ROUNDS = { 1: 'Round 1', 2: 'Round 2', 3: 'Round 3' };
 export const roundOf = p => p.round ?? 1;
 export const ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+// A problem can live on another site (Codeforces, Kaggle, a past exam): "link" is its address there. Then its own
+// text and answers are optional, and students mark it solved themselves.
+export const LINK_RE = /^https?:\/\/[^\s"'<>]{3,}$/i;
+export const isOnline = p => typeof p.link === 'string' && LINK_RE.test(p.link);
+export const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'another site'; } };
 // Rough minutes a problem takes, by difficulty: used to fit a test into a time limit.
 export const MINUTES = { 1: 2, 2: 3, 3: 5, 4: 8, 5: 12 };
 
@@ -127,7 +132,11 @@ export function problemError(p, id = p && p.id) {
   if (p.id !== id || !ID_RE.test(id || '')) return '“id” must be the file name, in lower case letters, digits and -';
   // the bank's problems have a number (their address on the site); problems kept in a browser do not
   if (p.number !== undefined && !(Number.isInteger(p.number) && p.number >= 1 && p.number <= 999999)) return '“number” must be a whole number from 1 to 999999';
-  for (const k of ['title', 'statement']) if (typeof p[k] !== 'string' || !p[k].trim()) return `“${k}” must be some text`;
+  if (p.link !== undefined && !(typeof p.link === 'string' && p.link.length <= 500 && LINK_RE.test(p.link))) return '“link” must be the problem’s web address, starting with https://';
+  const online = p.link !== undefined;
+  if (typeof p.title !== 'string' || !p.title.trim()) return '“title” must be some text';
+  // with a link, the problem's own text may be empty: it is on the other site
+  if (typeof p.statement !== 'string' || (!online && !p.statement.trim())) return '“statement” must be some text';
   if (!Array.isArray(p.topics) || !p.topics.length || !p.topics.every(t => typeof t === 'string' && t.trim())) return 'give at least one topic';
   if (![1, 2, 3, 4, 5].includes(p.difficulty)) return 'difficulty must be a whole number from 1 to 5';
   if (p.round !== undefined && ![1, 2, 3].includes(p.round)) return 'round must be 1, 2 or 3';
@@ -162,7 +171,7 @@ export function problemError(p, id = p && p.id) {
       return `${bad}: the kind must be number, vector, choice or text`;
     }
   }
-  if (p.type !== 'program' && !parts.length && !(typeof a.text === 'string' && a.text.trim())) return 'the answer needs parts that can be checked, or a model answer';
+  if (p.type !== 'program' && !online && !parts.length && !(typeof a.text === 'string' && a.text.trim())) return 'the answer needs parts that can be checked, or a model answer';
   if ('text' in a && typeof a.text !== 'string') return 'the model answer must be text';
   if (!Array.isArray(p.hints ?? []) || !(p.hints ?? []).every(h => typeof h === 'string' && h.trim())) return 'hints must be a list of texts';
   if (typeof (p.explanation ?? '') !== 'string') return 'the explanation must be text';

@@ -1,6 +1,6 @@
 // The form for writing or changing a problem, used on the Problemset tab.
 
-import { TYPES, SOURCES, LEVELS, ROUNDS, roundOf, parseNumber, parseVector, problemError, markdown } from './problems.js';
+import { TYPES, SOURCES, LEVELS, ROUNDS, LINK_RE, roundOf, parseNumber, parseVector, problemError, markdown } from './problems.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KINDS = { number: 'Number', vector: 'List of numbers', choice: 'Multiple choice', text: 'Word or phrase' };
@@ -46,6 +46,9 @@ export function editorHTML(p, { topics = [], bank = false, canChooseBank = false
   const coding = v.type === 'program';      // its code and tests are files, kept as they are
   return `<form class="editor" novalidate>
     <label class="field"><span>Title</span><input name="title" type="text" value="${esc(v.title)}" maxlength="120" required></label>
+    <label class="field"${coding ? ' hidden' : ''}><span>Link to the problem online <em>optional</em></span>
+      <input name="link" type="url" inputmode="url" value="${esc(v.link || '')}" maxlength="500" placeholder="https://codeforces.com/problemset/problem/…" autocomplete="off" spellcheck="false">
+      <small>For a problem on another site (Codeforces, Kaggle, a past exam): students open it there and mark it solved themselves. With a link, the problem text and the answers below are optional.</small></label>
     <div class="field">
       <span class="field-label">Problem <button type="button" class="btn-quiet small" data-edit="preview">Preview</button></span>
       <textarea name="statement" rows="7" aria-label="Problem">${esc(v.statement)}</textarea>
@@ -188,6 +191,8 @@ export function readEditor(form, base, id) {
   }
   const answer = { parts };
   if (val('text').trim()) answer.text = val('text').trim();
+  const link = val('link').trim();
+  if (link && !(link.length <= 500 && LINK_RE.test(link))) return { error: 'The link must be a web address starting with https://' };
   const p = {
     id: id(bank, val('title').trim(), base),
     title: val('title').trim(),
@@ -206,8 +211,9 @@ export function readEditor(form, base, id) {
   };
   if (base && base.type === 'program') p.code = base.code;
   if (!p.origin) delete p.origin;
+  if (link) p.link = link;
   if (!p.title) return { error: 'Give the problem a title.' };
-  if (!p.statement) return { error: 'Write the problem.' };
+  if (!p.statement && !link) return { error: 'Write the problem, or give its link online.' };
   if (!p.topics.length) return { error: 'Give at least one topic, so the problem can be found and mixed into tests.' };
   const err = problemError(p, p.id);
   if (err) return { error: err.charAt(0).toUpperCase() + err.slice(1) + '.' };

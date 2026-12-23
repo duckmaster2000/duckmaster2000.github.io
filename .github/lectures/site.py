@@ -621,6 +621,7 @@ PROBLEMS = REPO / "problems"
 CLASS_FOLDERS = REPO / "problemset" / "folders.json"   # the folders everyone sees on the Problemset tab
 PROBLEM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 PROBLEM_TYPES = ("choice", "number", "formula", "code", "explain", "program")
+PROBLEM_LINK = re.compile(r"https?://[^\s\"'<>]{3,}", re.I)
 CODE_FILES = ("starter.py", "solution.py", "checks.py", "samples.json")      # of a coding problem, in problems/code/<id>/
 _FILE_NAME = re.compile(r"[\w-]+(\.[\w-]+)*")
 PROBLEM_SOURCES = ("hand-written", "olympiad", "ai")
@@ -640,9 +641,15 @@ def problem_error(p, stem):
     n = p.get("number")
     if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 999999:
         return '"number" must be a whole number from 1 to 999999 (the problem\'s number on the site, e.g. 1061)'
-    for k in ("title", "statement"):
-        if not isinstance(p.get(k), str) or not p[k].strip():
-            return f'"{k}" must be some text'
+    # A problem can live on another site: "link" is its address there, and then its own text and answers are optional.
+    link = p.get("link")
+    if "link" in p and not (isinstance(link, str) and len(link) <= 500 and PROBLEM_LINK.fullmatch(link)):
+        return '"link" must be the problem\'s web address, starting with https://'
+    online = "link" in p
+    if not isinstance(p.get("title"), str) or not p["title"].strip():
+        return '"title" must be some text'
+    if not isinstance(p.get("statement"), str) or (not online and not p["statement"].strip()):
+        return '"statement" must be some text'
     t = p.get("topics")
     if not isinstance(t, list) or not t or not all(isinstance(x, str) and x.strip() for x in t):
         return '"topics" must be a list of at least one topic name'
@@ -700,7 +707,7 @@ def problem_error(p, stem):
                 return f'{bad}: "accept" must list the accepted answers'
         else:
             return f'{bad}: "kind" must be number, vector, choice or text'
-    if p["type"] != "program" and not a.get("parts") and not (isinstance(a.get("text"), str) and a["text"].strip()):
+    if p["type"] != "program" and not online and not a.get("parts") and not (isinstance(a.get("text"), str) and a["text"].strip()):
         return 'the answer needs either parts that can be checked or a model answer ("text")'
     if "text" in a and not isinstance(a["text"], str):
         return '"answer.text" must be text'

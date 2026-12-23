@@ -317,6 +317,21 @@ class SiteTest(unittest.TestCase):
                 self.assertTrue((REAL_REPO / "problems" / f"{pid}.json").is_file(), pid)
 
     @unittest.skipUnless(shutil.which("node"), "needs Node.js")
+    def test_a_problem_can_be_a_link_to_one_online(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("site_for_links", SITE_PY)
+        site = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(site)
+        p = {"id": "watermelon", "number": 900001, "title": "Watermelon", "statement": "", "topics": ["math"],
+             "difficulty": 1, "type": "explain", "answer": {"parts": []}, "source": "olympiad", "status": "approved",
+             "link": "https://codeforces.com/problemset/problem/4/A"}
+        self.assertIsNone(site.problem_error(p, "watermelon"))
+        for bad in ("javascript:alert(1)", "codeforces.com/4/A", "https://", 7, "https://" + "x" * 500):
+            self.assertIn('"link"', site.problem_error(dict(p, link=bad), "watermelon"), bad)
+        without = dict(p)
+        del without["link"]
+        self.assertIn('"statement"', site.problem_error(without, "watermelon"))
+
     def test_the_browser_keeps_every_problem_the_build_keeps(self):
         # The build checks problems in Python, the browser again in JavaScript (problemset/problems.js) and drops
         # what it rejects: a problem the build keeps but the browser rejects would vanish from the site unseen.
@@ -356,6 +371,12 @@ class SiteTest(unittest.TestCase):
         vary(num, ["hints"], None, [""], [" x"], "x")
         vary(num, ["explanation"], None, 5)
         vary(num, ["answer", "text"], None, 5, "")
+        vary(num, ["link"], "https://codeforces.com/problemset/problem/4/A", "javascript:alert(1)", "ftp://a.b/c", 5, "", None)
+        online = copy.deepcopy(num)                  # on another site: no text or answers of its own
+        online.update(link="https://www.kaggle.com/competitions/titanic", statement="", answer={"parts": []})
+        cases.append(online)
+        vary(online, ["statement"], "   ")
+        vary(online, ["link"], delete=True)          # without its link it needs them again
         vary(num, ["answer", "parts"], None)
         vary(num, ["title"], "", "  ")
         pro = next(p for p in real if p["type"] == "program" and p["code"].get("hidden"))
