@@ -15,6 +15,9 @@
 --   moderators      a list of email addresses, read only inside the database
 --   folder_pictures the picture (emoji or image) a moderator gave a Curated folder of the Lessons or Teaching
 --                   tab, by its name: everyone sees it on their copy of that folder; moderators change it
+--   site_workspaces what moderators made of the Lessons and Teaching tabs and of the Problemset's class folders: one
+--                   row per tab, seen by everyone; moderators save it, through save_site_workspace(). Older copies
+--                   go to site_workspace_history, which only moderators read
 --   individual_workspaces  each person's Individual tab (My lessons, My teaching materials): one row per
 --                   account, read and changed only by its owner
 
@@ -52,6 +55,23 @@ create table if not exists public.folder_pictures (
   updated_at timestamptz not null default now(),
   primary key (space, folder)
 );
+
+create table if not exists public.site_workspaces (
+  space      text primary key check (space in ('lessons', 'teaching', 'problemset')),
+  workspace  jsonb not null check (jsonb_typeof(workspace) = 'object' and octet_length(workspace::text) < 5000000),
+  version    integer not null default 1,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.site_workspace_history (
+  id         bigint generated always as identity primary key,
+  space      text not null,
+  workspace  jsonb not null,
+  version    integer not null,
+  made_at    timestamptz not null,                       -- when this copy was saved
+  kept_at    timestamptz not null default now(),         -- when it was replaced
+  changed_by uuid references auth.users (id) on delete set null    -- who replaced it
+);
+create index if not exists site_workspace_history_space on public.site_workspace_history (space, id desc);
 
 create table if not exists public.individual_workspaces (
   owner      uuid primary key default auth.uid() references auth.users (id) on delete cascade,
@@ -208,6 +228,36 @@ end;
 $$;
 revoke all on function public.set_shared_picture(uuid, text, text) from public, anon;
 
+-- A moderator saves what everyone sees in a tab. expected: the version it was changed from (0: nothing saved
+-- yet). Returns the new version, or null, having saved nothing, when someone else saved meanwhile: the site
+-- then puts the two together and tries again. The copy replaced is kept (at most one every 10 minutes, and the
+-- last 50 of a tab).
+create or replace function public.save_site_workspace(for_space text, new_workspace jsonb, expected integer) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare
+  was public.site_workspaces%rowtype;
+begin
+  if not public.is_moderator() then raise exception 'only moderators can change this for everyone'; end if;
+  select * into was from public.site_workspaces where space = for_space for update;
+  if not found then
+    if coalesce(expected, 0) <> 0 then return null; end if;
+    insert into public.site_workspaces (space, workspace) values (for_space, new_workspace) on conflict (space) do nothing;
+    if not found then return null; end if;
+    return 1;
+  end if;
+  if expected is distinct from was.version then return null; end if;
+  if not exists (select 1 from public.site_workspace_history h where h.space = for_space and h.kept_at > now() - interval '10 minutes') then
+    insert into public.site_workspace_history (space, workspace, version, made_at, changed_by)
+      values (was.space, was.workspace, was.version, was.updated_at, auth.uid());
+    delete from public.site_workspace_history h where h.space = for_space
+      and h.id not in (select k.id from public.site_workspace_history k where k.space = for_space order by k.id desc limit 50);
+  end if;
+  update public.site_workspaces set workspace = new_workspace, version = was.version + 1, updated_at = now() where space = for_space;
+  return was.version + 1;
+end;
+$$;
+revoke all on function public.save_site_workspace(text, jsonb, integer) from public, anon;
+
 -- ------------------------------------------------------------------ who can do what
 
 alter table public.profiles enable row level security;
@@ -216,6 +266,8 @@ alter table public.shared_folders enable row level security;
 alter table public.suggestions enable row level security;
 alter table public.individual_workspaces enable row level security;
 alter table public.folder_pictures enable row level security;
+alter table public.site_workspaces enable row level security;
+alter table public.site_workspace_history enable row level security;
 
 drop policy if exists "read own profile, moderators read all" on public.profiles;
 create policy "read own profile, moderators read all" on public.profiles
@@ -246,6 +298,14 @@ drop policy if exists "moderators set folder pictures" on public.folder_pictures
 create policy "moderators set folder pictures" on public.folder_pictures
   for all to authenticated using (public.is_moderator()) with check (public.is_moderator());
 
+-- (saved only through save_site_workspace)
+drop policy if exists "everyone sees the site's tabs" on public.site_workspaces;
+create policy "everyone sees the site's tabs" on public.site_workspaces
+  for select to anon, authenticated using (true);
+drop policy if exists "moderators read older copies" on public.site_workspace_history;
+create policy "moderators read older copies" on public.site_workspace_history
+  for select to authenticated using (public.is_moderator());
+
 drop policy if exists "own Individual tab" on public.individual_workspaces;
 create policy "own Individual tab" on public.individual_workspaces
   for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
@@ -274,6 +334,10 @@ grant select, insert, update, delete on public.individual_workspaces to authenti
 grant select on public.folder_pictures to anon, authenticated;
 grant insert, update, delete on public.folder_pictures to authenticated;
 grant execute on function public.set_shared_picture(uuid, text, text) to authenticated;
+revoke all on public.site_workspaces, public.site_workspace_history from anon, authenticated;
+grant select on public.site_workspaces to anon, authenticated;
+grant select on public.site_workspace_history to authenticated;
+grant execute on function public.save_site_workspace(text, jsonb, integer) to authenticated;
 revoke all on public.moderators from anon, authenticated;
 
 grant execute on function public.username_taken(text) to anon, authenticated;

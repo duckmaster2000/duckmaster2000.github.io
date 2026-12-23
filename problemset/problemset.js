@@ -19,7 +19,7 @@
 
 import {
   TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, lectureManifest, allTopics, problemError,
-  checkPart, partPlaceholder, markdown, solutionHTML, progress, pageHref, pageKey,
+  checkPart, partPlaceholder, markdown, solutionHTML, progress, pageHref, pageKey, keptClassFolders, siteClassFolders,
 } from './problems.js';
 import { editorHTML, wireEditor, readEditor, slugOf } from './editor.js';
 import { BRANCH, findTeacher as askForTeacher, changeLecture as commitLecture } from './teacher.js';
@@ -34,8 +34,10 @@ const embed = new URLSearchParams(location.search).get('embed') === '1';
 
 let bank = new Map();          // the published problems, by id
 let classFolders = [];         // [{id, name, problems}] as published, or as the teacher is changing them
+let inBuild = [];              // the class folders published with the site (problemset/folders.json)
 let published = [];            // the class folders as published, for Discard
 let classDirty = false;        // the teacher changed the class folders and has not published yet
+let classVersion = null;       // with accounts: the version of the moderators' class folders shown (0: none yet)
 let ws = { folders: [], mine: {} };
 let lectures = [];
 let editing = false;           // Edit mode is on: it was chosen (editChosen), and this person may edit (mayEdit)
@@ -115,7 +117,9 @@ async function findTeacher() {
 const mayEdit = () => !embed && (!ACCOUNT.configured || !!ACCOUNT.moderator);
 const setEditing = () => { editing = editChosen && mayEdit(); };
 
-const canEditClass = () => editing && !!teacher;
+// The class folders: the moderators', with accounts; else those of a teacher signed in on the Teacher page.
+const keepsClass = () => (ACCOUNT.configured ? !!ACCOUNT.moderator : !!teacher);
+const canEditClass = () => editing && keepsClass();
 const canEditProblem = id => editing && (isMine(id) || !!teacher);
 
 // ------------------------------------------------------------------------------------------- helpers
@@ -160,7 +164,7 @@ function findFolder(ref) {
   return null;
 }
 
-const folderEditable = kind => editing && (kind === 'mine' || (kind === 'class' && !!teacher));
+const folderEditable = kind => editing && (kind === 'mine' || (kind === 'class' && keepsClass()));
 
 function uniqueId(base, taken) {
   let id = base || 'folder';
@@ -196,6 +200,7 @@ function editBar() {
   if (!editing) return '';
   let text;
   if (!teacherChecked) text = 'Edit mode. Checking for a teacher sign-in…';
+  else if (keepsClass() && ACCOUNT.configured) text = `Edit mode. Class folders change for everyone when you press Publish. Your own folders save in this browser.${teacher ? ` Bank problems and lectures change for everyone too (${esc(teacher.repo)}).` : ' To change the bank or a lecture’s problems, sign in on the <a href="../lectures/teach.html">Teacher page</a>, then come back.'}`;
   else if (teacher) text = `Edit mode, as a teacher of ${esc(teacher.repo)}. Your own folders save in this browser; class folders, bank problems and lectures change for everyone.`;
   else text = 'Edit mode. Your folders and problems are saved in this browser only. To change the class folders, the bank or a lecture’s problems, sign in on the <a href="../lectures/teach.html">Teacher page</a>, then come back.';
   return `<div class="ps-editbar">
@@ -1034,7 +1039,7 @@ function addToDialog(id, onlyFolders) {
   const p = get(id);
   const targets = [
     ...ws.folders.map(f => ({ f, kind: 'mine', ref: `m-${f.id}` })),
-    ...(teacher && !isMine(id) ? classFolders.map(f => ({ f, kind: 'class', ref: `c-${f.id}` })) : []),
+    ...(keepsClass() && !isMine(id) ? classFolders.map(f => ({ f, kind: 'class', ref: `c-${f.id}` })) : []),
   ];
   const lectureLine = onlyFolders ? '' : teacher && !isMine(id)
     ? '<div class="dialog-sub"><h3>A lecture</h3><button type="button" class="btn-quiet bordered" id="to-lecture">Add to a lecture…</button></div>'
@@ -1341,9 +1346,49 @@ async function classFoldersOnGitHub() {
 const sameFolders = (a, b) => a.length === b.length
   && a.every((x, i) => x.name === b[i].name.trim() && x.problems.join('\n') === b[i].problems.join('\n'));
 
+// The moderators' class folders, from the database. Changes not published yet stay on the page.
+async function loadClass() {
+  if (!ACCOUNT.configured || !ACCOUNT.loadSite || embed || classDirty) return;
+  let site;
+  try { site = await siteClassFolders(new Set(bank.keys())); } catch { return; }    // the last ones seen stay
+  if (classDirty) return;                       // changed meanwhile: from the version it was changed from
+  classVersion = site.version;
+  const now = site.folders || inBuild;
+  if (JSON.stringify(now) === JSON.stringify(classFolders)) return;
+  classFolders = JSON.parse(JSON.stringify(now));
+  published = JSON.parse(JSON.stringify(now));
+  const q = new URLSearchParams(location.search);
+  if (!$('dialog').open && !q.has('p') && !q.has('lecture') && !q.has('set') && !q.has('all')) await render();   // pages that show them
+}
+
+async function publishForEveryone(button) {
+  const fail = text => { if (button) button.disabled = false; flash(text, 'bad'); };
+  const folders = classFolders.map(f => ({ id: f.id, name: f.name.trim(), problems: f.problems }));
+  let version;
+  try {
+    // the page couldn't ask before: only over what it was changed from
+    if (classVersion === null) {
+      const site = await siteClassFolders(new Set(bank.keys()));
+      if (!sameFolders(site.folders || inBuild, published)) version = null;
+      else classVersion = site.version;
+    }
+    if (classVersion !== null) version = await ACCOUNT.saveSite('problemset', { folders }, classVersion);
+  } catch (err) { fail(err.message); return; }
+  if (typeof version !== 'number') {
+    fail('Another moderator changed the class folders since this page read them, so yours were not published. Reload the page to see the new folders, then make your change again.');
+    return;
+  }
+  classVersion = version;
+  classDirty = false;
+  published = JSON.parse(JSON.stringify(classFolders));
+  await render();
+  flash('Published. Everyone sees the new class folders now.', 'good');
+}
+
 async function publishClass() {
   const button = document.querySelector('[data-act="publish-class"]');
   if (button) button.disabled = true;
+  if (ACCOUNT.configured) { await publishForEveryone(button); return; }
   // Publishing writes the whole file: if someone changed it since this page read the folders, that change
   // would be lost, so stop and say so instead.
   let now;
@@ -1537,7 +1582,8 @@ async function start() {
     return;
   }
   bank = new Map(data.problems.map(p => [p.id, p]));
-  classFolders = data.folders;
+  inBuild = data.folders;
+  classFolders = JSON.parse(JSON.stringify(keptClassFolders(new Set(bank.keys())) || inBuild));
   published = JSON.parse(JSON.stringify(classFolders));
   wire();
   let could = mayEdit();
@@ -1555,11 +1601,12 @@ async function start() {
   // Signed in or out, or a folder shared or taken down: the shared folders again.
   if (ACCOUNT.configured && ACCOUNT.on) {
     ACCOUNT.on(what => {
-      if (what === 'auth') followAccount();
+      if (what === 'auth') { followAccount(); if (classVersion === null) loadClass(); }
       if (what === 'auth' || what === 'shared') loadShared();
     });
     followAccount();             // signed in while the page was being drawn
     loadShared();
+    loadClass();
   }
   if (editing && !teacherChecked) { await findTeacher(); render(); }
 }

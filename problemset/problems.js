@@ -42,6 +42,32 @@ export async function loadBank(url = new URL('../problems/bank.json', import.met
   return { problems, folders, updated: data.updated || '' };
 }
 
+// With accounts set up, the moderators keep the class folders in the database (js/account.js, loadSite), so a change
+// shows for everyone at once; until they change them there, the ones published with the site show. The last copy
+// seen is kept here for the next page.
+const CLASS_KEY = 'prep.site.v1.problemset';
+function tidyFolders(raw, known) {
+  if (!raw || !Array.isArray(raw.folders)) return null;
+  const seen = new Set();
+  return raw.folders.filter(f => f && typeof f.id === 'string' && /^[\w-]{1,80}$/.test(f.id) && typeof f.name === 'string' && f.name.trim()
+    && !seen.has(f.id) && seen.add(f.id))
+    .map(f => ({ id: f.id, name: f.name.trim().slice(0, 80), problems: [...new Set((Array.isArray(f.problems) ? f.problems : []).filter(id => known.has(id)))] }));
+}
+export function keptClassFolders(known) {
+  if (!(window.PREP_ACCOUNT && window.PREP_ACCOUNT.configured)) return null;
+  try { return tidyFolders(JSON.parse(localStorage.getItem(CLASS_KEY) || 'null'), known); } catch { return null; }
+}
+// Resolves with { version, folders }: folders null when the moderators haven't changed them (version 0).
+export async function siteClassFolders(known) {
+  await window.PREP_ACCOUNT.ready;
+  const row = await window.PREP_ACCOUNT.loadSite('problemset');
+  const folders = row ? tidyFolders(row.workspace, known) : null;
+  try {
+    if (folders) localStorage.setItem(CLASS_KEY, JSON.stringify({ folders })); else localStorage.removeItem(CLASS_KEY);
+  } catch { /* asked for again on the next page */ }
+  return { version: row ? row.version : 0, folders };
+}
+
 // A lecture's manifest (its sections and their slides), or null when it can't be had; asked for once a page.
 // When the connection or the website failed (offline, an error 500) it is asked for again next time, so the
 // section titles come back with the connection; a lecture without one (404) or a damaged one is not.

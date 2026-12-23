@@ -8,7 +8,7 @@
 
 import {
   TYPES, LEVELS, ROUNDS, roundOf, MINUTES, loadBank, loadLectures, lectureManifest, allTopics, checkable, checkPart,
-  partPlaceholder, markdown, solutionHTML, progress, rng, shuffle, pageHref,
+  partPlaceholder, markdown, solutionHTML, progress, rng, shuffle, pageHref, keptClassFolders, siteClassFolders,
 } from './problems.js';
 
 const $ = id => document.getElementById(id);
@@ -802,7 +802,8 @@ async function main() {
     return;
   }
   bank = new Map(data.problems.map(p => [p.id, p]));
-  classFolders = data.folders;
+  const known = new Set(bank.keys());
+  classFolders = keptClassFolders(known) || data.folders;
   wire();
   // A test left running (the tab was closed or reloaded) carries on, if this is its address.
   const saved = savedRun();
@@ -817,6 +818,15 @@ async function main() {
     }
   }
   draw();
+  // The moderators' class folders, when they changed since this browser last saw them; not under someone's hands.
+  let touched = false;
+  $('app').addEventListener('input', () => { touched = true; }, { once: true });
+  try {
+    const now = (await siteClassFolders(known)).folders || data.folders;
+    if (JSON.stringify(now) === JSON.stringify(classFolders)) return;
+    classFolders = now;
+    if (!run && !made && !touched && !q.has('set')) draw();
+  } catch { /* no accounts on this site, or no connection: the ones it has */ }
 }
 
 main();

@@ -31,8 +31,28 @@ class, set up your own sender under Authentication → Emails → SMTP Settings.
 ## What people can do
 
 - **Editing Lessons, Teaching and the Problemset is for moderators only, for now** (`canEdit()` in `js/app.js`,
-  `mayEdit()` in `problemset/problemset.js`). Those edits are kept in the moderator's own browser; what reaches
-  everyone is folder pictures, shared folders, accepted suggestions, and changes made in the repository.
+  `mayEdit()` in `problemset/problemset.js`), and **their changes reach everyone**. In Lessons and Teaching a change
+  is saved for everyone about a second after it is made; others see it when they next open or come back to the tab.
+  Two moderators can work at once: their changes are put together, and if both changed the same item, the later
+  one stays. In the Problemset, class folders change for everyone on **Publish**; writing bank problems and
+  attaching problems to lectures still go through the Teacher page's GitHub sign-in. (After updating to this, run
+  `schema.sql` again: that adds the table `site_workspaces`. Until then changes wait in the moderator's browser.)
+- A recording uploaded as a file stays in the moderator's browser, so others can't play it: use a link (YouTube).
+- Once a moderator has changed a tab, it shows the copy in the database, not `js/template.js` (or
+  `problemset/folders.json`). To go back to those: `delete from public.site_workspaces where space = 'lessons';`
+  (or `'teaching'`, `'problemset'`).
+- **Undoing a mistake.** Older copies are kept (at most one every 10 minutes, the last 50 of each tab). List them:
+
+  ```sql
+  select id, space, version, made_at, kept_at from public.site_workspace_history order by id desc;
+  ```
+
+  Then put one back, with its id:
+
+  ```sql
+  update public.site_workspaces s set workspace = h.workspace, version = s.version + 1, updated_at = now()
+  from public.site_workspace_history h where h.id = 123 and s.space = h.space;
+  ```
 - Without an account, people only *watch*: the folders, shared ones too. Suggesting and adding to Public need an
   account; the site asks them to sign in. The **Individual** tab is each account's own: it starts empty,
   is saved with the account (table `individual_workspaces`, readable only by its owner) and is the same on every
