@@ -9,6 +9,26 @@ const folder = id => new URL(`../problems/code/${id}/`, import.meta.url);
 const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 const CODE_KEY = 'prep.code.v1.';
 const TEST_SECONDS = 10;
+
+// The Python editor (?python): a page for any code, without a problem. It gets the packages that the code imports.
+export const FREE = { id: 'python', free: true, code: { packages: ['numpy'], seconds: 120 } };
+const FREE_START = `import numpy as np
+
+x = np.arange(5)
+print(x ** 2)
+`;
+const IMPORTS = { numpy: 'numpy', pandas: 'pandas', scipy: 'scipy', sklearn: 'scikit-learn', torch: 'torch', sympy: 'sympy', networkx: 'networkx' };
+// What PyTorch itself imports as soon as something is trained (its optimizers do).
+const TORCH_HELPERS = ['sympy'];
+function importedPackages(code) {
+  const names = new Set();
+  for (const m of code.matchAll(/^[ \t]*(?:from[ \t]+(\w+)|import[ \t]+([^#;\n]+))/gm)) {
+    for (const part of (m[1] || m[2]).split(',')) names.add(part.trim().split(/[\s.]/)[0]);
+  }
+  const wanted = [...names].map(n => IMPORTS[n]).filter(Boolean);
+  if (names.has('torch')) wanted.push(...TORCH_HELPERS);
+  return [...new Set(wanted)].sort();
+}
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || '');
 
 // ------------------------------------------------------------------------------------- the problem's files
@@ -113,7 +133,7 @@ export const solutionBox = p => `<div class="solution code-solution">
 // ------------------------------------------------------------------------------------- Python
 // One worker for the page: it keeps Python, so the next problem starts at once.
 const python = {
-  worker: null, has: null, tests: [], waiting: null, timer: 0,
+  worker: null, torch: false, has: null, tests: [], waiting: null, timer: 0,
 
   end() {
     clearTimeout(this.timer);
@@ -126,7 +146,8 @@ const python = {
   // hear(message) gets every message of the worker until 'done' or 'failed'
   send(message, hear) {
     if (!this.worker) {
-      this.worker = new Worker(new URL('./coding/worker.js', import.meta.url));
+      // the Python that PyTorch runs on can only be loaded by a module
+      this.worker = new Worker(new URL('./coding/worker.js', import.meta.url), { type: this.torch ? 'module' : 'classic' });
       this.worker.onmessage = e => this.waiting && this.waiting(e.data);
       this.worker.onerror = e => { e.preventDefault(); if (this.waiting) this.waiting({ is: 'failed', text: 'Python stopped with an error. Try again.' }); };
     }
@@ -134,13 +155,18 @@ const python = {
     this.worker.postMessage(message);
   },
 
-  open(p, onState) {
-    if (this.has === p.id) return Promise.resolve();
+  open(p, code, onState) {
+    const { files = [], hidden = [] } = p.code;
+    const imported = importedPackages(code);
+    const optional = (p.code.optional || []).some(x => imported.includes(x)) ? [...p.code.optional, ...TORCH_HELPERS].filter(x => imported.includes(x)) : [];
+    const packages = p.free ? imported : [...new Set([...p.code.packages, ...optional])];
+    const key = [p.id, ...packages].join(' ');
+    if (this.has === key) return Promise.resolve();
+    if (this.torch !== packages.includes('torch')) { this.end(); this.torch = !this.torch; }      // another Python
     return new Promise((resolve, reject) => {
-      const { packages = [], files = [], hidden = [] } = p.code;
-      this.send({ do: 'open', problem: { id: p.id, packages, files, hidden } }, m => {
+      this.send({ do: 'open', problem: { id: p.id, free: !!p.free, packages, files, hidden } }, m => {
         if (m.is === 'state') onState(m.text);
-        else if (m.is === 'ready') { this.has = p.id; this.tests = m.tests; this.waiting = null; resolve(); }
+        else if (m.is === 'ready') { this.has = key; this.tests = m.tests; this.waiting = null; resolve(); }
         else if (m.is === 'failed') { this.end(); reject(new Error(m.text)); }
       });
     });
@@ -156,15 +182,16 @@ export function makeIde(p, { changed }) {
   const keys = MAC ? ['⌘ Return', '⇧ ⌘ Return'] : ['Ctrl Enter', 'Ctrl Shift Enter'];
   el.innerHTML = `
     <div class="ide-bar">
-      <span class="ide-file">solution.py</span>
+      <span class="ide-file">${p.free ? 'program.py' : 'solution.py'}</span>
       <span class="ide-saved" role="status"></span>
       <button type="button" class="btn-quiet small" data-ide="reset">Reset</button>
       <button type="button" class="btn-quiet small" data-ide="download">Download</button>
     </div>
     <div class="ide-code"><p class="code-note">Loading the editor…</p></div>
     <div class="ide-actions">
-      <button type="button" class="btn-quiet bordered" data-ide="run" title="Run the file and try the samples (${keys[0]})" disabled>Run</button>
-      <button type="button" class="btn" data-ide="check" title="Run every test (${keys[1]})" disabled>Check</button>
+      ${p.free ? `<button type="button" class="btn" data-ide="run" title="Run the file (${keys[0]})" disabled>Run</button>`
+    : `<button type="button" class="btn-quiet bordered" data-ide="run" title="Run the file and try the samples (${keys[0]})" disabled>Run</button>
+      <button type="button" class="btn" data-ide="check" title="Run every test (${keys[1]})" disabled>Check</button>`}
       <button type="button" class="btn-quiet bordered" data-ide="stop" hidden>Stop</button>
       <span class="ide-state" role="status"></span>
     </div>
@@ -199,12 +226,12 @@ export function makeIde(p, { changed }) {
   async function load() {
     const box = $('.ide-code');
     try {
-      const [cm, first] = await Promise.all([loadEditor(), problemFile(p.id, 'starter.py')]);
+      const [cm, first] = await Promise.all([loadEditor(), p.free ? FREE_START : problemFile(p.id, 'starter.py')]);
       if (gone) return;
       starter = first;
       box.innerHTML = '';
-      editor = cm.createEditor({ parent: box, doc: kept() ?? starter, label: 'Your Python code', run: () => go(false), check: () => go(true), changed: edited });
-      button('run').disabled = button('check').disabled = false;
+      editor = cm.createEditor({ parent: box, doc: kept() ?? starter, label: 'Your Python code', run: () => go(false), check: () => go(!p.free), changed: edited });
+      setBusy(false);
     } catch {
       box.innerHTML = '<p class="code-note">The editor could not be loaded. Check the internet connection. <button type="button" class="btn-quiet bordered small" data-ide="again">Try again</button></p>';
     }
@@ -212,7 +239,7 @@ export function makeIde(p, { changed }) {
 
   // ------------------------------------------------------------------------- running
   function setBusy(on) {
-    button('run').disabled = button('check').disabled = on;
+    for (const b of el.querySelectorAll('[data-ide="run"], [data-ide="check"]')) b.disabled = on;
     button('stop').hidden = !on;
   }
   const say = (text, kind = '') => { state.textContent = text; state.className = `ide-state ${kind}`; };
@@ -226,9 +253,9 @@ export function makeIde(p, { changed }) {
     editor.mark([]);
     say('Starting…');
     try {
-      await python.open(p, text => { if (busy === turn) say(text); });
+      await python.open(p, editor.text(), text => { if (busy === turn) say(text); });
     } catch (e) {
-      if (busy === turn) finish(turn, () => say(e.message, 'bad'));
+      if (busy === turn) finish(turn, () => { results.hidden = true; say(e.message, 'bad'); });
       return;
     }
     if (busy !== turn) return;
@@ -318,6 +345,7 @@ export function makeIde(p, { changed }) {
     const kind = good ? 'good' : 'bad';
     if (slow) say('Stopped: it took too long.', kind);
     else if (!ran || !ran.ok) say(ran && ran.error && ran.error.line ? `Error in line ${ran.error.line}.` : 'Your program stopped with an error.', kind);
+    else if (p.free) say(ran.output ? 'Finished.' : 'Finished. It printed nothing.');
     else if (good) say(all ? `All ${n} tests pass. Solved.` : `${n === 1 ? 'The sample passes' : n === 2 ? 'Both samples pass' : `All ${n} samples pass`}. Check runs every test.`, kind);
     else if (passed === n) say(`The ${all ? 'tests' : 'samples'} pass, but your code uses something this problem doesn’t allow.`, kind);
     else say(`${passed} of ${plural(n, all ? 'test' : 'sample')} ${passed === 1 ? 'passes' : 'pass'}.`, kind);
@@ -338,7 +366,7 @@ export function makeIde(p, { changed }) {
     else if (act === 'again') { $('.ide-code').innerHTML = '<p class="code-note">Loading the editor…</p>'; load(); }
     else if (!editor) return;
     else if (act === 'reset') {
-      if (editor.text() === starter) { say('This is the starter code.'); return; }
+      if (editor.text() === starter) { say(p.free ? 'Nothing has been changed.' : 'This is the starter code.'); return; }
       editor.replace(starter);
       state.className = 'ide-state';
       state.innerHTML = 'The starter code is back. <button type="button" class="btn-quiet small" data-ide="undo">Undo</button>';
@@ -346,7 +374,7 @@ export function makeIde(p, { changed }) {
     else if (act === 'download') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([editor.text()], { type: 'text/x-python' }));
-      a.download = `${p.id}.py`;
+      a.download = p.free ? 'program.py' : `${p.id}.py`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     }

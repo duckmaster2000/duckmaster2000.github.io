@@ -2,7 +2,7 @@
   "id": "count-adjacent-zeros",
   "number": 1188,
   "title": "Count Adjacent 00 Pairs",
-  "statement": "Build a hand-configured network that counts the number of contiguous windows of length two containing two zeros.\n\nWrite the class `AdjacentZerosModel`.\n\nInput is a `torch.int32` tensor `(B,L)` containing only binary values, with `L >= 2`. For each row, count all indices i such that both `images[i]` and `images[i+1]` are zero. Overlapping windows count separately. Return `(B,)` as `torch.int32`.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.\n\nThis page runs your code on a small imitation of PyTorch, which has only what these rules allow.",
+  "statement": "Build a hand-configured network that counts the number of contiguous windows of length two containing two zeros.\n\nWrite the class `AdjacentZerosModel`.\n\nInput is a `torch.int32` tensor `(B,L)` containing only binary values, with `L >= 2`. For each row, count all indices i such that both `images[i]` and `images[i+1]` are zero. Overlapping windows count separately. Return `(B,)` as `torch.int32`.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.",
   "topics": [
     "PyTorch training",
     "CNNs"
@@ -12,7 +12,8 @@
   "type": "program",
   "code": {
     "packages": [
-      "numpy"
+      "numpy",
+      "torch"
     ]
   },
   "answer": {},

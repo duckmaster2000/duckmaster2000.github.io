@@ -2,14 +2,20 @@
 // that never ends can be stopped (ide.js ends the worker).  Python is Pyodide (MPL-2.0, https://pyodide.org), which
 // comes from a public server the first time and from the browser's own store after that.
 //
-//   in:   {do: 'open', problem: {id, packages, files, hidden}}      gets Python and the problem ready
+//   in:   {do: 'open', problem: {id, packages, files, hidden, free}}      gets Python and the problem ready
+//                                                                  (free: no problem, only the packages)
 //         {do: 'run', code, main, all}                              runs the file, then the samples, or all the tests
 //   out:  {is: 'state', text}  {is: 'ready', tests}  {is: 'failed', text}
 //         {is: 'began'}  {is: 'ran', result}  {is: 'testing', i}  {is: 'tested', i, result}  {is: 'done'}
 /* global importScripts, loadPyodide */
-const PYTHON = 'https://cdn.jsdelivr.net/pyodide/v0.29.0/full/';
-const MODULES = ['grader.py', 'tinytorch.py', 'counting.py', 'tables.py', 'projects.py'];
-const NAMES = { numpy: 'NumPy', pandas: 'pandas', 'scikit-learn': 'scikit-learn' };
+// PyTorch needs the Python it was compiled for (js/vendor/torch/README.md); a worker has one or the other (ide.js).
+const PLAIN = 'https://cdn.jsdelivr.net/pyodide/v0.29.0/full/';
+const FOR_TORCH = 'https://cdn.jsdelivr.net/pyodide/v314.0.2/full/';
+const TORCH = new URL('../../js/vendor/torch/torch-2.13.0-pyodide-314.0.2.whl', self.location.href).href;
+const KEPT = 'prep-python-1';       // the browser's store for PyTorch, a large file that never changes under its name
+let PYTHON = PLAIN;
+const MODULES = ['grader.py', 'counting.py', 'tables.py', 'projects.py'];
+const NAMES = { numpy: 'NumPy', pandas: 'pandas', 'scikit-learn': 'scikit-learn', scipy: 'SciPy', torch: 'PyTorch' };
 
 const say = message => self.postMessage(message);
 let py = null, grader = null, tests = [], data = [];
@@ -63,15 +69,19 @@ async function get(url, how) {
   return how === 'bytes' ? new Uint8Array(await r.arrayBuffer()) : r.text();
 }
 
-async function python() {
+async function python(torch) {
   if (py) return;
+  if (torch) PYTHON = FOR_TORCH;
   doingNow('Starting Python');
   const NO_PYTHON = 'Python could not be loaded. Check the internet connection, then try again.';
   try {
-    // importScripts can't be stopped, so these two are fetched first and then come from the browser's store
-    await Promise.all(['pyodide.js', 'pyodide.asm.js'].map(f => fetch(PYTHON + f)));
-    importScripts(`${PYTHON}pyodide.js`);
-    py = await loadPyodide({ indexURL: PYTHON });
+    // importScripts and import() can't be stopped, so these two are fetched first and then come from the browser's store
+    await Promise.all((torch ? ['pyodide.mjs', 'pyodide.asm.mjs'] : ['pyodide.js', 'pyodide.asm.js']).map(f => fetch(PYTHON + f)));
+    if (torch) py = await (await import(`${PYTHON}pyodide.mjs`)).loadPyodide({ indexURL: PYTHON });
+    else {
+      importScripts(`${PYTHON}pyodide.js`);
+      py = await loadPyodide({ indexURL: PYTHON });
+    }
   } catch { throw new Unreachable(NO_PYTHON); }
   const sources = await Promise.all(MODULES.map(f => get(f)));
   await add(['numpy']);
@@ -81,12 +91,37 @@ async function python() {
   grader = py.pyimport('grader');
 }
 
+let hasTorch = false;
+async function addTorch() {
+  if (hasTorch) return;
+  doingNow('Loading PyTorch');
+  try {
+    await py.loadPackage('typing-extensions', { messageCallback() {}, errorCallback() {} });
+    let kept = null, r = null;
+    try { kept = await caches.open(KEPT); r = await kept.match(TORCH); } catch { /* no store: the browser's cache has it */ }
+    if (!r) {
+      r = await steadyFetch(TORCH);
+      if (!r.ok) throw new Error(`error ${r.status}`);
+      if (kept) try { await kept.put(TORCH, r.clone()); } catch { /* full: loaded again next time */ }
+    }
+    py.unpackArchive(await r.arrayBuffer(), 'wheel', { extractDir: py.runPython('import site; site.getsitepackages()[0]') });
+  } catch { throw new Unreachable('PyTorch could not be loaded. Check the internet connection, then try again.'); }
+  say({ is: 'state', text: 'Starting PyTorch…' });
+  py.runPython('import torch');
+  hasTorch = true;
+}
+
+const has = name => Object.keys(py.loadedPackages).some(p => p.toLowerCase() === name);      // "Jinja2"
 async function add(packages) {
-  for (const name of packages.filter(p => !py.loadedPackages[p])) {
+  if (packages.includes('torch')) {
+    await add(packages.filter(p => p !== 'torch'));
+    return addTorch();
+  }
+  for (const name of packages.filter(p => !has(p))) {
     doingNow(`Loading ${NAMES[name] || name}`);
     try { await py.loadPackage(name, { messageCallback() {}, errorCallback() {} }); } catch { /* seen below */ }
-    if (!py.loadedPackages[name]) throw new Unreachable(`${NAMES[name] || name} could not be loaded. Check the internet connection, then try again.`);
-    py.runPython(`import ${{ 'scikit-learn': 'sklearn' }[name] || name}`);      // not in the time of the first run
+    if (!has(name)) throw new Unreachable(`${NAMES[name] || name} could not be loaded. Check the internet connection, then try again.`);
+    if (NAMES[name]) py.runPython(`import ${{ 'scikit-learn': 'sklearn' }[name] || name}`);      // not in the time of the first run
   }
 }
 
@@ -102,8 +137,15 @@ function putFiles() {
 
 async function open(p) {
   const at = new URL(`../../problems/code/${p.id}/`, self.location.href);
-  await python();
+  await python(p.packages.includes('torch'));
   await add(p.packages);
+  if (p.free) {
+    data = [];
+    putFiles();
+    tests = result(grader.load('', '')).tests;
+    say({ is: 'ready', tests });
+    return;
+  }
   const file = (folder, name) => get(new URL(`${folder}/${encodeURIComponent(name)}`, at), 'bytes');
   const [checks, solution, ...bytes] = await Promise.all([
     get(new URL('checks.py', at)), get(new URL('solution.py', at)),

@@ -659,6 +659,8 @@ def problem_error(p, stem):
             return isinstance(v, list) and all(isinstance(x, str) and _FILE_NAME.fullmatch(x) for x in v)
         if not isinstance(c, dict) or not names(c.get("packages")):
             return 'a coding problem needs "code" with a list of "packages"'
+        if not names(c.get("optional", [])):
+            return '"optional" in "code" must be a list of packages'
         if not names(c.get("files", [])) or not names(c.get("hidden", [])):
             return '"files" and "hidden" in "code" must be lists of file names'
         if "seconds" in c and not (_is_num(c["seconds"]) and 1 <= c["seconds"] <= 300):

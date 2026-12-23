@@ -2,7 +2,7 @@
   "id": "regress-local-bump",
   "number": 1200,
   "title": "Localized Smooth Bump Regression",
-  "statement": "Train a model that predicts an unknown number from the given inputs. What counts is how well it does on inputs it hasn't seen, not how small the training error is.\n\n#### Data\n\nEach example has one scalar input. The target consists of a broad background curve plus a localized smooth bump or dip whose center and width are not supplied. The bump occupies only part of the input interval, so a model with excessive smoothing may miss it while a high-capacity model may overfit noise.\n\n`x` is a list of 400 numbers in `train.json` and of 100 in `valid.json`, and `y` a list of as many targets. 200 more examples are kept back for the test.\n\n#### Your code\n\nThe file runs once from top to bottom: load the data and train the model there. Then the tests call `predict(test_path)`, where `test_path` is a JSON file with only `\"x\"`. It returns a plain list with one number for each input, in the same order.\n\n- Compare several models or settings on the validation data, and print what you find: Run shows it.\n- Work out every mean, scale or other statistic from the training data, never from the test inputs.\n- `predict` uses the trained model; it must not train anything, or read `train.json` or `valid.json`.\n- You may import NumPy, pandas, scikit-learn, SciPy and Python's standard library. PyTorch isn't available here.\n\n#### Score\n\nThe score compares your mean squared error with that of always answering the mean of the training targets:\n\n\\[\n100\\max\\left(0,\\,1-\\frac{MSE_{\\text{model}}}{MSE_{\\text{mean}}}\\right).\n\\]\n\nA score of 85 passes.",
+  "statement": "Train a model that predicts an unknown number from the given inputs. What counts is how well it does on inputs it hasn't seen, not how small the training error is.\n\n#### Data\n\nEach example has one scalar input. The target consists of a broad background curve plus a localized smooth bump or dip whose center and width are not supplied. The bump occupies only part of the input interval, so a model with excessive smoothing may miss it while a high-capacity model may overfit noise.\n\n`x` is a list of 400 numbers in `train.json` and of 100 in `valid.json`, and `y` a list of as many targets. 200 more examples are kept back for the test.\n\n#### Your code\n\nThe file runs once from top to bottom: load the data and train the model there. Then the tests call `predict(test_path)`, where `test_path` is a JSON file with only `\"x\"`. It returns a plain list with one number for each input, in the same order.\n\n- Compare several models or settings on the validation data, and print what you find: Run shows it.\n- Work out every mean, scale or other statistic from the training data, never from the test inputs.\n- `predict` uses the trained model; it must not train anything, or read `train.json` or `valid.json`.\n- You may import NumPy, pandas, scikit-learn, SciPy, PyTorch and Python's standard library.\n\n#### Score\n\nThe score compares your mean squared error with that of always answering the mean of the training targets:\n\n\\[\n100\\max\\left(0,\\,1-\\frac{MSE_{\\text{model}}}{MSE_{\\text{mean}}}\\right).\n\\]\n\nA score of 85 passes.",
   "topics": [
     "least squares",
     "model selection"
@@ -15,6 +15,9 @@
       "numpy",
       "pandas",
       "scikit-learn"
+    ],
+    "optional": [
+      "torch"
     ],
     "files": [
       "train.json",

@@ -361,6 +361,7 @@ class SiteTest(unittest.TestCase):
         pro = next(p for p in real if p["type"] == "program" and p["code"].get("hidden"))
         vary(pro, ["code"], None, [], "numpy")
         vary(pro, ["code", "packages"], None, [], "numpy", [3], [""], ["../x"])
+        vary(pro, ["code", "optional"], None, [], "torch", ["torch"], ["../x"], [3])
         vary(pro, ["code", "files"], None, [], "a.csv", ["../a.csv"], ["a b.csv"], [3])
         vary(pro, ["code", "hidden"], None, [], "a.csv", ["../a.csv"])
         vary(pro, ["code", "seconds"], None, 0, -5, "60", True, 1.5, 60, 1000000)
@@ -390,6 +391,15 @@ class SiteTest(unittest.TestCase):
             elif k in both_drop:
                 self.assertIsNotNone(js, f"the browser keeps this problem but the build drops it "
                                          f"({site.problem_error(p, p['id'])}): {text[:200]}")
+
+    def test_the_pytorch_file_is_the_one_its_readme_names(self):
+        # it is someone else's build, checked once: another file must not take its place unnoticed
+        import hashlib
+        folder = REAL_REPO / "js" / "vendor" / "torch"
+        wheels = list(folder.glob("*.whl"))
+        self.assertEqual(len(wheels), 1)
+        self.assertIn(hashlib.sha256(wheels[0].read_bytes()).hexdigest(), (folder / "README.md").read_text())
+        self.assertIn(wheels[0].name, (REAL_REPO / "problemset" / "coding" / "worker.js").read_text())
 
     def test_every_problem_in_the_real_bank_is_valid(self):
         import importlib.util

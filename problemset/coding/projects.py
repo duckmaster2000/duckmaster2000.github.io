@@ -19,7 +19,7 @@ def _load(path):
 
 
 def project():
-    g.rules(imports=["numpy", "pandas", "sklearn", "scipy", *STANDARD])
+    g.rules(imports=["numpy", "pandas", "sklearn", "scipy", "torch", *STANDARD])
     # Read now: a program could change its own copies.
     train, valid, test = _load("train.json"), _load("valid.json"), _load("hidden/test.json")
     mean = float(np.mean(train["y"]))

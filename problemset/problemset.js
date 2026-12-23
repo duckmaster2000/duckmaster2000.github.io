@@ -8,6 +8,7 @@
 //   ?all  [&round=&topic=&level=&type=&q=&unsolved=1]   the whole bank, filtered
 //   ?lecture=<slug>        the problems attached to a lecture, by section, then related ones  (#s<section>)
 //   ?set=<id>,<id>&title=  a given list, such as the problems missed in a test
+//   ?python                an editor for any Python code (ide.js)
 //   ?p=1001&embed=1        only the problem, inside a lesson on the Lessons tab (js/app.js)
 //
 // The folders come in two parts. Curated: the class folders, and folders the moderators accepted; anyone can
@@ -21,7 +22,7 @@ import {
   TYPES, LEVELS, ROUNDS, roundOf, SOURCES, loadBank, loadLectures, lectureManifest, allTopics, problemError,
   checkPart, partPlaceholder, isCoding, markdown, solutionHTML, progress, pageHref, pageKey, keptClassFolders, siteClassFolders,
 } from './problems.js';
-import { makeIde, fillSamples, fillSolution, solutionBox } from './ide.js';
+import { FREE, makeIde, fillSamples, fillSolution, solutionBox } from './ide.js';
 import { editorHTML, wireEditor, readEditor, slugOf } from './editor.js';
 import { BRANCH, findTeacher as askForTeacher, changeLecture as commitLecture } from './teacher.js';
 
@@ -268,7 +269,7 @@ function homeView() {
   const mine = ws.folders;
   return `<div class="ps-head">
       <div class="ps-head-text"><h1>Problemset</h1><p>Olympiad-style problems with hints and worked answers. Every problem has a number and a page of its own. Open a folder to practise, or make a mock test from any mix of lectures and topics.</p></div>
-      <div class="ps-tools"><a class="btn" href="test.html">Make a mock test</a>${mode()}</div>
+      <div class="ps-tools"><a class="btn" href="test.html">Make a mock test</a><a class="btn-quiet bordered" href="?python" data-nav>Python editor</a>${mode()}</div>
     </div>
     ${editBar()}
     ${flashLine}
@@ -583,9 +584,18 @@ function placeIde() {
   document.body.classList.toggle('code-page', !!place);
   if (ide && ide.id !== id) { ide.close(); ide = null; }
   if (!place) return;
-  if (!ide) ide = makeIde(get(id), { changed: () => { const at = document.querySelector(`[data-progress="${CSS.escape(id)}"]`); if (at) at.innerHTML = progressHTML(id); } });
+  if (!ide) ide = makeIde(id === FREE.id ? FREE : get(id), { changed: () => { const at = document.querySelector(`[data-progress="${CSS.escape(id)}"]`); if (at) at.innerHTML = progressHTML(id); } });
   place.replaceWith(ide.el);
   ide.measure();
+}
+
+// Any code, without a problem.
+function pythonView() {
+  document.title = 'Python editor · USAAIO Prep';
+  return `<div class="pp-top"><a class="back-link" href="./" data-nav>← Problemset</a></div>
+    <h1 class="pp-title">Python editor</h1>
+    <p class="free-note">Your code runs in this browser and is kept in it. You can import NumPy, pandas, SciPy, scikit-learn and PyTorch. The first run with PyTorch downloads about 40 MB.</p>
+    <div class="free-code"><div data-ide-for="${FREE.id}"></div></div>`;
 }
 
 function progressHTML(id) {
@@ -746,6 +756,7 @@ async function render() {
     const slug = q.get('lecture');
     html = lectureView(slug, lectures.some(l => l.slug === slug) ? await manifest(slug) : null);
   }
+  else if (q.has('python')) html = pythonView();
   else if (q.has('folder')) html = folderView(q.get('folder'));
   else if (q.has('set')) html = setView(q);
   else if (q.has('all') || q.has('topic')) html = allView(q);

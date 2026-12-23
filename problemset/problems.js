@@ -136,6 +136,7 @@ export function problemError(p, id = p && p.id) {
     const c = p.code;
     const names = v => Array.isArray(v) && v.every(x => typeof x === 'string' && /^[\w-]+(\.[\w-]+)*$/.test(x));
     if (!c || typeof c !== 'object' || !names(c.packages)) return 'a coding problem needs “code” with a list of “packages”';
+    if (!names(c.optional ?? [])) return '“optional” in “code” must be a list of packages';
     if (!names(c.files ?? []) || !names(c.hidden ?? [])) return '“files” and “hidden” in “code” must be lists of file names';
     if (c.seconds !== undefined && !(isNum(c.seconds) && c.seconds >= 1 && c.seconds <= 300)) return '“seconds” in “code” must be a number from 1 to 300';
   }

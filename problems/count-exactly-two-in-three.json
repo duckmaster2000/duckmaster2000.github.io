@@ -2,7 +2,7 @@
   "id": "count-exactly-two-in-three",
   "number": 1190,
   "title": "Count Windows with Exactly Two 1s",
-  "statement": "Count every contiguous length-three window containing exactly two ones and one zero.\n\nWrite the class `ExactlyTwoInThreeModel`.\n\n`images` is binary `torch.int32` with shape `(B,L)`, `L >= 3`. Return an int32 tensor `(B,)`. All length-three windows are evaluated independently, so overlapping matches count separately.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.\n\nThis page runs your code on a small imitation of PyTorch, which has only what these rules allow.",
+  "statement": "Count every contiguous length-three window containing exactly two ones and one zero.\n\nWrite the class `ExactlyTwoInThreeModel`.\n\n`images` is binary `torch.int32` with shape `(B,L)`, `L >= 3`. Return an int32 tensor `(B,)`. All length-three windows are evaluated independently, so overlapping matches count separately.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.",
   "topics": [
     "PyTorch training",
     "CNNs",
@@ -13,7 +13,8 @@
   "type": "program",
   "code": {
     "packages": [
-      "numpy"
+      "numpy",
+      "torch"
     ]
   },
   "answer": {},
