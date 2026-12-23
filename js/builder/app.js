@@ -1754,6 +1754,10 @@ function renderData() {
     details.append(el('div', { class: 'p-row', style: { justifyContent: 'space-between', marginTop: '10px' } },
       el('span', { class: 'p-h', style: { margin: 0 }, text: 'Random training samples' }),
       el('button', { type: 'button', class: 'btn-quiet', text: 'Shuffle', onclick: renderData })), grid);
+  } else if (ds.generated) {
+    details.append(el('p', { class: 'p-help', style: { marginTop: '10px' }, text: current.note }));
+    if (ds.points) details.append(pointsView(ds));
+    else details.append(sequencesView(ds));
   } else {
     details.append(el('p', { class: 'p-help', style: { marginTop: '10px' } },
       `Label: “${ds.label}”. ${ds.features.length} feature column${ds.features.length > 1 ? 's' : ''}, standardized to mean 0 and std 1.` +
@@ -1766,6 +1770,42 @@ function renderData() {
       onclick: () => { uploads.splice(uploads.indexOf(ds), 1); pickDataset('mnist'); },
     })));
   }
+}
+
+// The training points of a 2-feature dataset, coloured by class.
+const CLASS_COLORS = ['#e2a65a', '#7fa7e8', '#93c47d', '#d98fc4', '#5fb8a6', '#e3a3a3', '#a99be6', '#cdb47c', '#68c2d6', '#9aaab8'];
+function pointsView(ds) {
+  const size = 280;
+  const c = el('canvas', { class: 'points', width: size * 2, height: size * 2, style: { width: size + 'px', height: size + 'px' }, 'aria-label': `The ${fmtInt(ds.train.n)} training points, coloured by class` });
+  const ctx = c.getContext('2d');
+  const xs = ds.train.x;
+  let lo = Infinity, hi = -Infinity;
+  for (const v of xs) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const pad = (hi - lo) * 0.06;
+  const at = (v) => ((v - lo + pad) / (hi - lo + 2 * pad)) * size * 2;
+  for (let i = 0; i < ds.train.n; i++) {
+    ctx.fillStyle = CLASS_COLORS[ds.train.y[i] % CLASS_COLORS.length];
+    ctx.beginPath();
+    ctx.arc(at(xs[2 * i]), size * 2 - at(xs[2 * i + 1]), 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return el('div', { class: 'p-section' },
+    el('div', { class: 'points-wrap' }, c),
+    el('p', { class: 'legend' }, ds.classes.map((name, k) => el('span', {}, el('i', { style: { background: CLASS_COLORS[k] } }), name))));
+}
+// A few sequences of a token dataset, with their labels.
+function sequencesView(ds) {
+  const L = ds.shape[0];
+  const rows = [];
+  for (let k = 0; k < 8; k++) {
+    const i = Math.floor(Math.random() * ds.train.n);
+    const toks = Array.from(ds.train.x.subarray(i * L, i * L + L), (v) => (ds.symbols ? ds.symbols[v] : String(v)));
+    rows.push(el('tr', {}, el('td', { class: 'seq', text: toks.join(ds.symbols ? '' : ' ') }), el('td', { text: ds.classes[ds.train.y[i]] })));
+  }
+  return el('div', { class: 'p-section' },
+    el('p', { class: 'p-help', text: `Each sample is ${L} token numbers (from 0 to ${ds.tokens - 1}${ds.symbols ? `: ${ds.symbols.map((t, i) => `${i} is ${t}`).join(', ')}` : ''}). An Embedding block with at least ${ds.tokens} tokens turns them into vectors.` }),
+    el('table', { class: 'summary seq-table' }, el('thead', {}, el('tr', {}, el('th', { text: 'Sequence' }), el('th', { text: 'Label' }))), el('tbody', {}, rows)),
+    el('div', { class: 'p-row', style: { marginTop: '8px' } }, el('button', { type: 'button', class: 'btn-quiet', text: 'Shuffle', onclick: renderData })));
 }
 
 const uploadOpts = { size: 32, color: 'rgb', testPct: 20 };
@@ -3097,7 +3137,11 @@ function scriptConfig() {
   const ds = loaded[state.datasetId] || uploads.find((d) => d.id === state.datasetId) || null;
   let data;
   let testSize;
-  if (info && BUILT_IN.includes(info)) {
+  if (info && info.generated) {
+    const first = state.graph.nodes.find((n) => n.id === an.order[1]);
+    data = { kind: 'generated', id: info.id, name: info.name, classes: info.classes, tokens: info.tokens || 0, embedding: !!first && first.type === 'Embedding' };
+    testSize = ds ? ds.test.n : 0;
+  } else if (info && BUILT_IN.includes(info)) {
     data = { kind: 'builtin', id: info.id, name: info.name, classes: info.classes, trainImages: state.cifarSize, normalize: state.normalize };
     testSize = 10000;
   } else if (ds && ds.source && ds.source.kind === 'images') {

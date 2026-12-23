@@ -178,9 +178,17 @@ class Parser {
         a = { k: 'call', fn: a, args: this.args(')'), ln };
       } else if (this.peek('[')) {
         this.next();
-        const idx = this.expr();
+        const items = [];
+        let sliced = false;
+        for (;;) {
+          if (this.peek(':')) { this.next(); items.push({ k: 'slice' }); sliced = true; if (!this.peek(',') && !this.peek(']')) fail('Only a plain : is supported in a slice here, as in x[:, -1].', this.line); }
+          else items.push(this.expr());
+          if (!this.peek(',')) break;
+          this.next();
+          if (this.peek(']')) break;
+        }
         this.eat(']');
-        a = { k: 'sub', obj: a, idx };
+        a = items.length === 1 && !sliced ? { k: 'sub', obj: a, idx: items[0] } : { k: 'sub', obj: a, idx: { k: 'tuple', items }, slices: true };
       } else return a;
     }
   }
@@ -291,6 +299,10 @@ const SIG = {
   Flatten: [['start_dim', 1], ['end_dim', -1]],
   Unflatten: ['dim', 'unflattened_size'],
   Identity: [],
+  Embedding: ['num_embeddings', 'embedding_dim', ['padding_idx', null], ['max_norm', null], ['norm_type', 2], ['scale_grad_by_freq', false], ['sparse', false]],
+  LSTM: ['input_size', 'hidden_size', ['num_layers', 1], ['bias', true], ['batch_first', false], ['dropout', 0], ['bidirectional', false], ['proj_size', 0]],
+  GRU: ['input_size', 'hidden_size', ['num_layers', 1], ['bias', true], ['batch_first', false], ['dropout', 0], ['bidirectional', false]],
+  MultiheadAttention: ['embed_dim', 'num_heads', ['dropout', 0], ['bias', true], ['add_bias_kv', false], ['add_zero_attn', false], ['kdim', null], ['vdim', null], ['batch_first', false]],
 };
 
 function bind(sigName, sig, args, line) {
@@ -429,6 +441,26 @@ function makeModule(name, args, line) {
     }
     case 'Identity':
       return { kind: 'identity' };
+    case 'Embedding':
+      if (a.padding_idx !== null || a.max_norm !== null) fail('The builder\u2019s Embedding has no padding_idx or max_norm.', line);
+      return layer('Embedding', { num_embeddings: intArg(a.num_embeddings, 'num_embeddings', line, 1), embedding_dim: intArg(a.embedding_dim, 'embedding_dim', line, 1) }, line, { tokens: true }, label);
+    case 'LSTM':
+    case 'GRU': {
+      if (a.batch_first !== true) fail(`Use ${label}(…, batch_first=True): the builder's sequences are (batch, length, features).`, line);
+      if (a.num_layers !== 1) fail(`The builder's ${name} has one layer. Stack two ${name} blocks instead of num_layers=${a.num_layers}.`, line);
+      if (a.bidirectional) fail(`The builder's ${name} isn't bidirectional.`, line);
+      if (a.dropout || (name === 'LSTM' && a.proj_size)) fail(`The builder's ${name} has no dropout or proj_size.`, line);
+      const spec = layer(name, { hidden_size: intArg(a.hidden_size, 'hidden_size', line, 1) }, line, { in: intArg(a.input_size, 'input_size', line, 1), what: 'input_size' }, label);
+      spec.tupleOut = 'rnn';
+      return spec;
+    }
+    case 'MultiheadAttention': {
+      if (a.batch_first !== true) fail('Use nn.MultiheadAttention(…, batch_first=True): the builder\u2019s sequences are (batch, length, features).', line);
+      if (a.kdim !== null || a.vdim !== null || a.add_bias_kv || a.add_zero_attn || !a.bias) fail('The builder\u2019s SelfAttention is the plain kind: no kdim, vdim, add_bias_kv, add_zero_attn, and with bias.', line);
+      const spec = layer('SelfAttention', { heads: intArg(a.num_heads, 'num_heads', line, 1), causal: false }, line, { in: intArg(a.embed_dim, 'embed_dim', line, 1), what: 'embed_dim' }, label);
+      spec.tupleOut = 'mha';
+      return spec;
+    }
     default:
       fail(`nn.${name} isn't one of the builder's blocks.`, line);
   }
@@ -492,6 +524,17 @@ function evaluate(e, scope, ctx, line) {
     }
     case 'sub': {
       const o = evaluate(e.obj, scope, ctx, line);
+      // The hidden state of an LSTM or GRU: h[-1] is the last step of its output.
+      if (o && o.rnnState) return ctx.trace.apply(layer('SeqPool', { mode: 'last' }, line, null, 'h[-1]'), o.rnnState, line);
+      if (o && o.tensor && e.slices) {
+        // x[:, -1] and x[:, 0] (with any trailing :) pick a step of a sequence (N, L, D).
+        const items = e.idx.items;
+        const pickAt = items[1] && items[1].k !== 'slice' ? evaluate(items[1], scope, ctx, line) : null;
+        if (items[0].k === 'slice' && (pickAt === -1 || pickAt === 0) && items.slice(2).every((i) => i.k === 'slice')) {
+          return ctx.trace.apply(layer('SeqPool', { mode: pickAt === -1 ? 'last' : 'first' }, line, null, `x[:, ${pickAt}]`), o, line);
+        }
+        fail('Only x[:, -1] (the last step) and x[:, 0] (the first) are supported as slices here.', line);
+      }
       const idx = evaluate(e.idx, scope, ctx, line);
       if (o && o.shapeOf) { if (idx === 0) return BATCH; fail('Only x.shape[0] (the batch size) is supported here.', line); }
       if (o && o.kind === 'seq') {
@@ -511,6 +554,10 @@ function evaluate(e, scope, ctx, line) {
 }
 
 function binop(op, a, b, ctx, line) {
+  // x + self.positions, with self.positions = nn.Parameter(...): learned positions
+  if (op === '+' && ((a && a.tensor && b && b.kind === 'param') || (b && b.tensor && a && a.kind === 'param'))) {
+    return ctx.trace.apply(layer('Positions', {}, line, null, 'positions'), a.tensor ? a : b, line);
+  }
   if (a && a.tensor && b && b.tensor) {
     if (op !== '+') fail(`Only + joins two tensors here (as a skip connection), not ${op}.`, line);
     return ctx.trace.node(layer('Add', {}, line, null, '+'), [a, b]);
@@ -583,6 +630,7 @@ function call(e, scope, ctx, stmtLine) {
       }
       return { kind: 'seq', items };
     }
+    if (name === 'Parameter') return { kind: 'param' };
     if (name === 'ModuleList') {
       const list = args[0] ? args[0].value : [];
       return { kind: 'list', items: list };
@@ -590,6 +638,14 @@ function call(e, scope, ctx, stmtLine) {
     return makeModule(name, args, line);
   }
   // Calling a module (or Sequential, or one of your classes) on a tensor
+  if (fn && fn.kind === 'layer' && fn.tupleOut === 'mha') {
+    // self.attn(x, x, x): self-attention, the same tensor three times
+    const pos = args.filter((a) => a.name === undefined);
+    const kw = Object.fromEntries(args.filter((a) => a.name !== undefined).map((a) => [a.name, a.value]));
+    if (pos.length !== 3 || !pos.every((a) => a.value === pos[0].value)) fail('Call nn.MultiheadAttention as self-attention: attn(x, x, x), with the same tensor three times.', line);
+    if (kw.attn_mask !== undefined && kw.attn_mask !== null) fail('The checker can\u2019t follow an attention mask. For causal attention, use the SelfAttention class from the exported code, with causal=True.', line);
+    return run(Object.assign({}, fn, { params: Object.assign({}, fn.params, { causal: !!kw.is_causal }) }), pos[0].value, ctx, line);
+  }
   if (fn && ['layer', 'seq', 'inst', 'identity'].includes(fn.kind)) {
     if (args.length !== 1 || args[0].name) fail('Call a layer with one tensor, like self.conv1(x).', line);
     return run(fn, args[0].value, ctx, line);
@@ -609,6 +665,13 @@ function call(e, scope, ctx, stmtLine) {
 
 function run(mod, x, ctx, line) {
   if (mod.kind === 'identity') return x;
+  if (mod.kind === 'layer' && mod.tupleOut === 'rnn') {
+    // nn.LSTM / nn.GRU give (output, h_n), and an LSTM's h_n is (h_n, c_n)
+    const out = ctx.trace.apply(mod, x, line);
+    const h = { rnnState: out };
+    return [out, mod.type === 'LSTM' ? [h, h] : h];
+  }
+  if (mod.kind === 'layer' && mod.tupleOut === 'mha') return [ctx.trace.apply(mod, x, line), null];
   if (mod.kind === 'layer') return ctx.trace.apply(mod, x, line);
   if (mod.kind === 'seq') return mod.items.reduce((t, m) => run(m, t, ctx, line), x);
   if (mod.kind === 'inst') {
@@ -625,7 +688,31 @@ function run(mod, x, ctx, line) {
   return undefined;
 }
 
+const HELPER_SIG = {
+  LearnedPositions: ['length', 'dim'],
+  SelfAttention: ['dim', 'heads', ['causal', false]],
+  SeqLSTM: ['input_size', 'hidden_size'],
+  SeqGRU: ['input_size', 'hidden_size'],
+  SeqPool: [['mode', 'mean']],
+};
+function helperLayer(name, args, line) {
+  const a = bind(name, HELPER_SIG[name], args, line);
+  switch (name) {
+    case 'LearnedPositions':
+      return layer('Positions', {}, line, { posShape: [intArg(a.length, 'length', line, 1), intArg(a.dim, 'dim', line, 1)] }, name);
+    case 'SelfAttention':
+      return layer('SelfAttention', { heads: intArg(a.heads, 'heads', line, 1), causal: !!a.causal }, line, { in: intArg(a.dim, 'dim', line, 1), what: 'embed_dim' }, name);
+    case 'SeqLSTM':
+    case 'SeqGRU':
+      return layer(name.slice(3), { hidden_size: intArg(a.hidden_size, 'hidden_size', line, 1) }, line, { in: intArg(a.input_size, 'input_size', line, 1), what: 'input_size' }, name);
+    default:
+      if (!['mean', 'max', 'last', 'first'].includes(a.mode)) fail('SeqPool takes "mean", "max", "last" or "first".', line);
+      return layer('SeqPool', { mode: a.mode }, line, null, name);
+  }
+}
+
 function instantiate(cls, args, ctx, line) {
+  if (cls.builderHelper) return helperLayer(cls.builderHelper, args, line);
   if (cls.reshapeHelper) {
     // The builder's own Reshape(*shape) helper, from the exported code.
     const shape = args.map((a) => a.value);
@@ -723,8 +810,24 @@ function splitAssign(text, line) {
   return null;
 }
 
+// "a, (b, c)" -> ["a", "(b, c)"]: the names of an unpacking, split at the top-level commas.
+function splitTargets(target) {
+  const out = [];
+  let d = 0;
+  let cur = '';
+  for (const ch of target) {
+    if (ch === '(' || ch === '[') d++;
+    if (ch === ')' || ch === ']') d--;
+    if (ch === ',' && d === 0) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
 function assign(target, value, scope, ctx, line) {
-  const parts = target.split(',').map((s) => s.trim()).filter(Boolean);
+  target = target.trim();
+  if (/^[([].*[)\]]$/.test(target) && splitTargets(target.slice(1, -1)).length > 1) target = target.slice(1, -1);
+  const parts = splitTargets(target);
   if (parts.length > 1) {
     if (!Array.isArray(value) || value.length !== parts.length) fail(`Can't unpack ${describe(value)} into ${parts.length} names.`, line);
     parts.forEach((p, i) => assign(p, value[i], scope, ctx, line));
@@ -871,7 +974,12 @@ function tensorMethod(name, x, args, ctx, line) {
       const a = bind('x.softmax', ['dim'], args, line);
       return t.apply(layer('Softmax', {}, line, { softmaxDim: a.dim }, 'x.softmax'), x, line);
     }
-    case 'contiguous': case 'float': return x;
+    case 'mean': {
+      const a = bind('x.mean', [['dim', null], ['keepdim', false]], args, line);
+      if (a.dim !== 1 || a.keepdim) fail('Only x.mean(dim=1), the mean over the steps of a sequence, is supported here.', line);
+      return t.apply(layer('SeqPool', { mode: 'mean' }, line, null, 'x.mean'), x, line);
+    }
+    case 'contiguous': case 'float': case 'long': return x;
     default:
       fail(`x.${name}() isn't something this checker knows.`, line);
   }
@@ -930,7 +1038,9 @@ export function readCode(src, datasetShape) {
         }
         // The builder's exported Reshape helper is read as a Reshape block.
         if (cls.isModule && /^(Reshape|View)$/.test(cls.name)) cls.reshapeHelper = true;
-        if (cls.isModule && !cls.reshapeHelper && !cls.methods.forward) fail(`${cls.name} has no forward method.`, line);
+        // ... and so are its sequence helpers (codegen.js HELPERS), by name
+        if (cls.isModule && Object.hasOwn(HELPER_SIG, cls.name)) cls.builderHelper = cls.name;
+        if (cls.isModule && !cls.reshapeHelper && !cls.builderHelper && !cls.methods.forward) fail(`${cls.name} has no forward method.`, line);
         ctx.globals[cls.name] = cls;
         classes.push(cls);
       } else if (/^def\s/.test(text)) {
@@ -962,7 +1072,7 @@ export function readCode(src, datasetShape) {
     if (model) {
       mod = evaluate(parseExpr(model.value, model.line, model.map), {}, ctx, model.line);
     } else {
-      const cls = classes.filter((c) => c.isModule && !c.reshapeHelper).at(-1);
+      const cls = classes.filter((c) => c.isModule && !c.reshapeHelper && !c.builderHelper).at(-1);
       if (!cls) fail('I can\u2019t find a model. Write model = nn.Sequential(...), or a class that subclasses nn.Module.', 1);
       mod = instantiate(cls, [], ctx, cls.line);
       modelLine = cls.line;
@@ -1015,9 +1125,10 @@ function checkSizes(graph, an, problems) {
     if (!s) continue;
     const d = n.declared;
     const name = n.label || n.type;
-    if (d.what === 'in_features' && s.at(-1) !== d.in) {
-      problems.push({ line: n.line, text: `${name} says in_features=${d.in}, but the tensor arriving is ${fmtShape(s)}: ${s.at(-1)} features. Change ${d.in} to ${s.at(-1)}.` });
-    } else if (d.what && d.what !== 'in_features' && s[0] !== d.in) {
+    const lastDim = ['in_features', 'input_size', 'embed_dim'].includes(d.what);
+    if (lastDim && s.at(-1) !== d.in) {
+      problems.push({ line: n.line, text: `${name} says ${d.what}=${d.in}, but the tensor arriving is ${fmtShape(s)}: ${s.at(-1)} features. Change ${d.in} to ${s.at(-1)}.` });
+    } else if (d.what && !lastDim && s[0] !== d.in) {
       problems.push({ line: n.line, text: `${name} says ${d.what}=${d.in}, but the tensor arriving is ${fmtShape(s)}: ${s[0]} channel${s[0] === 1 ? '' : 's'}. Change ${d.in} to ${s[0]}.` });
     }
     if (d.bn === 'BatchNorm2d' && s.length !== 3) problems.push({ line: n.line, text: `BatchNorm2d needs (N, C, H, W), but gets ${fmtShape(s)}. Use BatchNorm1d.` });
@@ -1030,6 +1141,9 @@ function checkSizes(graph, an, problems) {
     }
     if (d.softmaxDim !== undefined && !(d.softmaxDim === 1 || (d.softmaxDim === -1 && s.length === 1))) {
       problems.push({ line: n.line, text: `Softmax over dim=${d.softmaxDim} doesn't give one probability per class here. Use dim=1.` });
+    }
+    if (d.posShape && d.posShape.join() !== s.join()) {
+      problems.push({ line: n.line, text: `LearnedPositions(${d.posShape.join(', ')}) doesn't match the sequence arriving, ${fmtShape(s)}. Use LearnedPositions(${s.join(', ')}).` });
     }
     if (d.flatSize && an.shapes[id] && an.shapes[id][0] !== d.flatSize) {
       problems.push({ line: n.line, text: `The tensor has ${an.shapes[id][0]} values per sample (${fmtShape(s)}), so it can't be viewed as ${d.flatSize}. Use ${an.shapes[id][0]}, or -1.` });

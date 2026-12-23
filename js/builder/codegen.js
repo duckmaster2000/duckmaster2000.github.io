@@ -191,7 +191,9 @@ export function toPyTorch(graph, an, opts) {
   const o = Object.assign({ className: 'Net', datasetShape: null, showShapes: true, training: null, bare: false }, opts);
   if (!an.outputId) return '# Finish the model first: ' + an.problems.join(' ');
   const order = an.order;
-  const usesReshape = expandCustom(graph).nodes.some((n) => n.type === 'Reshape');
+  const flatNodes = expandCustom(graph).nodes;
+  const usesReshape = flatNodes.some((n) => n.type === 'Reshape');
+  const helpers = Object.keys(HELPERS).filter((h) => flatNodes.some((n) => BLOCK[n.type] && BLOCK[n.type].helper === h));
   const isChain = chain(graph, order);
 
   const inShape = an.shapes[an.inputId];
@@ -215,6 +217,8 @@ export function toPyTorch(graph, an, opts) {
       '',
     );
   }
+  // The sequence blocks that PyTorch has no single module for.
+  for (const h of helpers) head.push('', ...HELPERS[h], '');
   // Your reusable blocks become classes, one for each way a block is used (its width and input).
   const ctx = { o, classes: [], names: new Set([o.className]), plans: {}, uses: customUses(graph, an, []) };
   const body = [];
@@ -246,9 +250,11 @@ export function toPyTorch(graph, an, opts) {
     return lines.join('\n');
   }
   const sample = '(' + ['8'].concat(inShape).join(', ') + ')';
+  const first = graph.nodes.find((n) => n.id === order[1]);
+  const tokens = first && first.type === 'Embedding' ? cleanParams('Embedding', first.params).num_embeddings : 0;
   lines.push(
     '',
-    `x = torch.randn${sample}  # a batch of 8`,
+    tokens ? `x = torch.randint(0, ${tokens}, ${sample})  # a batch of 8 sequences of token numbers` : `x = torch.randn${sample}  # a batch of 8`,
     o.showShapes ? `print(model(x).shape)  # torch.Size([8, ${an.shapes[an.outputId].join(', ')}])` : 'print(model(x).shape)',
     o.showShapes ? `print(sum(p.numel() for p in model.parameters()), "parameters")  # ${an.total.toLocaleString('en-US')}` : 'print(sum(p.numel() for p in model.parameters()), "parameters")',
   );
@@ -280,3 +286,60 @@ export function toTfModel(graph, an, datasetShape) {
   model.builderInner = inner; // a reusable block's insides: { sym, inner, graph, an }
   return model;
 }
+
+// Python classes for the blocks PyTorch doesn't have as one module (batch first, like the builder).
+export const HELPERS = {
+  LearnedPositions: [
+    'class LearnedPositions(nn.Module):',
+    '    def __init__(self, length, dim):',
+    '        super().__init__()',
+    '        self.positions = nn.Parameter(torch.randn(length, dim) * 0.02)',
+    '',
+    '    def forward(self, x):',
+    '        return x + self.positions',
+  ],
+  SelfAttention: [
+    'class SelfAttention(nn.Module):',
+    '    def __init__(self, dim, heads, causal=False):',
+    '        super().__init__()',
+    '        self.attn = nn.MultiheadAttention(dim, heads, batch_first=True)',
+    '        self.causal = causal',
+    '',
+    '    def forward(self, x):',
+    '        mask = None',
+    '        if self.causal:  # True above the diagonal: no looking ahead',
+    '            mask = torch.triu(torch.ones(x.size(1), x.size(1), dtype=torch.bool, device=x.device), 1)',
+    '        return self.attn(x, x, x, attn_mask=mask, need_weights=False)[0]',
+  ],
+  SeqLSTM: [
+    'class SeqLSTM(nn.Module):',
+    '    def __init__(self, input_size, hidden_size):',
+    '        super().__init__()',
+    '        self.rnn = nn.LSTM(input_size, hidden_size, batch_first=True)',
+    '',
+    '    def forward(self, x):',
+    '        return self.rnn(x)[0]  # the output at every step',
+  ],
+  SeqGRU: [
+    'class SeqGRU(nn.Module):',
+    '    def __init__(self, input_size, hidden_size):',
+    '        super().__init__()',
+    '        self.rnn = nn.GRU(input_size, hidden_size, batch_first=True)',
+    '',
+    '    def forward(self, x):',
+    '        return self.rnn(x)[0]  # the output at every step',
+  ],
+  SeqPool: [
+    'class SeqPool(nn.Module):',
+    '    def __init__(self, mode="mean"):',
+    '        super().__init__()',
+    '        self.mode = mode',
+    '',
+    '    def forward(self, x):',
+    '        if self.mode == "mean":',
+    '            return x.mean(dim=1)',
+    '        if self.mode == "max":',
+    '            return x.max(dim=1).values',
+    '        return x[:, -1] if self.mode == "last" else x[:, 0]',
+  ],
+};

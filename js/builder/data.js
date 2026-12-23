@@ -13,6 +13,8 @@
   [H, W, C] per image; table rows are numbers already standardized.
 */
 
+import { GENERATED } from './synthetic.js';
+
 export const BUILT_IN = [
   {
     id: 'mnist', name: 'MNIST', shape: [1, 28, 28], note: 'Handwritten digits 0–9. 60,000 training and 10,000 test images.',
@@ -30,6 +32,11 @@ export const BUILT_IN = [
     load: (p, opts) => loadCifar('datasets/cifar10/', p, opts),
     sizes: [10000, 20000, 30000, 40000, 50000],
   },
+  // Made in the browser (synthetic.js): points to classify, and sequences of tokens.
+  ...GENERATED.map((g) => Object.assign({}, g, {
+    generated: true,
+    load: async () => Object.assign({ kind: 'table', mean: null, std: null }, g.make()),
+  })),
 ];
 
 /* ---------------------------------------------------------------- download */
@@ -196,7 +203,8 @@ export function channelStats(ds) {
 export async function loadBuiltIn(info, report, opts) {
   const data = await info.load(report, opts);
   const ds = Object.assign({ id: info.id, name: info.name, shape: info.shape, classes: info.classes, builtIn: true }, data);
-  Object.assign(ds, channelStats(ds));
+  if (info.generated) Object.assign(ds, { generated: true, tokens: info.tokens || 0, points: !!info.points, symbols: info.symbols || null });
+  if (ds.kind === 'image') Object.assign(ds, channelStats(ds));
   return ds;
 }
 

@@ -991,3 +991,10 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointe
 .bh-nav.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 .bh-nav.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
 .bh-nav.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+
+/* generated datasets: points and sequences */
+.points-wrap { display: flex; justify-content: center; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raised); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 0; font-size: 0.8rem; color: var(--ink-2); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.seq-table td.seq { font-family: var(--mono, ui-monospace, monospace); letter-spacing: 0.06em; }
+

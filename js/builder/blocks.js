@@ -22,6 +22,7 @@
     torch(p, inShapes)            PyTorch module, e.g. "nn.ReLU()"
 */
 
+import { seqLayers } from './tflayers.js';
 import { analyze } from './graph.js';
 
 export const CATEGORIES = [
@@ -34,6 +35,7 @@ export const CATEGORIES = [
   { id: 'reg', label: 'Regularization', color: '#9aaab8' },
   { id: 'shape', label: 'Reshaping', color: '#cdb47c' },
   { id: 'merge', label: 'Merge (skip connections)', color: '#68c2d6' },
+  { id: 'seq', label: 'Sequences', color: '#e3a3a3' },
   { id: 'custom', label: 'My blocks', color: '#e8915c' },
 ];
 
@@ -44,6 +46,12 @@ const fmtShapeTuple = (s) => '(' + s.join(', ') + (s.length === 1 ? ',' : '') + 
 function fail(msg) { throw new Error(msg); }
 
 function one(inShapes) { return inShapes[0]; }
+
+// PyTorch starts an LSTM's or GRU's weights uniform in ±1/√H (and it's much quicker than TF.js's orthogonal start).
+function rnnInit(H) {
+  const u = () => tf.initializers.randomUniform({ minval: -1 / Math.sqrt(H), maxval: 1 / Math.sqrt(H) });
+  return { kernelInitializer: u(), recurrentInitializer: u(), biasInitializer: u() };
+}
 
 function needRank(s, ranks, what) {
   if (!ranks.includes(s.length)) {
@@ -408,6 +416,86 @@ export const BLOCKS = [
       return out.length === 3 ? toHWC(y) : y;
     },
     torch: (_p, _s, out) => `Reshape${fmtShapeTuple(out)}`,
+  },
+
+  /* Sequences: a sequence is (L, D), L steps of D features; tokens are (L,) numbers */
+  {
+    type: 'Embedding', label: 'Embedding', cat: 'seq',
+    help: 'Turns each token number into a learned vector: (L,) tokens become (L, D). Use it right after the Input of a sequence dataset.',
+    params: [int('num_embeddings', 'Number of tokens', 16, 1, 100000, 'How many different tokens there can be (the vocabulary). Every token number must be smaller.'),
+      int('embedding_dim', 'Vector size', 32, 1, 4096)],
+    infer(s, p) {
+      const x = one(s);
+      if (x.length !== 1) fail(`Embedding takes a sequence of token numbers (L,), but gets ${fmtShape(x)}. Put it right after the Input of a sequence dataset.`);
+      return [x[0], p.embedding_dim];
+    },
+    count: (_s, p) => p.num_embeddings * p.embedding_dim,
+    summary: (p) => `${p.num_embeddings} → ${p.embedding_dim}`,
+    tf: (x, p) => tf.layers.embedding({ inputDim: p.num_embeddings, outputDim: p.embedding_dim, embeddingsInitializer: tf.initializers.randomNormal({ stddev: 1 }) }).apply(x),
+    torch: (p) => `nn.Embedding(${p.num_embeddings}, ${p.embedding_dim})`,
+  },
+  {
+    type: 'Positions', label: 'Positions', cat: 'seq',
+    help: 'Adds a learned vector for each position, so the blocks after it know where in the sequence each step is. Attention needs this; an LSTM doesn’t.',
+    params: [],
+    infer(s) { const x = one(s); if (x.length !== 2) fail(`Positions works on a sequence (L, D), but gets ${fmtShape(x)}.`); return x.slice(); },
+    count: (s) => one(s)[0] * one(s)[1],
+    summary: (_p, s) => (s ? `${one(s)[0]} positions` : ''),
+    tf: (x) => new (seqLayers().LearnedPositions)({}).apply(x),
+    torch: (_p, s) => `LearnedPositions(${one(s)[0]}, ${one(s)[1]})`,
+    helper: 'LearnedPositions',
+  },
+  {
+    type: 'SelfAttention', label: 'SelfAttention', cat: 'seq',
+    help: 'Multi-head self-attention: every step looks at every other step and takes a weighted mix of them. Causal: each step sees only itself and earlier steps, as in a language model.',
+    params: [int('heads', 'Heads', 4, 1, 64, 'The features are split into this many heads; it must divide them.'), bool('causal', 'Causal (no looking ahead)', false)],
+    infer(s, p) {
+      const x = one(s);
+      if (x.length !== 2) fail(`SelfAttention works on a sequence (L, D), but gets ${fmtShape(x)}.`);
+      if (x[1] % p.heads) fail(`${p.heads} heads don’t divide ${x[1]} features. Pick a number of heads that does.`);
+      return x.slice();
+    },
+    count: (s) => 4 * one(s)[1] * one(s)[1] + 4 * one(s)[1],
+    summary: (p) => `${p.heads} head${p.heads === 1 ? '' : 's'}${p.causal ? ' · causal' : ''}`,
+    tf: (x, p) => new (seqLayers().SelfAttention)({ heads: p.heads, causal: p.causal }).apply(x),
+    torch: (p, s) => `SelfAttention(${one(s)[1]}, ${p.heads}${p.causal ? ', causal=True' : ''})`,
+    helper: 'SelfAttention',
+  },
+  {
+    type: 'LSTM', label: 'LSTM', cat: 'seq',
+    help: 'A recurrent layer that reads the sequence step by step, keeping a memory. Gives its output at every step, (L, H); pool or take the last step after it.',
+    params: [int('hidden_size', 'Hidden size', 64, 1, 2048)],
+    infer(s, p) { const x = one(s); if (x.length !== 2) fail(`LSTM reads a sequence (L, F), but gets ${fmtShape(x)}.${x.length === 1 ? ' Put an Embedding before it.' : ''}`); return [x[0], p.hidden_size]; },
+    count: (s, p) => 4 * p.hidden_size * (one(s)[1] + p.hidden_size + 2),
+    summary: (p) => `→ ${p.hidden_size}`,
+    tf: (x, p) => tf.layers.lstm(Object.assign({ units: p.hidden_size, returnSequences: true }, rnnInit(p.hidden_size))).apply(x),
+    torch: (p, s) => `SeqLSTM(${one(s)[1]}, ${p.hidden_size})`,
+    helper: 'SeqLSTM',
+  },
+  {
+    type: 'GRU', label: 'GRU', cat: 'seq',
+    help: 'Like an LSTM with fewer gates: often as good, and a little faster. Gives its output at every step, (L, H).',
+    params: [int('hidden_size', 'Hidden size', 64, 1, 2048)],
+    infer(s, p) { const x = one(s); if (x.length !== 2) fail(`GRU reads a sequence (L, F), but gets ${fmtShape(x)}.${x.length === 1 ? ' Put an Embedding before it.' : ''}`); return [x[0], p.hidden_size]; },
+    count: (s, p) => 3 * p.hidden_size * (one(s)[1] + p.hidden_size + 2),
+    summary: (p) => `→ ${p.hidden_size}`,
+    tf: (x, p) => tf.layers.gru(Object.assign({ units: p.hidden_size, returnSequences: true }, rnnInit(p.hidden_size))).apply(x),
+    torch: (p, s) => `SeqGRU(${one(s)[1]}, ${p.hidden_size})`,
+    helper: 'SeqGRU',
+  },
+  {
+    type: 'SeqPool', label: 'SeqPool', cat: 'seq',
+    help: 'Turns a sequence (L, D) into one vector (D): the mean or the max over the steps, or just the first or the last step.',
+    params: [pick('mode', 'Keep', 'mean', [['mean', 'Mean over the steps'], ['max', 'Max over the steps'], ['last', 'The last step'], ['first', 'The first step']])],
+    infer(s) { const x = one(s); if (x.length !== 2) fail(`SeqPool works on a sequence (L, D), but gets ${fmtShape(x)}.`); return [x[1]]; },
+    summary: (p) => p.mode,
+    tf(x, p) {
+      if (p.mode === 'mean') return tf.layers.globalAveragePooling1d({}).apply(x);
+      if (p.mode === 'max') return tf.layers.globalMaxPooling1d({}).apply(x);
+      return new (seqLayers().SeqPick)({ which: p.mode }).apply(x);
+    },
+    torch: (p) => `SeqPool("${p.mode}")`,
+    helper: 'SeqPool',
   },
 
   /* Merge */

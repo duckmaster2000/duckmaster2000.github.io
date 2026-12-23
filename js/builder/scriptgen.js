@@ -13,6 +13,8 @@
   }
 */
 
+import { PYTHON } from './synthetic.js';
+
 const py = (s) => JSON.stringify(String(s)); // a JSON string is a valid Python string literal
 const num = (n) => String(+n);
 
@@ -108,6 +110,27 @@ function uploadLines(file) {
 
 // Returns { imports: [...], lines: [...] } that define train_set and test_set.
 function dataCode(d) {
+  if (d.kind === 'generated') {
+    // Made the same way as in the builder (synthetic.js), with numpy.
+    const tokens = d.tokens && d.embedding;
+    return {
+      imports: ['import numpy as np'],
+      utils: ['TensorDataset'],
+      lines: [
+        `# ${d.name}: made here, the same way the builder makes it`,
+        'rng = np.random.default_rng(0)',
+        '',
+        ...PYTHON[d.id],
+        '',
+        tokens ? '# token numbers, for nn.Embedding' : '',
+        `def as_set(X, y):`,
+        `    return TensorDataset(torch.tensor(X, dtype=torch.${tokens ? 'long' : 'float32'}), torch.tensor(y, dtype=torch.long))`,
+        '',
+        'train_set = as_set(X_train, y_train)',
+        'test_set = as_set(X_test, y_test)',
+      ].filter((l, i, a) => l !== '' || a[i - 1] !== ''),
+    };
+  }
   if (d.kind === 'builtin') {
     const cls = TORCHVISION[d.id];
     const transform = d.normalize

@@ -111,6 +111,13 @@ export function checkModel(graph, an, ds, lossKey) {
   if (o && (o.length !== 1 || o[0] !== K)) {
     out.push({ level: 'error', text: `The output is ${fmtShape(o)} but ${ds.name} has ${K} classes, so the last block should give (${K},). Set the last Linear to ${K} out features.` });
   }
+  // Token numbers need an Embedding that has room for every token.
+  if (ds.tokens) {
+    const first = graph.nodes.find((n) => an.order[1] === n.id);
+    const emb = graph.nodes.filter((n) => n.type === 'Embedding' && an.status[n.id] === 'ok');
+    if (!first || first.type !== 'Embedding') out.push({ level: 'warn', text: `${ds.name} gives token numbers (0 to ${ds.tokens - 1}), and the first block treats them as amounts. Start with an Embedding block, which gives each token its own learned vector.` });
+    for (const n of emb) if (n.params.num_embeddings < ds.tokens) out.push({ level: 'error', text: `The Embedding has room for ${n.params.num_embeddings} tokens, but ${ds.name} uses ${ds.tokens}. Set Number of tokens to at least ${ds.tokens}.` });
+  }
   const last = graph.nodes.find((n) => n.id === an.outputId);
   const loss = lossKey || 'ce';
   if (last && last.type === 'Softmax' && (loss === 'ce' || loss === 'focal')) {

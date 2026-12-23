@@ -34,6 +34,25 @@ function tinyResNet() {
   };
 }
 
+// A small Transformer encoder for token sequences: embedding and positions, then attention and an MLP, each
+// with a skip connection around it (pre-norm, as in GPT-2), then the mean over the steps.
+function tinyTransformer() {
+  const g = chain(['Input'], ['Embedding', { num_embeddings: 4, embedding_dim: 32 }], ['Positions']);
+  const pos = g.nodes.at(-1);
+  const attn = chain(['LayerNorm'], ['SelfAttention', { heads: 4 }]);
+  const add1 = node('Add');
+  const mlp = chain(['LayerNorm'], ['Linear', { out_features: 64 }], ['GELU'], ['Linear', { out_features: 32 }]);
+  const tail = chain(['Add'], ['SeqPool', { mode: 'mean' }], ['Linear', { out_features: 2 }]);
+  const add2 = tail.nodes[0];
+  const e = (a, b) => ({ id: uid('e'), from: a.id, to: b.id });
+  return {
+    nodes: [...g.nodes, ...attn.nodes, add1, ...mlp.nodes, ...tail.nodes],
+    edges: [...g.edges, ...attn.edges, ...mlp.edges, ...tail.edges,
+      e(pos, attn.nodes[0]), e(attn.nodes.at(-1), add1), e(pos, add1),
+      e(add1, mlp.nodes[0]), e(mlp.nodes.at(-1), add2), e(add1, add2)],
+  };
+}
+
 // A ResNet basic block as a reusable block: two 3×3 convolutions and a skip connection.
 export function resBlockDef() {
   const n = (id, type, params, y) => ({ id, type, x: 0, y, params: Object.assign(defaultParams(type), params || {}) });
@@ -91,6 +110,18 @@ export const TEMPLATES = [
       ['Input'], ...convBnRelu(32), resBlock(32), resBlock(32), ['MaxPool2d'],
       ...convBnRelu(64), resBlock(64), ['AdaptiveAvgPool2d'], ['Flatten'], ['Linear', { out_features: 10 }],
     ),
+  },
+  {
+    id: 'spiral-mlp', name: 'MLP for points', note: 'Two hidden layers bend the boundary around the spiral arms.', dataset: 'spirals',
+    make: () => chain(['Input'], ['Linear', { out_features: 64 }], ['ReLU'], ['Linear', { out_features: 64 }], ['ReLU'], ['Linear', { out_features: 3 }]),
+  },
+  {
+    id: 'lstm', name: 'LSTM for sequences', note: 'Embedding, an LSTM, then its last step. Try it on Brackets.', dataset: 'brackets',
+    make: () => chain(['Input'], ['Embedding', { num_embeddings: 4, embedding_dim: 16 }], ['LSTM', { hidden_size: 32 }], ['SeqPool', { mode: 'last' }], ['Linear', { out_features: 2 }]),
+  },
+  {
+    id: 'transformer', name: 'Tiny Transformer', note: 'Attention and an MLP, each with a skip connection. Try it on Brackets.', dataset: 'brackets',
+    make: tinyTransformer,
   },
   {
     id: 'empty', name: 'Empty', note: 'Just the Input.', dataset: null,
