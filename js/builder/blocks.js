@@ -562,7 +562,7 @@ BLOCKS.push({
   type: 'Custom', label: 'My block', cat: 'custom',
   help: 'One of your reusable blocks. Width sets how many channels it gives out; the layers inside scale with it.',
   params: [
-    int('width', 'Width (channels out)', 32, 1, 4096, 'Every Conv2d and Linear inside scales by this, compared with the width it was made at.'),
+    int('width', 'Width (channels out)', 32, 1, 1000000, 'Every Conv2d and Linear inside scales by this, compared with the width it was made at.'),
     { key: 'name', type: 'hidden', default: 'Block' },
     { key: 'ref', type: 'hidden', default: null },
     { key: 'def', type: 'hidden', default: null },

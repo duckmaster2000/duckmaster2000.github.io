@@ -5,7 +5,7 @@
   Saved in this browser (localStorage): the model, the view and the settings.
   Uploaded datasets stay in memory only and are never sent anywhere.
 */
-import { BLOCKS, BLOCK, CATEGORIES, CATEGORY, defaultParams, cleanParams, fmtShape, customGraph } from './blocks.js';
+import { BLOCKS, BLOCK, CATEGORIES, CATEGORY, defaultParams, cleanParams, fmtShape, customGraph, CUSTOM_SCALED } from './blocks.js';
 import { analyze, tidy, uid, incoming, outgoing, createsCycle, expandCustom } from './graph.js';
 import { toPyTorch } from './codegen.js';
 import { TEMPLATES } from './templates.js';
@@ -234,7 +234,7 @@ function sanitizeCustom(p, depth) {
   const inputs = g.nodes.filter((n) => n.type === 'Input');
   if (!inputId || !outputId || inputId === outputId || inputs.length !== 1 || inputs[0].id !== inputId) return null;
   const width0 = Math.round(Number(d.width0));
-  if (!(width0 >= 1 && width0 <= 4096)) return null;
+  if (!(width0 >= 1 && width0 <= 1000000)) return null;   // features after a Flatten can be many thousands
   return {
     width: p.width,
     name: (typeof p.name === 'string' && p.name.trim() ? p.name.trim() : 'Block').slice(0, 40),
@@ -1344,7 +1344,9 @@ function renderInspector() {
     const node = nodeById(sel.id);
     const def = BLOCK[node.type];
     const cat = CATEGORY[def.cat];
-    const params = def.params.filter((p) => p.type !== 'hidden');
+    // A reusable block with nothing inside that scales (no Conv2d or Linear) has no use for Width.
+    const scales = node.type !== 'Custom' || (node.params.def && node.params.def.nodes.some((n) => CUSTOM_SCALED[n.type]));
+    const params = def.params.filter((p) => p.type !== 'hidden' && (scales || p.key !== 'width'));
     const half = params.length >= 4 && params.every((p) => p.type === 'int' || p.type === 'bool');
     const fields = params.map((p) => fieldFor(node, p));
     const custom = node.type === 'Custom';
