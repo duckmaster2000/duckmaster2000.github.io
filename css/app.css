@@ -1296,3 +1296,19 @@ body[data-mode="presenter"] .dev-only { display: none !important; }
   text-align: center;
 }
 .individual-signin p { margin: 8px 0 18px; color: var(--muted); }
+
+/* Lessons and Teaching, for a moderator: this browser's own version from before there was one for everyone */
+.older-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+.older-copy p { margin: 0; color: var(--ink-2); }
+.older-copy-actions { display: flex; gap: 8px; }

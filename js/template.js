@@ -1,9 +1,11 @@
 /*
-  The template every visitor starts from.
+  The lessons the Lessons and Teaching tabs start with.
 
-  The first time someone opens the site, this content is copied into their own
-  browser. From then on they edit their copy (signed in) and this file is only
-  used again if they choose "Reset to template".
+  With accounts set up, everyone sees this content until a moderator changes a tab
+  on the site. From then on that tab shows the moderators' copy, kept in the
+  database (supabase/README.md), and changing this file no longer changes it, except
+  that a new folder with a key is still added once. Without accounts, each browser
+  gets its own copy the first time.
 
   Folders: { name, key?, group?, emoji?, items } group: 'curated' (the default) or 'public', the part
                                                 of the Lessons tab it shows in

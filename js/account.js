@@ -47,6 +47,9 @@
     if (/individual_workspaces_workspace_check/i.test(m)) return 'Your Individual tab is too big to save to your account (the limit is about 5 MB, and pictures count most).';
     if (/individual_workspaces/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before it can keep your Individual tab (supabase/README.md).';
     if (/folder_pictures/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before pictures can be changed for everyone (supabase/README.md).';
+    if (/site_workspaces_workspace_check/i.test(m)) return 'This tab is too big to save for everyone (the limit is about 5 MB, and pictures count most).';
+    if (/site_workspace/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before changes can reach everyone (supabase/README.md).';
+    if (/only moderators can/i.test(m)) return 'Only moderators can change this for everyone.';
     if (/set_shared_picture/i.test(m) && /does not exist|could not find|schema cache/i.test(m)) return 'The site’s database needs updating before pictures can be changed for everyone (supabase/README.md).';
     if (/only the person who shared it/i.test(m)) return 'Only the person who shared this folder and the moderators can change its picture.';
     if (/row-level security|permission denied/i.test(m)) return 'You aren’t allowed to do that.';
@@ -107,6 +110,20 @@
           { space: space, folder: folder, emoji: emoji || '', image: image || '', updated_at: new Date().toISOString() },
           { onConflict: 'space,folder' }
         ));
+      });
+    },
+    // What moderators made of a tab ('lessons', 'teaching', or 'problemset' for its class folders), for everyone:
+    // { workspace, version }, or null while nobody has changed it.
+    loadSite: function (space) {
+      return needClient(true).then(function (c) {
+        return result(c.from('site_workspaces').select('workspace, version').eq('space', space).maybeSingle());
+      });
+    },
+    // Saves it (moderators). from: the version it was changed from, 0 for none. Resolves with the new version, or
+    // null, with nothing saved, when someone else saved meanwhile.
+    saveSite: function (space, workspace, from) {
+      return needClient().then(function (c) {
+        return result(c.rpc('save_site_workspace', { for_space: space, new_workspace: workspace, expected: from || 0 }));
       });
     },
     // Asks for the rows it removed: the database's rules make a delete it doesn't allow remove nothing, not fail.

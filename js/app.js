@@ -47,6 +47,12 @@
   var ACCOUNT = window.PREP_ACCOUNT || { configured: false };
   var SHARED_SPACE = SPACE.id === 'teaching' ? 'teaching' : SPACE.id === 'lessons' ? 'lessons' : null;
   var shared = [];
+  // With accounts, Lessons and Teaching show one copy to everyone: the template, or what moderators made of it
+  // (Supabase, "the site's copy" below). STORE_KEY then only keeps it for the next visit. What this browser had of its
+  // own before that stays where it was (OWN_KEY), and a moderator can use it for everyone.
+  var SITE = !!(SHARED_SPACE && ACCOUNTS_ON && ACCOUNT.loadSite);
+  var OWN_KEY = STORE_KEY;
+  if (SITE) STORE_KEY = 'prep.site.v1.' + SHARED_SPACE;
   // Curated folders' pictures that moderators set for everyone (Lessons and Teaching), by the folder's name in
   // the template it came from, so renaming a copy keeps it (or by its name, for a folder made here).
   var sharedPictures = {};
@@ -409,8 +415,18 @@
 
   var STUDY_FOLDER = 'Study materials';
 
+  // The site's copy: the template's folders and items get the same ids in every browser, so changes made by two
+  // moderators can be put together.
+  function withSiteIds(f, i) {
+    if (!SITE) return f;
+    f.id = f.key ? 'k-' + f.key : 't' + i;
+    (f.items || []).forEach(function (it, j) { it.id = f.id + '-' + j; });
+    return f;
+  }
   function fromTemplate() {
-    var out = normalize(JSON.parse(JSON.stringify(window.PREP_TEMPLATE || {})));
+    var copy = JSON.parse(JSON.stringify(window.PREP_TEMPLATE || {}));
+    (copy.folders || []).forEach(withSiteIds);
+    var out = normalize(copy);
     out.additions = templateKeys();       // it has every folder of the template already
     out.folders.forEach(function (f) { f.origin = f.name; });
     return out;
@@ -433,7 +449,7 @@
       w.additions.push(f.key);
       changed = true;
       if (w.folders.some(function (x) { return x.name === f.name; })) return;
-      var copy = normalize({ folders: [JSON.parse(JSON.stringify(f))] }).folders[0];
+      var copy = normalize({ folders: [withSiteIds(JSON.parse(JSON.stringify(f)), 0)] }).folders[0];
       if (copy) { copy.origin = copy.name; w.folders.push(copy); }
     });
     return changed;
@@ -478,9 +494,12 @@
     orderFolders();
     if (!STORE_KEY) return true;                  // Individual, nobody signed in: nothing of theirs to keep
     if (!storageWorks) return false;
+    var wholes = SITE ? takeWholes() : null;
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(ws));
+      if (wholes) keepWholes(wholes);
       if (INDIVIDUAL && accountId) queueSync();
+      if (SITE) queueSite();
       return true;
     } catch (e) {
       toast('Could not save: this browser’s storage is full or blocked.');
@@ -618,6 +637,7 @@
       ? 'This browser is blocking storage, so changes will be lost when you leave.'
       : INDIVIDUAL && accountId ? 'Your Individual tab is saved to your account.'
       : INDIVIDUAL && ACCOUNTS_ON ? ''
+      : SITE ? (canEdit() ? SITE_NOTES[site.state] : '')
       : canEdit() ? 'Your changes are saved in this browser only.' : '';
   }
 
@@ -658,6 +678,16 @@
         ACCOUNT.signIn && el('button', { type: 'button', class: 'btn', onclick: function () { ACCOUNT.signIn(); } }, 'Sign in')
       ));
       return;
+    }
+
+    var older = olderCopy();
+    if (older) {
+      box.append(el('div', { class: 'older-copy' },
+        el('p', { text: 'This browser has its own older version of ' + SPACE.name + ', from before moderators’ changes reached everyone.' }),
+        el('span', { class: 'older-copy-actions' },
+          el('button', { type: 'button', class: 'btn-quiet bordered', onclick: function () { publishOlderCopy(older); } }, 'Use it for everyone'),
+          el('button', { type: 'button', class: 'btn-quiet', onclick: function () { forgetOlderCopy(); renderOutline(); } }, 'Dismiss'))
+      ));
     }
 
     function cardFace(folder, count) {
@@ -2040,7 +2070,9 @@
       closeDialog(itemDialog);
       if (openId !== folder.id) showFolder(folder.id, true);
       else { renderOutline(); renderViewer(); }
-      toast(oldItem ? 'Saved.' : 'Added to “' + folder.name + '”.');
+      toast(SITE && item.type === 'video' && item.fileId
+        ? 'Saved, but the video file stays in this browser: others can’t play it. For everyone, use a link such as YouTube.'
+        : oldItem ? 'Saved.' : 'Added to “' + folder.name + '”.');
     }, function (err) {
       $('#item-saving').hidden = true;
       throw err;
@@ -2192,9 +2224,10 @@
   // A folder's own picture: the whole picture it was cut from, with the part chosen in its box, else (a picture
   // kept before the whole one was) the card's picture as the card shows it.
   function showOwnImage(folder) {
-    if (folder && folder.image && folder.imageSource) showFolderImage(folder.imageSource, false, folder.imageCrop);
+    var whole = folder && folder.image ? (folder.imageSource ? { source: folder.imageSource, crop: folder.imageCrop } : keptWhole(folder)) : null;
+    if (whole) showFolderImage(whole.source, false, whole.crop);
     else showFolderImage(folder && folder.image);
-    if (folder && folder.imageSource) setCropMode('whole');
+    if (whole) setCropMode('whole');
   }
 
   // drag (mouse, pen or finger), the wheel or the slider to zoom, and from the keyboard: arrows move, + and − zoom
@@ -2628,6 +2661,192 @@
     toast('Folder deleted.');
   });
 
+  /* ------------------------------------------------- the site's copy (Lessons and Teaching, with accounts) */
+
+  // Everyone shows the copy in Supabase (or the template, while there is none). A moderator's change is saved
+  // here at once and there a moment later. Until it is there it is also kept as "pending", with the copy it was
+  // made from, so that one made offline, or just before leaving, is sent on the next visit. When another moderator
+  // saved meanwhile, the two are put together (js/merge.js).
+  var PENDING_KEY = STORE_KEY + '.pending';
+  var SITE_NOTES = {
+    '': 'Your changes here show for everyone.',
+    saving: 'Saving for everyone…',
+    saved: 'Saved. Everyone sees your changes.',
+    unsent: 'Your last changes haven’t reached everyone yet. They are kept in this browser and will be sent again.'
+  };
+  // version, base: the copy in Supabase as last seen (0: none there; null: not known yet)
+  var site = { version: null, base: null, atLoad: SITE ? canonical(ws) : null, state: '', timer: null, pushing: false, pulling: null, failed: false, warned: false, at: 0 };
+
+  // A workspace as text, the same for the same content (the database keeps no order of keys).
+  function canonical(w) { return JSON.stringify(normalize(w)); }
+  function setSiteState(state) { if (site.state !== state) { site.state = state; renderChrome(); } }
+  function readPending() {
+    try {
+      var p = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+      return p && p.base && p.workspace && canEdit() && ACCOUNT.user && p.user === ACCOUNT.user.id ? p : null;
+    } catch (e) { return null; }
+  }
+  function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch (e) { /* sent again: harmless */ } }
+  function writePending() {
+    var before = readPending();
+    var base = site.base !== null ? JSON.parse(site.base) : before ? before.base : JSON.parse(site.atLoad);
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify({ user: ACCOUNT.user.id, base: base, workspace: ws })); } catch (e) { /* still sent, below */ }
+  }
+  function siteProblem(e) {
+    site.failed = true;
+    if (!canEdit()) return;             // a visitor sees the last copy this browser had
+    if (site.timer || site.pushing || readPending()) setSiteState('unsent');
+    if (site.warned) return;
+    site.warned = true;
+    toast('Your changes can’t reach everyone right now: ' + (e && e.message ? e.message : 'try again later.'));
+  }
+
+  function queueSite() {
+    if (!canEdit() || !ACCOUNT.user) return;
+    writePending();
+    setSiteState('saving');
+    clearTimeout(site.timer);
+    site.timer = setTimeout(pushSite, 800);
+  }
+  function pushSite() {
+    clearTimeout(site.timer);
+    site.timer = null;
+    if (!SITE || !canEdit() || site.pushing) return;        // pushing: what changed since goes right after
+    if (site.version === null) { pullSite(); return; }      // it sends what is pending
+    var sent = canonical(ws);
+    if (sent === site.base) { clearPending(); setSiteState('saved'); return; }
+    site.pushing = true;
+    setSiteState('saving');
+    ACCOUNT.saveSite(SHARED_SPACE, JSON.parse(sent), site.version).then(function (version) {
+      site.pushing = false;
+      if (typeof version !== 'number') { pullSite(); return; }      // someone else saved meanwhile
+      site.failed = site.warned = false;
+      if (version > site.version) { site.version = version; site.base = sent; }
+      if (canonical(ws) === site.base) { clearPending(); setSiteState('saved'); return; }
+      writePending();
+      pushSite();
+    }, function (e) {
+      site.pushing = false;
+      siteProblem(e);
+    });
+  }
+
+  // The whole pictures that the folders' were cut from aren't in the site's copy, which everyone loads: each stays
+  // in the browser that chose it, by folder, so the part can still be changed there.
+  var WHOLES_KEY = STORE_KEY + '.wholes';
+  function readWholes() {
+    try { return JSON.parse(localStorage.getItem(WHOLES_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function keptWhole(folder) {
+    var w = SITE && Object.prototype.hasOwnProperty.call(readWholes(), folder.id) ? readWholes()[folder.id] : null;
+    return w && w.image === folder.image && FOLDER_IMAGE.test(w.source) ? w : null;       // the picture hasn't changed since
+  }
+  function takeWholes() {
+    var found = {};
+    ws.folders.forEach(function (f) {
+      if (f.image && f.imageSource) found[f.id] = { image: f.image, source: f.imageSource, crop: f.imageCrop };
+      delete f.imageSource;
+      delete f.imageCrop;
+    });
+    return found;
+  }
+  function keepWholes(found) {
+    var all = readWholes(), had = Object.keys(all).length, next = {};
+    ws.folders.forEach(function (f) {
+      var w = found[f.id] || all[f.id];
+      if (w && w.image === f.image) next[f.id] = w;
+    });
+    if (!Object.keys(found).length && Object.keys(next).length === had) return;
+    try { localStorage.setItem(WHOLES_KEY, JSON.stringify(next)); } catch (e) {
+      toast('Saved. There wasn’t room to keep the whole picture too, so only the part on the card was kept.');
+    }
+  }
+
+  function pullSite() {
+    if (!SITE) return;
+    if (site.pulling) return;
+    site.pulling = ACCOUNT.loadSite(SHARED_SPACE).then(function (row) {
+      site.failed = false;
+      site.at = Date.now();
+      var version = row && row.workspace ? row.version : 0;
+      if (site.version !== null && version < site.version) return;      // asked before this page's last save
+      var theirs = row && row.workspace ? normalize(row.workspace) : fromTemplate();
+      addTemplateFolders(theirs);
+      site.version = version;
+      site.base = canonical(theirs);
+      var pending = readPending();
+      if (!pending) { showSite(theirs); return; }
+      var both = normalize(window.PREP_MERGE(normalize(pending.base), normalize(pending.workspace), normalize(theirs)));
+      showSite(both);
+      if (canonical(both) === site.base) { clearPending(); setSiteState('saved'); }
+      else { writePending(); pushSite(); }
+    }).catch(siteProblem).then(function () { site.pulling = null; });
+  }
+
+  // The copy to show, in place of the one showing. What is open stays open, and a video playing isn't restarted
+  // unless its folder changed.
+  function showSite(next) {
+    if (canonical(next) === canonical(ws)) {
+      if (olderCopy()) renderOutline();        // it can be offered now
+    } else {
+      var was = JSON.stringify(openId ? findFolder(openId) : null);
+      ws = next;
+      if (openId && !findFolder(openId)) openId = null;
+      ensureSelection();
+      renderChrome();
+      renderOutline();
+      if (JSON.stringify(openId ? findFolder(openId) : null) !== was) renderViewer();
+    }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(ws)); } catch (e) { /* shown anyway */ }
+  }
+
+  if (SITE) {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') { if (site.timer) pushSite(); }
+      else if (Date.now() - site.at > 60000 && !document.querySelector('dialog[open]')) pullSite();     // changed meanwhile?
+    });
+    window.addEventListener('pagehide', function () { if (site.timer) pushSite(); });
+    window.addEventListener('online', function () { if (site.failed || readPending()) pullSite(); });
+  }
+
+  // This browser's own Lessons or Teaching from before there was one for everyone, for a moderator to use, if it
+  // isn't just the template.
+  var older;                         // undefined: not looked for yet; null: none
+  function plain(w) {
+    return JSON.stringify(w.folders.map(function (f) {
+      return [f.name, groupOf(f), f.emoji, f.image, f.items.map(function (it) { var c = JSON.parse(JSON.stringify(it)); delete c.id; return c; })];
+    }));
+  }
+  function olderCopy() {
+    if (!SITE || !canEdit() || site.version === null) return null;      // null: what everyone sees isn't known yet
+    if (older !== undefined) return older;
+    older = null;
+    try {
+      var raw = localStorage.getItem(OWN_KEY);
+      if (raw && localStorage.getItem(OWN_KEY + '.offered') !== '1') {
+        var own = normalize(JSON.parse(raw));
+        addTemplateFolders(own);
+        if (plain(own) !== plain(fromTemplate())) older = own;
+      }
+    } catch (e) { /* unreadable: nothing to offer */ }
+    return older;
+  }
+  function forgetOlderCopy() {       // not offered again; it stays in this browser
+    older = null;
+    try { localStorage.setItem(OWN_KEY + '.offered', '1'); } catch (e) { /* offered again next time */ }
+  }
+  function publishOlderCopy(own) {
+    var n = counts(own);
+    if (!window.confirm('Replace what everyone sees in ' + SPACE.name + ' with this browser’s older version (' + n[0] + (n[0] === 1 ? ' folder, ' : ' folders, ') +
+      n[1] + (n[1] === 1 ? ' item' : ' items') + ')? Changes moderators have made since are replaced too.')) return;
+    var before = snapshot();
+    ws = normalize(own);
+    ensureSelection();
+    if (!saveOrUndo(before)) { renderAll(); return; }
+    forgetOlderCopy();
+    renderAll();
+  }
+
   /* ------------------------------------------------- following the account (sign in, sign out) */
 
   // Signed in or out. Without edit rights, the editing dialogs close. In the Individual tab, the account's own
@@ -2760,10 +2979,11 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFit);
 
   if (!storageWorks) toast('This browser is blocking storage, so changes won’t be kept.');
-  else if (STORE_KEY && !INDIVIDUAL && (templateGrew || !localStorageHasWorkspace())) save();
+  else if (STORE_KEY && !INDIVIDUAL && !SITE && (templateGrew || !localStorageHasWorkspace())) save();
 
-  function localStorageHasWorkspace() {
-    try { return localStorage.getItem(STORE_KEY) !== null; } catch (e) { return false; }
+  function localStorageHasWorkspace() { return localStorageHas(STORE_KEY); }
+  function localStorageHas(key) {
+    try { return localStorage.getItem(key) !== null; } catch (e) { return false; }
   }
 
   if (history.state && history.state.prepFolder && findFolder(history.state.prepFolder)) {
@@ -2777,12 +2997,14 @@
     ACCOUNT.on(function (what) {
       if (what === 'auth') { accountKnown = true; followAccount(); renderAll(); }
       if (what === 'auth' || what === 'shared') { heard = true; renderOutline(); loadShared(); }
+      if (what === 'auth') { if (!canEdit()) site.state = ''; if (SITE && (site.version === null || localStorageHas(PENDING_KEY))) pullSite(); }
     });
     ACCOUNT.ready.then(function () {          // signed in before this page was listening
       accountKnown = true;
       followAccount();
       renderAll();
       if (!heard) loadShared();
+      if (site.version === null) pullSite();
     });
     window.addEventListener('online', function () { if (loadFailed) loadShared(); });
   }

@@ -1028,6 +1028,14 @@ not be fixed. This file stays in the repository; the website build leaves it out
     + Public still works. Someone who shared a folder can still take it down, and problem folders already made in a
     browser still show there. A copy of the site without accounts is as before. No database change: its rules
     already let only moderators change Curated. Test: moderators_edit_test (new).
+120. **Moderators' edits reach everyone (asked for):** Lessons and Teaching show one copy, kept in the database (new
+    table `site_workspaces`: run `schema.sql` again), instead of a copy in each browser. A moderator's change is
+    saved there about a second later; two moderators' changes are put together (`js/merge.js`); one made offline
+    is kept and sent later. The Problemset's class folders go out with Publish, without a GitHub sign-in, and the
+    mock test uses them too. Older copies are kept to undo a mistake (supabase/README.md). A moderator whose browser
+    has its own older version is asked once whether to use it for everyone; nobody's old copy is deleted. The whole
+    picture behind a folder's picture stays in the browser that chose it. Still in one browser only: recordings
+    added as files (the page says so). Tests: site_edits_test, merge_unit, site_check (new).
 
 ## Ideas for bigger or visible changes (not made)
 
