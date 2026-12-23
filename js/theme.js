@@ -84,7 +84,8 @@
       ':root .theme-toggle svg{width:19px;height:19px}' +
     '}',
     // Christmas: snowy hills along the bottom (pages scroll clear of them; the Model builder stops above them)
-    ':root[data-scheme="christmas"]{--xmas-h:clamp(64px,7.5vw,118px)}',
+    ':root[data-scheme="christmas"]{--xmas-h:clamp(84px,9.4vw,150px)}',
+    ':root[data-scheme="christmas"]:has(.bld){--xmas-h:clamp(64px,6.2vw,104px)}',   // the Model builder keeps more room
     ':root[data-scheme="christmas"] body{padding-bottom:var(--xmas-h)}',
     ':root[data-scheme="christmas"] .bld{height:calc(100vh - var(--header-h) - var(--xmas-h));height:calc(100dvh - var(--header-h) - var(--xmas-h))}',
     '.xmas-scene{position:fixed;left:0;right:0;bottom:0;height:var(--xmas-h,96px);pointer-events:none;z-index:30}',
@@ -255,55 +256,185 @@
     if (!snowStop && !still) snowStop = startSnow();
   }
 
-  // Snowy hills, a gingerbread house or two, gingerbread men and candy canes. Drawn wide (1600 x 120) and
-  // cut to the window, keeping the middle.
+  // A cozy snowy village along the bottom: rolling hills, a cottage with smoke and string lights, a decorated
+  // tree with presents, a lamp post, a smaller gingerbread house, a snowman, gingerbread men, candy canes and
+  // pines, placed unevenly so it feels like a scene rather than a row. Drawn wide (1600 x 150) and cut to the
+  // window from the middle.
   function sceneSvg() {
-    var parts = [];
-    var cane = function (x, y, h, flip) {
-      var d = 'M' + x + ' ' + y + ' V' + (y - h) + ' a9 9 0 0 ' + (flip ? 0 : 1) + ' ' + (flip ? -18 : 18) + ' 0 v6';
-      return '<g stroke-linecap="round" fill="none">' +
-        '<path d="' + d + '" stroke="#fff" stroke-width="7"/>' +
-        '<path d="' + d + '" stroke="#d9343f" stroke-width="7" stroke-linecap="butt" stroke-dasharray="5 5"/></g>';
+    var out = [];
+    var seed = 7;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    var C = { red: '#d33a3f', green: '#2f7d4a', gold: '#f0c24f', blue: '#6f9fe0', cream: '#fff6df', ginger: '#b46d36', gingerDark: '#93542a' };
+    var bulbs = [C.red, C.gold, '#5fbf72', C.blue, '#f08fb8'];
+
+    var pine = function (x, y, s, fill, snowy) {
+      var g = '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+        '<rect x="-3.5" y="-8" width="7" height="9" fill="#6b4226"/>' +
+        '<path d="M0 -76 L13 -54 H7 L20 -33 H11 L27 -8 H-27 L-11 -33 H-20 L-7 -54 H-13 Z" fill="' + fill + '"/>';
+      if (snowy) g += '<path d="M-7 -54 q7 4 14 0 M-11 -33 q11 5 22 0 M-27 -8 q27 6 54 0" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" opacity=".92"/>';
+      return g + '</g>';
     };
-    var man = function (x, y, s, tilt) {
+    var bigTree = function (x, y, s) {
+      var g = '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+        '<rect x="-5" y="-10" width="10" height="11" fill="#6b4226"/>' +
+        '<path d="M0 -104 L17 -78 H9 L27 -52 H15 L36 -24 H21 L44 -8 H-44 L-21 -24 H-36 L-15 -52 H-27 L-9 -78 H-17 Z" fill="#2d7346"/>' +
+        '<path d="M-9 -78 q9 5 18 0 M-15 -52 q15 6 30 0 M-21 -24 q21 7 42 0 M-44 -8 q44 8 88 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".9"/>' +
+        '<path d="M-12 -70 Q2 -62 14 -72 M-24 -44 Q0 -32 26 -46 M-34 -18 Q-4 -6 36 -20" stroke="' + C.gold + '" stroke-width="1.6" fill="none" opacity=".85"/>';
+      var orn = [[-6, -66, C.red], [8, -58, C.blue], [-16, -40, C.gold], [14, -36, C.red], [2, -46, '#f08fb8'], [-26, -16, C.blue], [-6, -22, C.red], [22, -14, C.gold], [32, -12, '#5fbf72'], [-38, -11, C.gold]];
+      orn.forEach(function (o) { g += '<circle cx="' + o[0] + '" cy="' + o[1] + '" r="3.2" fill="' + o[2] + '"/><circle cx="' + (o[0] - 1) + '" cy="' + (o[1] - 1) + '" r="1" fill="#fff" opacity=".7"/>'; });
+      g += '<circle cx="0" cy="-106" r="13" fill="url(#xm-glow)"/>' +
+        '<path d="M0 -115 l2.6 5.6 6 .6 -4.5 4 1.3 6 -5.4 -3.1 -5.4 3.1 1.3 -6 -4.5 -4 6 -.6 Z" fill="' + C.gold + '"/>';
+      return g + '</g>';
+    };
+    var present = function (x, y, w, h, box, ribbon) {
+      return '<g><rect x="' + x + '" y="' + (y - h) + '" width="' + w + '" height="' + h + '" rx="1.5" fill="' + box + '"/>' +
+        '<rect x="' + (x + w / 2 - 2) + '" y="' + (y - h) + '" width="4" height="' + h + '" fill="' + ribbon + '"/>' +
+        '<rect x="' + x + '" y="' + (y - h / 2 - 2) + '" width="' + w + '" height="4" fill="' + ribbon + '" opacity=".9"/>' +
+        '<path d="M' + (x + w / 2) + ' ' + (y - h) + ' c-8 -7 -11 1 0 0 c8 -7 11 1 0 0" stroke="' + ribbon + '" stroke-width="2.6" fill="none"/></g>';
+    };
+    var cane = function (x, y, h, flip, tilt) {
+      var d = 'M0 0 V' + (-h) + ' a8 8 0 0 ' + (flip ? 0 : 1) + ' ' + (flip ? -16 : 16) + ' 0 v5';
+      return '<g transform="translate(' + x + ' ' + y + ') rotate(' + (tilt || 0) + ')" fill="none">' +
+        '<path d="' + d + '" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/>' +
+        '<path d="' + d + '" stroke="' + C.red + '" stroke-width="6.5" stroke-dasharray="4.5 4.5"/></g>';
+    };
+    var man = function (x, y, s, tilt, wave) {
+      var arms = wave
+        ? '<path d="M-7 -28 h14 l10 -12 a4 4 0 0 1 6 5 l-9 14 v9 l8 15 a4.5 4.5 0 0 1 -8 4 l-8 -13 l-8 13 a4.5 4.5 0 0 1 -8 -4 l8 -15 v-9 l-11 3 a4 4 0 0 1 -2 -7 Z" fill="' + C.ginger + '"/>'
+        : '<path d="M-7 -28 h14 l14 6 a4 4 0 0 1 -2 7 l-11 -3 v10 l8 15 a4.5 4.5 0 0 1 -8 4 l-8 -13 l-8 13 a4.5 4.5 0 0 1 -8 -4 l8 -15 v-10 l-11 3 a4 4 0 0 1 -2 -7 Z" fill="' + C.ginger + '"/>';
       return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ') rotate(' + (tilt || 0) + ')">' +
-        '<circle cx="0" cy="-37" r="9.5" fill="#b5703a"/>' +
-        '<path d="M-7 -28 h14 l14 6 a4 4 0 0 1 -2 7 l-11 -3 v10 l8 15 a4.5 4.5 0 0 1 -8 4 l-8 -13 l-8 13 a4.5 4.5 0 0 1 -8 -4 l8 -15 v-10 l-11 3 a4 4 0 0 1 -2 -7 Z" fill="#b5703a"/>' +
+        '<circle cx="0" cy="-37" r="9.5" fill="' + C.ginger + '"/>' + arms +
         '<circle cx="-3.2" cy="-39" r="1.5" fill="#3a2414"/><circle cx="3.2" cy="-39" r="1.5" fill="#3a2414"/>' +
         '<path d="M-3.5 -34 q3.5 3 7 0" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
-        '<circle cx="0" cy="-21" r="1.7" fill="#d9343f"/><circle cx="0" cy="-14" r="1.7" fill="#2f8a4e"/>' +
-        '<path d="M15 -21 l3 -2 M-15 -21 l-3 -2 M5 5 l4 -1 M-5 5 l-4 -1" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>';
+        '<circle cx="0" cy="-21" r="1.7" fill="' + C.red + '"/><circle cx="0" cy="-14" r="1.7" fill="' + C.green + '"/>' +
+        '<path d="M5 5 l4 -1 M-5 5 l-4 -1" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>';
     };
-    var house = function (x, y, w, h) {
-      var roof = 'M' + (x - 8) + ' ' + (y - h) + ' L' + (x + w / 2) + ' ' + (y - h - w * 0.55) + ' L' + (x + w + 8) + ' ' + (y - h) + ' Z';
-      var icing = '';
-      for (var i = 0; i < 6; i++) icing += '<circle cx="' + (x - 6 + i * (w + 12) / 5) + '" cy="' + (y - h + 1) + '" r="5" fill="#fff"/>';
-      var drops = '';
-      var colors = ['#d9343f', '#2f8a4e', '#f2c14e', '#7fa7e8'];
-      for (var j = 0; j < 4; j++) drops += '<circle cx="' + (x + w / 2 - 15 + j * 10) + '" cy="' + (y - h - w * 0.22 + Math.abs(j - 1.5) * 4) + '" r="3" fill="' + colors[j] + '"/>';
-      return '<g>' +
-        '<rect x="' + x + '" y="' + (y - h) + '" width="' + w + '" height="' + h + '" fill="#a8642f"/>' +
-        '<path d="' + roof + '" fill="#8a4f24"/><path d="' + roof + '" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>' +
-        icing + drops +
-        '<rect x="' + (x + w / 2 - 9) + '" y="' + (y - 24) + '" width="18" height="24" rx="9" fill="#5b3518"/>' +
-        '<rect x="' + (x + 8) + '" y="' + (y - h + 14) + '" width="15" height="15" rx="2" fill="#f6d98b" stroke="#fff" stroke-width="2.5"/>' +
-        '<rect x="' + (x + w - 23) + '" y="' + (y - h + 14) + '" width="15" height="15" rx="2" fill="#f6d98b" stroke="#fff" stroke-width="2.5"/>' +
-        '<path d="M' + (x + 3) + ' ' + (y - 3) + ' h' + (w - 6) + '" stroke="#fff" stroke-width="3" stroke-dasharray="4 5" stroke-linecap="round"/></g>';
+    var lights = function (x1, y1, x2, y2, sag, n) {
+      var g = '<path d="M' + x1 + ' ' + y1 + ' Q' + (x1 + x2) / 2 + ' ' + ((y1 + y2) / 2 + sag) + ' ' + x2 + ' ' + y2 + '" stroke="#2a2a2a" stroke-width="1" fill="none" opacity=".6"/>';
+      for (var i = 1; i < n; i++) {
+        var t = i / n;
+        var bx = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * (x1 + x2) / 2 + t * t * x2;
+        var by = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * ((y1 + y2) / 2 + sag) + t * t * y2;
+        var col = bulbs[i % bulbs.length];
+        g += '<circle cx="' + bx.toFixed(1) + '" cy="' + (by + 2.5).toFixed(1) + '" r="5" fill="' + col + '" opacity=".25"/><circle cx="' + bx.toFixed(1) + '" cy="' + (by + 2.5).toFixed(1) + '" r="2.2" fill="' + col + '"/>';
+      }
+      return g;
     };
-    var tree = function (x, y, s) {
-      return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
-        '<path d="M0 -70 L20 -38 H10 L26 -12 H-26 L-10 -38 H-20 Z" fill="#2a7a45"/><rect x="-4" y="-12" width="8" height="10" fill="#6b4226"/>' +
-        '<path d="M-10 -38 q10 5 20 0 M-18 -14 q18 6 36 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/></g>';
+    var window_ = function (x, y, w, h) {
+      return '<rect x="' + (x - 6) + '" y="' + (y - 6) + '" width="' + (w + 12) + '" height="' + (h + 12) + '" rx="6" fill="url(#xm-warm)"/>' +
+        '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2" fill="#ffd77a" stroke="#fff" stroke-width="2.4"/>' +
+        '<path d="M' + (x + w / 2) + ' ' + y + ' v' + h + ' M' + x + ' ' + (y + h / 2) + ' h' + w + '" stroke="#c98b3a" stroke-width="1.3"/>';
     };
-    // back hills, then what stands on them, then the front drift
-    parts.push('<path d="M0 70 C140 34 260 40 380 60 C520 82 610 30 760 36 C900 42 980 74 1120 62 C1260 50 1360 22 1600 48 V120 H0 Z" fill="#d6e2ee"/>');
-    parts.push(tree(70, 76, 0.8), tree(1190, 68, 0.85), tree(1520, 60, 0.75));
-    parts.push(house(420, 88, 66, 40), house(1300, 80, 58, 36));
-    parts.push(man(250, 90, 1.05, -6), man(650, 92, 0.95, 5), man(990, 92, 1.1, -3), man(1460, 92, 0.95, 7));
-    parts.push(cane(150, 110, 44, false), cane(560, 112, 38, true), cane(860, 112, 46, false), cane(1110, 110, 40, true), cane(1580, 110, 42, false));
-    parts.push('<path d="M0 106 C160 96 300 102 450 108 C600 114 720 100 880 103 C1040 106 1150 114 1300 108 C1430 103 1520 99 1600 103 V120 H0 Z" fill="#f4f8fc"/>');
-    parts.push('<path d="M0 106 C160 96 300 102 450 108 C600 114 720 100 880 103 C1040 106 1150 114 1300 108 C1430 103 1520 99 1600 103" fill="none" stroke="#c7d6e6" stroke-width="2"/>');
-    return '<svg viewBox="0 0 1600 120" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">' + parts.join('') + '</svg>';
+
+    // the cottage: gingerbread walls, a snowy roof with lights, a chimney with smoke, a wreath on the door
+    var cottage = function (x, y) {
+      var w = 96, h = 54;
+      var g = '<g>' +
+        '<rect x="' + (x + 62) + '" y="' + (y - h - 32) + '" width="13" height="26" fill="' + C.gingerDark + '"/>' +
+        '<path d="M' + (x + 60) + ' ' + (y - h - 32) + ' h17" stroke="#fff" stroke-width="5" stroke-linecap="round"/>';
+      // smoke curling up from the chimney
+      [[70, 8, 4.5], [75, 17, 5.5], [70, 27, 6.5], [77, 37, 7.5]].forEach(function (p, i) {
+        g += '<circle cx="' + (x + p[0]) + '" cy="' + (y - h - 32 - p[1]) + '" r="' + p[2] + '" fill="#dfe6ee" opacity="' + (0.75 - i * 0.14).toFixed(2) + '"/>';
+      });
+      g += '<rect x="' + x + '" y="' + (y - h) + '" width="' + w + '" height="' + h + '" fill="' + C.ginger + '"/>' +
+        '<path d="M' + (x - 10) + ' ' + (y - h + 2) + ' L' + (x + w / 2) + ' ' + (y - h - 44) + ' L' + (x + w + 10) + ' ' + (y - h + 2) + ' Z" fill="' + C.gingerDark + '"/>' +
+        // a thick, lumpy layer of snow on the roof
+        '<path d="M' + (x - 12) + ' ' + (y - h + 3) + ' L' + (x + w / 2) + ' ' + (y - h - 47) + ' L' + (x + w + 12) + ' ' + (y - h + 3) +
+          ' q-4 6 -10 2 q-6 7 -13 1 q-6 5 -11 -1 L' + (x + w / 2) + ' ' + (y - h - 36) + ' L' + (x + 4) + ' ' + (y - h + 2) + ' q-6 6 -11 1 Z" fill="#fff"/>' +
+        lights(x - 8, y - h + 6, x + w + 8, y - h + 6, 9, 11) +
+        window_(x + 10, y - h + 14, 18, 16) + window_(x + w - 28, y - h + 14, 18, 16) +
+        '<rect x="' + (x + w / 2 - 11) + '" y="' + (y - 32) + '" width="22" height="32" rx="11" fill="#5b3518"/>' +
+        '<circle cx="' + (x + w / 2) + '" cy="' + (y - 21) + '" r="7.5" fill="none" stroke="' + C.green + '" stroke-width="4"/>' +
+        '<circle cx="' + (x + w / 2) + '" cy="' + (y - 14) + '" r="2" fill="' + C.red + '"/>' +
+        '<path d="M' + (x + 2) + ' ' + (y - 4) + ' h' + (w - 4) + '" stroke="#fff" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/>' +
+        '</g>';
+      return g;
+    };
+    // a smaller gingerbread house with pink icing and gumdrops
+    var gingerHouse = function (x, y) {
+      var w = 58, h = 36;
+      var g = '<g><rect x="' + x + '" y="' + (y - h) + '" width="' + w + '" height="' + h + '" fill="#a9622e"/>' +
+        '<path d="M' + (x - 7) + ' ' + (y - h + 1) + ' L' + (x + w / 2) + ' ' + (y - h - 30) + ' L' + (x + w + 7) + ' ' + (y - h + 1) + ' Z" fill="#8a4f24" stroke="#f6b5cf" stroke-width="4" stroke-linejoin="round"/>';
+      for (var i = 0; i < 5; i++) g += '<circle cx="' + (x - 4 + i * (w + 8) / 4) + '" cy="' + (y - h + 2) + '" r="4" fill="#f6b5cf"/>';
+      [[x + w / 2 - 9, y - h - 13, C.red], [x + w / 2, y - h - 19, '#5fbf72'], [x + w / 2 + 9, y - h - 13, C.gold]].forEach(function (d) {
+        g += '<path d="M' + (d[0] - 3.5) + ' ' + (d[1] + 2) + ' a3.5 3.5 0 0 1 7 0 Z" fill="' + d[2] + '"/>';
+      });
+      g += window_(x + 7, y - h + 9, 12, 11) +
+        '<rect x="' + (x + w - 21) + '" y="' + (y - 22) + '" width="14" height="22" rx="7" fill="#5b3518"/>' +
+        '<path d="M' + (x + 2) + ' ' + (y - 3) + ' h' + (w - 4) + '" stroke="#f6b5cf" stroke-width="2.5" stroke-dasharray="3 4" stroke-linecap="round"/></g>';
+      return g;
+    };
+    var lamp = function (x, y) {
+      return '<g><circle cx="' + x + '" cy="' + (y - 70) + '" r="30" fill="url(#xm-warm)"/>' +
+        '<rect x="' + (x - 2) + '" y="' + (y - 66) + '" width="4" height="66" fill="#2f3a3f"/>' +
+        '<path d="M' + (x - 8) + ' ' + (y - 64) + ' h16 l-3 -12 h-10 Z" fill="#ffe08a" stroke="#2f3a3f" stroke-width="2"/>' +
+        '<path d="M' + (x - 9) + ' ' + (y - 76) + ' h18 l-9 -7 Z" fill="#2f3a3f"/>' +
+        '<path d="M' + (x - 10) + ' ' + (y - 79) + ' q10 -6 20 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+        '<path d="M' + (x - 2) + ' ' + (y - 50) + ' q-9 3 -12 10 M' + (x + 2) + ' ' + (y - 50) + ' q9 3 12 10" stroke="' + C.red + '" stroke-width="3" fill="none" stroke-linecap="round"/></g>';
+    };
+    var snowman = function (x, y) {
+      return '<g><ellipse cx="' + x + '" cy="' + (y - 14) + '" rx="17" ry="15" fill="#fff" stroke="#c7d6e6" stroke-width="1.5"/>' +
+        '<circle cx="' + x + '" cy="' + (y - 38) + '" r="12" fill="#fff" stroke="#c7d6e6" stroke-width="1.5"/>' +
+        '<circle cx="' + x + '" cy="' + (y - 58) + '" r="9" fill="#fff" stroke="#c7d6e6" stroke-width="1.5"/>' +
+        '<rect x="' + (x - 8) + '" y="' + (y - 78) + '" width="16" height="12" rx="1.5" fill="#2b2b2b"/><rect x="' + (x - 11) + '" y="' + (y - 67) + '" width="22" height="3" rx="1.5" fill="#2b2b2b"/>' +
+        '<rect x="' + (x - 8) + '" y="' + (y - 71) + '" width="16" height="3" fill="' + C.red + '"/>' +
+        '<circle cx="' + (x - 3) + '" cy="' + (y - 60) + '" r="1.3" fill="#2b2b2b"/><circle cx="' + (x + 3) + '" cy="' + (y - 60) + '" r="1.3" fill="#2b2b2b"/>' +
+        '<path d="M' + x + ' ' + (y - 57) + ' l9 2 -9 1.5 Z" fill="#f08a2c"/>' +
+        '<path d="M' + (x - 10) + ' ' + (y - 49) + ' q10 5 20 0 l-1 4 q-9 3 -18 0 Z M' + (x + 5) + ' ' + (y - 47) + ' l3 13 h-5 l-2 -12" fill="' + C.green + '"/>' +
+        '<circle cx="' + x + '" cy="' + (y - 40) + '" r="1.5" fill="#2b2b2b"/><circle cx="' + x + '" cy="' + (y - 33) + '" r="1.5" fill="#2b2b2b"/>' +
+        '<path d="M' + (x - 12) + ' ' + (y - 40) + ' l-16 -10 m8 5 l-3 -7 M' + (x + 12) + ' ' + (y - 40) + ' l15 -12 m-7 5 l5 -6" stroke="#6b4226" stroke-width="2" fill="none" stroke-linecap="round"/></g>';
+    };
+    var fence = function (x, y, n) {
+      var g = '<g>';
+      for (var i = 0; i < n; i++) {
+        var px = x + i * 22, py = y + Math.round(rnd() * 4);
+        g += '<path d="M' + (px - 3.5) + ' ' + py + ' v-24 l3.5 -4 3.5 4 v24 Z" fill="#8b5a33"/><path d="M' + (px - 4) + ' ' + (py - 26) + ' l4 -4.5 4 4.5" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/>';
+      }
+      g += '<path d="M' + (x - 4) + ' ' + (y - 16) + ' h' + ((n - 1) * 22 + 8) + ' M' + (x - 4) + ' ' + (y - 7) + ' h' + ((n - 1) * 22 + 8) + '" stroke="#8b5a33" stroke-width="3"/></g>';
+      return g;
+    };
+
+    out.push('<defs>' +
+      '<radialGradient id="xm-warm"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="xm-glow"><stop offset="0" stop-color="#fff1b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff1b0" stop-opacity="0"/></radialGradient>' +
+      '</defs>');
+    // far hills with a forest of small pines
+    out.push('<path d="M0 92 C90 70 170 62 260 74 C340 84 380 60 470 52 C560 44 640 70 720 78 C820 88 880 58 990 56 C1100 54 1150 84 1240 80 C1330 76 1400 50 1490 56 C1540 60 1575 70 1600 66 V150 H0 Z" fill="#c4d3e3"/>');
+    [[30, 86, .3], [52, 82, .38], [300, 76, .3], [318, 79, .24], [610, 66, .34], [632, 70, .26], [960, 60, .32], [978, 62, .25], [1010, 60, .36],
+     [1210, 80, .28], [1440, 58, .3], [1462, 56, .38], [1486, 58, .26], [1560, 66, .3]].forEach(function (p) { out.push(pine(p[0], p[1], p[2], '#9db3c9', false)); });
+    // middle hills
+    out.push('<path d="M0 116 C120 100 210 104 300 112 C380 119 450 96 560 98 C690 100 740 118 860 116 C960 114 1010 96 1120 98 C1230 100 1290 118 1390 114 C1470 111 1540 100 1600 104 V150 H0 Z" fill="#dce6f0"/>');
+
+    // left: a lone pine, a candy cane, a gingerbread man on his way to the cottage
+    out.push(pine(46, 122, 0.95, '#2b7044', true), pine(92, 118, 0.6, '#347d4d', true));
+    out.push(cane(150, 128, 36, false, -8));
+    out.push(man(212, 126, 0.95, -7, false));
+    // the cottage, with its big tree and presents
+    out.push(cottage(268, 126));
+    out.push(bigTree(440, 128, 1.0));
+    out.push(present(404, 132, 20, 16, C.red, C.gold), present(422, 134, 16, 12, C.blue, '#fff'), present(462, 133, 22, 19, C.green, C.red), present(482, 134, 13, 10, C.gold, C.red));
+    out.push(man(520, 128, 0.78, 6, true));
+    // middle: the lamp post, a couple of candy canes leaning together, a fence
+    out.push(lamp(640, 130));
+    out.push(cane(705, 130, 34, false, 10), cane(716, 131, 26, true, -12));
+    out.push(fence(770, 132, 5));
+    out.push(man(900, 128, 1.05, -3, true), man(940, 131, 0.72, 8, false));
+    // right: the gingerbread house among pines, presents in the snow, a snowman
+    out.push(pine(1010, 122, 0.8, '#2f7a48', true));
+    out.push(gingerHouse(1040, 126));
+    out.push(present(1104, 130, 16, 13, '#f08fb8', '#fff'), present(1118, 131, 11, 9, C.blue, C.gold));
+    out.push(pine(1160, 124, 1.05, '#27683f', true), pine(1196, 120, 0.7, '#34804f', true));
+    out.push(cane(1240, 128, 40, true, 6));
+    out.push(man(1300, 128, 0.9, 4, false));
+    out.push(snowman(1380, 130));
+    out.push(bigTree(1470, 126, 0.72));
+    out.push(present(1440, 130, 17, 13, C.gold, C.red), present(1490, 131, 15, 12, C.red, '#fff'));
+    out.push(cane(1560, 128, 30, false, -5));
+    // the near drift, lumpy, with a few sparkles
+    out.push('<path d="M0 134 C70 128 120 136 190 133 C260 130 300 140 380 138 C470 136 520 128 600 132 C680 136 730 142 820 138 C900 135 960 128 1050 133 C1130 138 1200 140 1290 135 C1370 131 1440 140 1520 137 C1560 135 1585 132 1600 133 V150 H0 Z" fill="#f5f9fd"/>');
+    out.push('<path d="M0 134 C70 128 120 136 190 133 C260 130 300 140 380 138 C470 136 520 128 600 132 C680 136 730 142 820 138 C900 135 960 128 1050 133 C1130 138 1200 140 1290 135 C1370 131 1440 140 1520 137 C1560 135 1585 132 1600 133" fill="none" stroke="#c9d8e7" stroke-width="1.6"/>');
+    for (var i = 0; i < 40; i++) out.push('<circle cx="' + (rnd() * 1600).toFixed(0) + '" cy="' + (138 + rnd() * 10).toFixed(1) + '" r="' + (0.6 + rnd() * 1.1).toFixed(1) + '" fill="' + (rnd() < 0.5 ? '#fff' : '#bcd3ec') + '"/>');
+    return '<svg viewBox="0 0 1600 150" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">' + out.join('') + '</svg>';
   }
 
   // A light, slow snowfall over the page. Returns a function that stops it.
