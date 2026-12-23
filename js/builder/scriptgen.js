@@ -28,11 +28,26 @@ const NORMALIZE = {
 };
 
 const OPTIMIZER = {
-  adam: (lr) => `torch.optim.Adam(model.parameters(), lr=${lr})`,
-  sgd: (lr) => `torch.optim.SGD(model.parameters(), lr=${lr})`,
-  momentum: (lr) => `torch.optim.SGD(model.parameters(), lr=${lr}, momentum=0.9)`,
-  rmsprop: (lr) => `torch.optim.RMSprop(model.parameters(), lr=${lr})`,
+  adam: (lr, wd) => (wd ? `torch.optim.AdamW(model.parameters(), lr=${lr}, weight_decay=${wd})` : `torch.optim.Adam(model.parameters(), lr=${lr})`),
+  sgd: (lr, wd) => `torch.optim.SGD(model.parameters(), lr=${lr}${wd ? `, weight_decay=${wd}` : ''})`,
+  momentum: (lr, wd) => `torch.optim.SGD(model.parameters(), lr=${lr}, momentum=0.9${wd ? `, weight_decay=${wd}` : ''})`,
+  rmsprop: (lr, wd) => `torch.optim.RMSprop(model.parameters(), lr=${lr}${wd ? `, weight_decay=${wd}` : ''})`,
 };
+
+// The learning-rate schedule, stepped once per batch, as in the builder.
+function scheduleLines(t) {
+  const T = `${t.epochs} * len(train_loader)`;
+  switch (t.schedule) {
+    case 'cosine': return [`scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=${T})`];
+    case 'step': return [`steps = ${T}`, 'scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, milestones=[steps // 2, steps * 3 // 4], gamma=0.1)'];
+    case 'warmup': return [
+      `steps = ${T}`,
+      'warm = max(1, round(steps * 0.05))',
+      'scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda s: (s + 1) / warm if s < warm else 0.5 * (1 + math.cos(math.pi * min(1, (s - warm) / max(1, steps - warm)))))',
+    ];
+    default: return [];
+  }
+}
 
 // The loss as `loss_fn(out, y)`, with y holding class numbers. Also says if it needs F.
 // probs: the model ends in Softmax, so out holds probabilities, not raw scores.
@@ -136,9 +151,14 @@ function dataCode(d) {
     const transform = d.normalize
       ? `transforms.Compose([transforms.ToTensor(), transforms.Normalize(${NORMALIZE[d.id]})])`
       : 'transforms.ToTensor()';
+    // Augmentation: only the training images are flipped or shifted.
+    const aug = [];
+    if (d.augFlip) aug.push('transforms.RandomHorizontalFlip()');
+    if (d.augShift) aug.push(`transforms.RandomCrop(${d.id === 'cifar10' ? 32 : 28}, padding=${d.augShift})`);
     const lines = [
       `transform = ${transform}`,
-      `train_set = datasets.${cls}("data", train=True, download=True, transform=transform)`,
+      ...(aug.length ? [`train_transform = transforms.Compose([${aug.join(', ')}, transform])  # random changes, training only`] : []),
+      `train_set = datasets.${cls}("data", train=True, download=True, transform=${aug.length ? 'train_transform' : 'transform'})`,
       `test_set = datasets.${cls}("data", train=False, download=True, transform=transform)`,
     ];
     const subset = d.id === 'cifar10' && d.trainImages < 50000;
@@ -242,9 +262,11 @@ export function toTrainingScript(cfg) {
   const sampler = t.limit > 0;
 
   // Imports: only what this script uses. Standard library first, then the rest.
-  const STD = /^import (copy|glob|os|shutil|zipfile)$/;
+  const STD = /^import (copy|glob|math|os|shutil|zipfile)$/;
   const std = data.imports.filter((l) => STD.test(l));
   if (early) std.push('import copy');
+  if (t.schedule === 'warmup') std.push('import math');
+  const sched = scheduleLines(t);
   const plain = data.imports.filter((l) => /^import /.test(l) && !STD.test(l));
   plain.push('import torch', 'import torch.nn as nn');
   if (loss.F) plain.push('import torch.nn.functional as F');
@@ -272,10 +294,13 @@ export function toTrainingScript(cfg) {
     '',
     '# Model',
     ...model,
+    ...(cfg.frozen && cfg.frozen.length ? ['', '# Frozen blocks: their weights stay as they are', ...cfg.frozen] : []),
+    ...(t.warm ? ['# The builder started from the last run\u2019s weights. Here, load them with model.load_state_dict(torch.load(...)).'] : []),
     'model.to(device)',
     '',
     '# Training',
-    `optimizer = ${OPTIMIZER[t.optimizer](t.lr)}`,
+    `optimizer = ${OPTIMIZER[t.optimizer](t.lr, +t.weightDecay || 0)}`,
+    ...sched,
     ...loss.lines,
     '',
   ];
@@ -288,7 +313,9 @@ export function toTrainingScript(cfg) {
     '        loss = loss_fn(model(x), y)',
     '        optimizer.zero_grad()',
     '        loss.backward()',
+    ...(+t.clip ? [`        nn.utils.clip_grad_norm_(model.parameters(), ${num(t.clip)})`] : []),
     '        optimizer.step()',
+    ...(sched.length ? ['        scheduler.step()'] : []),
     '',
     '    # Testing',
     '    model.eval()',

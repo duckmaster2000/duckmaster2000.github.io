@@ -998,3 +998,9 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointe
 .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
 .seq-table td.seq { font-family: var(--mono, ui-monospace, monospace); letter-spacing: 0.06em; }
 
+/* training options and frozen blocks */
+.more-train summary { cursor: pointer; font-weight: 600; font-size: 0.86rem; color: var(--ink-2); margin-bottom: 8px; }
+.more-train[open] summary { margin-bottom: 12px; }
+.node-frozen { margin-left: 4px; font-size: 0.72rem; color: #8fc6f0; }
+.node.frozen { border-style: dashed; }
+

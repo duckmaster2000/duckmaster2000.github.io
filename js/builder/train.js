@@ -142,6 +142,72 @@ function shuffled(n, limit) {
   return limit && limit < n ? a.subarray(0, limit) : a;
 }
 
+// The learning rate at step s of T: constant, cosine down to 0, a short warm-up then cosine, or ×0.1 at 50% and 75%.
+export const SCHEDULES = {
+  constant: { label: 'Constant', at: () => 1 },
+  cosine: { label: 'Cosine decay to 0', at: (s, T) => 0.5 * (1 + Math.cos(Math.PI * Math.min(1, s / T))) },
+  warmup: { label: 'Warm-up (5%), then cosine', at: (s, T) => { const w = Math.max(1, Math.round(T * 0.05)); return s < w ? (s + 1) / w : 0.5 * (1 + Math.cos(Math.PI * Math.min(1, (s - w) / Math.max(1, T - w)))); } },
+  step: { label: '×0.1 at 50% and 75%', at: (s, T) => (s >= 0.75 * T ? 0.01 : s >= 0.5 * T ? 0.1 : 1) },
+};
+function setRate(opt, lr) {
+  if (typeof opt.setLearningRate === 'function') opt.setLearningRate(lr);   // SGD and momentum keep it as a scalar
+  else opt.learningRate = lr;
+}
+
+// Weights that weight decay shrinks: the matrices, not biases, norms' scales and shifts, or learned positions.
+const DECAYED = /(kernel|embeddings|recurrent_kernel|\/w[qkvo])/;
+
+// Random left-right flips and shifts of a batch of images (laid out [N, H, W, C]), in place. Shifted-in pixels are 0.
+function augment(x, n, H, W, C, flip, shift) {
+  const img = new Float32Array(H * W * C);
+  const D = H * W * C;
+  for (let k = 0; k < n; k++) {
+    const f = flip && Math.random() < 0.5;
+    const dx = shift ? Math.floor(Math.random() * (2 * shift + 1)) - shift : 0;
+    const dy = shift ? Math.floor(Math.random() * (2 * shift + 1)) - shift : 0;
+    if (!f && !dx && !dy) continue;
+    img.set(x.subarray(k * D, k * D + D));
+    for (let i = 0; i < H; i++) {
+      for (let j = 0; j < W; j++) {
+        const si = i - dy;
+        let sj = j - dx;
+        if (f) sj = W - 1 - sj;
+        const o = k * D + (i * W + j) * C;
+        if (si < 0 || si >= H || sj < 0 || sj >= W) { for (let c = 0; c < C; c++) x[o + c] = 0; continue; }
+        const q = (si * W + sj) * C;
+        for (let c = 0; c < C; c++) x[o + c] = img[q + c];
+      }
+    }
+  }
+}
+
+// The TF.js layers that make each block: from its output back to the tensors coming into it.
+export function blockLayers(model, graph, an) {
+  const sym = model.builderSym || {};
+  const out = {};
+  for (const id of an.order) {
+    if (!sym[id] || id === an.inputId) continue;
+    const stop = new Set(graph.edges.filter((e) => e.to === id).map((e) => sym[e.from]).filter(Boolean));
+    const seen = new Set();
+    const walk = (t) => {
+      if (!t || stop.has(t) || !t.sourceLayer || seen.has(t.sourceLayer)) return;
+      const layer = t.sourceLayer;
+      if (layer.getClassName() === 'InputLayer') return;
+      seen.add(layer);
+      const node = layer.inboundNodes[t.nodeIndex || 0];
+      for (const inp of (node && node.inputTensors) || []) walk(inp);
+    };
+    walk(sym[id]);
+    out[id] = [...seen];
+  }
+  return out;
+}
+// What a block is, for matching it with a block of an earlier run: its kind, settings and input.
+const blockKey = (graph, an, id) => {
+  const n = graph.nodes.find((x) => x.id === id);
+  return n ? JSON.stringify([n.type, n.params, an.inShapes[id]]) : '';
+};
+
 function xShape(ds, n) {
   const s = ds.shape;
   return s.length === 3 ? [n, s[1], s[2], s[0]] : [n].concat(s);
@@ -168,6 +234,15 @@ export class Trainer {
     this.running = true;
     this.stopRequested = false;
     await ensureBackend();
+    // Transfer: keep the last run's weights, block by block, before that model goes.
+    let kept = null;
+    if (cfg.warm && this.model && this.lastRun) {
+      kept = {};
+      const layers = blockLayers(this.model, this.lastRun.graph, this.lastRun.an);
+      for (const [id, ls] of Object.entries(layers)) {
+        kept[blockKey(this.lastRun.graph, this.lastRun.an, id)] = ls.map((l) => l.getWeights().map((w) => w.clone()));
+      }
+    }
     this.dispose();
     const { ds } = cfg;
     const K = ds.classes.length;
@@ -179,14 +254,57 @@ export class Trainer {
       throw new Error('Couldn\u2019t build this model: ' + e.message);
     }
     this.model = model;
+    this.lastRun = { graph: cfg.graph, an: cfg.an };
+    const layersOf = blockLayers(model, cfg.graph, cfg.an);
+    // Frozen blocks keep their weights: their layers don't train.
+    const frozen = new Set(cfg.graph.nodes.filter((n) => n.frozen).map((n) => n.id));
+    for (const id of frozen) for (const l of layersOf[id] || []) l.trainable = false;
+    let copied = 0;
+    if (kept) {
+      for (const [id, ls] of Object.entries(layersOf)) {
+        const old = kept[blockKey(cfg.graph, cfg.an, id)];
+        if (!old || old.length !== ls.length || !ls.some((l) => l.getWeights().length)) continue;
+        const fits = ls.every((l, i) => l.getWeights().length === old[i].length && l.getWeights().every((w, j) => w.shape.join() === old[i][j].shape.join()));
+        if (!fits) continue;
+        ls.forEach((l, i) => l.setWeights(old[i]));
+        copied++;
+      }
+      for (const ws of Object.values(kept)) tf.dispose(ws);
+    }
+    if (cfg.warm && on.warm) on.warm(copied, Object.keys(layersOf).filter((id) => layersOf[id].some((l) => l.getWeights().length)).length);
     const last = cfg.graph.nodes.find((n) => n.id === cfg.an.outputId);
     const L = LOSSES[cfg.loss] || LOSSES.ce;
     const opt = Object.assign({ probs: last.type === 'Softmax' }, cfg.lossOptions);
     this.lossFn = (y, out) => L.fn(y, out, opt);
     this.outputKind = opt.probs ? 'probs' : cfg.loss === 'bce' ? 'sigmoid' : 'logits';
     const trainModel = model;
-    trainModel.compile({ optimizer: OPTIMIZERS[cfg.optimizer].make(cfg.lr), loss: this.lossFn, metrics: [tf.metrics.categoricalAccuracy] });
+    const optimizer = OPTIMIZERS[cfg.optimizer].make(cfg.lr);
+    trainModel.compile({ optimizer, loss: this.lossFn, metrics: [tf.metrics.categoricalAccuracy] });
     this.trainModel = trainModel;
+    const schedule = SCHEDULES[cfg.schedule] || SCHEDULES.constant;
+    const decay = +cfg.weightDecay || 0;
+    const clip = +cfg.clip || 0;
+    const image = ds.kind === 'image' && ds.shape.length === 3;
+    const aug = image && (cfg.augFlip || cfg.augShift > 0);
+    const decayed = () => model.trainableWeights.filter((w) => DECAYED.test(w.originalName || w.name));
+    // One step with the gradients clipped to a largest total size (norm), done by hand: trainOnBatch can't clip.
+    const clippedStep = (xs, ys) => {
+      let out = null;
+      const vars = model.trainableWeights.map((w) => w.read());
+      const { value, grads } = tf.variableGrads(() => {
+        const o = model.apply(xs, { training: true });
+        out = tf.keep(o);
+        return this.lossFn(ys, o);
+      }, vars);
+      const norm = Math.sqrt(tf.tidy(() => tf.addN(Object.values(grads).map((g) => tf.sum(tf.square(g)))).dataSync()[0]));
+      const scale = Number.isFinite(norm) && norm > clip ? clip / norm : 1;
+      const scaled = tf.tidy(() => Object.fromEntries(Object.entries(grads).map(([k, g]) => [k, scale === 1 ? g.clone() : tf.mul(g, scale)])));
+      optimizer.applyGradients(scaled);
+      const loss = value.dataSync()[0];
+      const acc = tf.tidy(() => tf.mean(tf.cast(tf.equal(tf.argMax(out, 1), tf.argMax(ys, 1)), 'float32')).dataSync()[0]);
+      tf.dispose([value, out, ...Object.values(grads), ...Object.values(scaled)]);
+      return [loss, acc];
+    };
 
     const B = cfg.batchSize;
     let reason = 'finished';
@@ -199,18 +317,27 @@ export class Trainer {
       if (bestWeights) tf.dispose(bestWeights);
       bestWeights = model.getWeights().map((w) => w.clone());
     };
+    const stepsPerEpoch = Math.ceil(Math.min(ds.train.n, cfg.limit || ds.train.n) / B);
+    const T = stepsPerEpoch * cfg.epochs;
+    let s = 0;
     try {
       for (let epoch = 1; epoch <= cfg.epochs; epoch++) {
         const order = shuffled(ds.train.n, cfg.limit);
         const steps = Math.ceil(order.length / B);
         for (let step = 0; step < steps; step++) {
           if (this.stopRequested) { reason = 'stopped'; break; }
+          const lrNow = cfg.lr * schedule.at(s++, T);
+          setRate(optimizer, lrNow);
           const idx = order.subarray(step * B, Math.min(order.length, (step + 1) * B));
-          const xs = tf.tensor(batchX(ds, 'train', idx, cfg.normalize), xShape(ds, idx.length));
+          const xb = batchX(ds, 'train', idx, cfg.normalize);
+          if (aug) augment(xb, idx.length, ds.shape[1], ds.shape[2], ds.shape[0], !!cfg.augFlip, +cfg.augShift || 0);
+          const xs = tf.tensor(xb, xShape(ds, idx.length));
           const labels = tf.tensor1d(Int32Array.from(idx, (i) => ds.train.y[i]), 'int32');
           const ys = tf.oneHot(labels, K);
-          const [loss, acc] = await trainModel.trainOnBatch(xs, ys);
+          const [loss, acc] = clip ? clippedStep(xs, ys) : await trainModel.trainOnBatch(xs, ys);
           tf.dispose([xs, labels, ys]);
+          // Decoupled weight decay (as in AdamW): shrink the weight matrices a little after each step.
+          if (decay) tf.tidy(() => { for (const w of decayed()) w.write(tf.mul(w.read(), 1 - lrNow * decay)); });
           seen += idx.length;
           if (!Number.isFinite(loss)) { reason = 'diverged'; break; }
           on.batch({ epoch, step: step + 1, steps, loss, acc, seen, rate: seen / ((performance.now() - t0) / 1000) });

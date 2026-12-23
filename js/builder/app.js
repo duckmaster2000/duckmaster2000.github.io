@@ -14,7 +14,7 @@ import { lintTraining } from './trainlint.js';
 import { CHALLENGES, CHALLENGE, KINDS, checkRules } from './challenges.js';
 import { toTrainingScript } from './scriptgen.js';
 import { BUILT_IN, loadBuiltIn, imagesFromFiles, parseCsv, tableFromCsv, drawSample, batchX } from './data.js';
-import { Trainer, OPTIMIZERS, LOSSES, lossOptions, checkModel, ensureBackend } from './train.js';
+import { Trainer, OPTIMIZERS, LOSSES, SCHEDULES, lossOptions, checkModel, ensureBackend } from './train.js';
 
 const STORE = 'prep.builder.v1';
 const CODE_STORE = 'prep.builder.code.v1';
@@ -41,6 +41,7 @@ const state = {
   train: {
     optimizer: 'adam', lr: 0.001, batchSize: 64, epochs: 3, limit: 0, earlyStop: false, patience: 3,
     loss: 'ce', smoothing: 0, gamma: 2, margin: 1,
+    schedule: 'constant', weightDecay: 0, clip: 0, augFlip: false, augShift: 0, warm: false,
   },
 };
 let an = null;                // latest analysis
@@ -185,6 +186,12 @@ function readTrain(t, into) {
   into.earlyStop = t.earlyStop === true;
   if (t.patience >= 1 && t.patience <= 20) into.patience = Math.round(t.patience);
   if (Object.hasOwn(LOSSES, t.loss)) into.loss = t.loss;
+  if (Object.hasOwn(SCHEDULES, t.schedule)) into.schedule = t.schedule;
+  if (t.weightDecay >= 0 && t.weightDecay <= 1) into.weightDecay = +t.weightDecay;
+  if (t.clip >= 0 && t.clip <= 100) into.clip = +t.clip;
+  into.augFlip = t.augFlip === true;
+  if ([0, 1, 2, 3, 4].includes(t.augShift)) into.augShift = t.augShift;
+  into.warm = t.warm === true;
   for (const L of Object.values(LOSSES)) {
     const q = L.param;
     if (q && Number.isFinite(t[q.key]) && t[q.key] >= q.min && t[q.key] <= q.max) into[q.key] = t[q.key];
@@ -207,7 +214,7 @@ function sanitizeGraph(g, depth = 0, idMap) {
     while (taken.has(id)) id = uid();
     taken.add(id);
     idOf.set(n.id, id);
-    nodes.push({ id, type: n.type, x: at(n.x), y: at(n.y), params });
+    nodes.push(Object.assign({ id, type: n.type, x: at(n.x), y: at(n.y), params }, n.frozen === true ? { frozen: true } : {}));
   }
   const out = { nodes, edges: [] };
   for (const e of g.edges.slice(0, 2000)) {
@@ -374,13 +381,13 @@ function renderNodes() {
       shapeText = node.type === 'Input' ? 'No Input' : 'Not connected to the Input';
     }
     const elNode = el('div', {
-      class: `node ${status}${state.showShapes ? '' : ' hidden-shapes'}${sel ? ' sel' : ''}${def.multiIn ? ' many' : ''}${def.noInput ? ' no-in' : ''}`,
+      class: `node ${status}${state.showShapes ? '' : ' hidden-shapes'}${sel ? ' sel' : ''}${def.multiIn ? ' many' : ''}${def.noInput ? ' no-in' : ''}${node.frozen ? ' frozen' : ''}`,
       'data-id': node.id,
       title,
       style: { left: node.x - NODE_W / 2 + 'px', top: node.y + 'px', '--c': CATEGORY[def.cat].color },
     },
     el('span', { class: 'port in', 'data-port': 'in', title: def.multiIn ? 'Inputs: connect two or more blocks here' : 'Input' }),
-    el('div', { class: 'node-top' }, el('span', { class: 'node-title', text: blockLabel(node) }), el('span', { class: 'node-sum', text: nodeSummary(node) })),
+    el('div', { class: 'node-top' }, el('span', { class: 'node-title', text: blockLabel(node) }), node.frozen ? el('span', { class: 'node-frozen', title: 'Frozen: its weights don\u2019t change while training', text: '❄' }) : null, el('span', { class: 'node-sum', text: nodeSummary(node) })),
     el('div', { class: 'node-shape', text: shapeText }),
     el('span', { class: 'port out', 'data-port': 'out', title: 'Output: drag to another block to connect' }));
     box.append(elNode);
@@ -1366,6 +1373,10 @@ function renderInspector() {
       el('h2', { class: 'p-title' }, el('span', { class: 'dot', style: { background: cat.color } }), blockLabel(node)),
       el('p', { class: 'p-help', text: custom ? customHelp(node) : def.help }),
       params.length ? el('div', { class: 'p-section' }, el('h3', { text: 'Attributes' }), half ? el('div', { class: 'fields-2' }, fields) : fields) : null,
+      an.status[node.id] === 'ok' && an.params[node.id] > 0 ? el('label', { class: 'check p-section' },
+        el('input', { type: 'checkbox', checked: !!node.frozen, onchange: (e) => { checkpoint(); if (e.target.checked) node.frozen = true; else delete node.frozen; changed(true); } }),
+        el('span', {}, 'Freeze this block',
+          el('small', { class: 'field-hint', text: 'Its weights stay as they are while training. Freeze the early blocks and train the rest to fine-tune a model you trained before (Train tab: Start from the last run\u2019s weights).' }))) : null,
       el('div', { class: 'p-section', id: 'insp-info' }),
       custom ? el('div', { class: 'p-section p-row' },
         el('button', { type: 'button', class: 'btn-quiet bordered', onclick: () => unpackNode(node.id), text: 'Unpack into blocks' }),
@@ -1930,7 +1941,7 @@ function renderTrain() {
   const set = (k, parse) => (e) => { const v = parse(e.target.value); if (v !== null) { t[k] = v; save(); renderChallenge(); } };
   fill(pane,
     el('h2', { class: 'p-title', text: 'Train' }),
-    el('p', { class: 'p-help', text: 'Trains the model in this browser. Each run starts from new random weights.' }),
+    el('p', { class: 'p-help', text: 'Trains the model in this browser. Each run starts from new random weights, unless you choose to start from the last run’s (More options).' }),
     el('div', { id: 'train-checks' }),
     el('div', { class: 'p-section' },
       el('div', { class: 'fields-2' },
@@ -1961,7 +1972,8 @@ function renderTrain() {
       t.earlyStop ? opt('Epochs to wait without improvement', el('input', {
         type: 'number', min: 1, max: 20, value: t.patience, disabled: running,
         onchange: set('patience', (v) => (+v >= 1 ? Math.min(20, Math.round(+v)) : null)),
-      }), 'Called “patience”. With more epochs to wait, a slow patch is less likely to end training too soon.') : null),
+      }), 'Called “patience”. With more epochs to wait, a slow patch is less likely to end training too soon.') : null,
+      moreOptions(running, opt, set)),
     el('div', { class: 'p-row' },
       running
         ? el('button', { type: 'button', class: 'btn danger', id: 'stop-btn', text: 'Stop training', onclick: (e) => {
@@ -1985,6 +1997,36 @@ function renderTrain() {
   renderTrainResults();
   renderHistory();
 }
+
+// Schedules, weight decay, clipping, augmentation and starting from the last run: open when any is in use.
+function moreOptions(running, opt, set) {
+  const t = state.train;
+  const ds = datasetInfo();
+  const images = ds && ds.shape.length === 3;
+  const used = t.schedule !== 'constant' || t.weightDecay || t.clip || t.augFlip || t.augShift || t.warm;
+  const frozen = state.graph.nodes.filter((n) => n.frozen).length;
+  return el('details', { class: 'more-train p-section', open: !!used || moreOpen, ontoggle: (e) => { moreOpen = e.target.open; } },
+    el('summary', { text: 'More options' + (used ? ' (in use)' : '') }),
+    opt('Learning-rate schedule', el('select', { disabled: running, onchange: (e) => { t.schedule = e.target.value; save(); } },
+      Object.entries(SCHEDULES).map(([k, v]) => el('option', { value: k, selected: k === t.schedule, text: v.label }))),
+    'Changes the learning rate during training, step by step. Lowering it at the end usually gives a better final model.'),
+    el('div', { class: 'fields-2' },
+      opt('Weight decay', el('input', { type: 'number', min: 0, max: 1, step: 'any', value: t.weightDecay, disabled: running, onchange: set('weightDecay', (v) => (+v >= 0 && +v <= 1 ? +v : null)) }),
+        'Shrinks the weights a little each step (like AdamW). 0.01 to 0.1 is common; 0 is off.'),
+      opt('Gradient clipping', el('input', { type: 'number', min: 0, max: 100, step: 'any', value: t.clip, disabled: running, onchange: set('clip', (v) => (+v >= 0 && +v <= 100 ? +v : null)) }),
+        'Largest total size (norm) of the gradients; 1 is common for LSTMs and Transformers. 0 is off.')),
+    images ? el('div', { class: 'p-section' },
+      el('span', { class: 'field-label', text: 'Data augmentation (training images only)' }),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: t.augFlip, disabled: running, onchange: (e) => { t.augFlip = e.target.checked; save(); } }),
+        el('span', {}, 'Flip left–right at random', el('small', { class: 'field-hint', text: 'Good for photos (CIFAR-10); not for digits, where a flipped 2 isn’t a 2.' }))),
+      opt('Shift by up to', el('select', { disabled: running, onchange: set('augShift', Number) }, [0, 1, 2, 3, 4].map((v) => el('option', { value: v, selected: v === t.augShift, text: v ? `${v} pixel${v > 1 ? 's' : ''}` : 'No shifting' }))),
+        'Moves each image a few pixels at random, so the model learns that the object’s position doesn’t matter.')) : null,
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: t.warm, disabled: running, onchange: (e) => { t.warm = e.target.checked; save(); } }),
+      el('span', {}, 'Start from the last run’s weights',
+        el('small', { class: 'field-hint', text: 'Blocks that haven’t changed since the last run keep what they learned; new or changed ones start fresh. Train on one dataset, switch to another, change the last Linear, and fine-tune: that’s transfer learning.' +
+          (frozen ? ` ${frozen} block${frozen > 1 ? 's are' : ' is'} frozen and won’t change.` : ' Freeze blocks in the Block tab to keep them as they are.') }))));
+}
+let moreOpen = false;
 
 function trainChecks(ds) {
   const checks = checkModel(state.graph, an, ds, state.train.loss);
@@ -2040,7 +2082,13 @@ async function startTraining() {
       epochs: state.train.epochs, limit: state.train.limit, testLimit: testCount(ds), normalize: state.normalize,
       patience: state.train.earlyStop ? state.train.patience : 0,
       loss: state.train.loss, lossOptions: lossOptions(state.train),
+      schedule: state.train.schedule, weightDecay: state.train.weightDecay, clip: state.train.clip,
+      augFlip: state.train.augFlip, augShift: state.train.augShift, warm: state.train.warm,
     }, {
+      warm: (copied, total) => {
+        trainView.warm = { copied, total };
+        toast(copied ? `Started from the last run’s weights: ${copied} of ${total} blocks with weights kept what they learned.` : 'No block matches the last run, so every block starts fresh.');
+      },
       batch: (b) => {
         nb++;
         ema = ema * 0.95 + b.loss * 0.05;
@@ -3142,7 +3190,7 @@ function scriptConfig() {
     data = { kind: 'generated', id: info.id, name: info.name, classes: info.classes, tokens: info.tokens || 0, embedding: !!first && first.type === 'Embedding' };
     testSize = ds ? ds.test.n : 0;
   } else if (info && BUILT_IN.includes(info)) {
-    data = { kind: 'builtin', id: info.id, name: info.name, classes: info.classes, trainImages: state.cifarSize, normalize: state.normalize };
+    data = { kind: 'builtin', id: info.id, name: info.name, classes: info.classes, trainImages: state.cifarSize, normalize: state.normalize, augFlip: state.train.augFlip, augShift: state.train.augShift };
     testSize = 10000;
   } else if (ds && ds.source && ds.source.kind === 'images') {
     data = Object.assign({}, ds.source, { kind: 'images', classes: ds.classes, normalize: state.normalize });
@@ -3154,8 +3202,16 @@ function scriptConfig() {
     return { error: 'Choose a dataset in the Data tab first.' };
   }
   const last = state.graph.nodes.find((n) => n.id === an.outputId);
+  const modelCode = toPyTorch(state.graph, an, { datasetShape: datasetShape(), showShapes: state.showShapes, bare: true });
+  // Frozen blocks: by their place in the nn.Sequential, or named in a comment for a model written as a class.
+  const frozenIds = an.order.filter((id) => (state.graph.nodes.find((n) => n.id === id) || {}).frozen);
+  const sequential = /^model = nn\.Sequential\(/m.test(modelCode);
+  const frozen = !frozenIds.length ? [] : sequential
+    ? frozenIds.map((id) => `model[${an.order.indexOf(id) - 1}].requires_grad_(False)  # ${blockLabel(state.graph.nodes.find((n) => n.id === id))}`)
+    : [`# In the builder these are frozen: ${frozenIds.map((id) => blockLabel(state.graph.nodes.find((n) => n.id === id))).join(', ')}. Call .requires_grad_(False) on those layers.`];
   return {
-    modelCode: toPyTorch(state.graph, an, { datasetShape: datasetShape(), showShapes: state.showShapes, bare: true }),
+    modelCode,
+    frozen,
     inShape: an.shapes[an.inputId],
     outShape: an.shapes[an.outputId],
     params: an.total,
