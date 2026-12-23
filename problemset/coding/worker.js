@@ -2,10 +2,11 @@
 // that never ends can be stopped (ide.js ends the worker).  Python is Pyodide (MPL-2.0, https://pyodide.org), which
 // comes from a public server the first time and from the browser's own store after that.
 //
-//   in:   {do: 'open', problem: {id, packages, files, hidden, free}}      gets Python and the problem ready
-//                                                                  (free: no problem, only the packages)
-//         {do: 'run', code, main, all}                              runs the file, then the samples, or all the tests
-//   out:  {is: 'state', text}  {is: 'ready', tests}  {is: 'failed', text}
+//   in:   {do: 'open', problem: {id, packages, files, hidden, free, sources}}      gets Python and the problem ready
+//                                                    (free: no problem, only the packages; sources: {checks, solution}
+//                                                     of a problem that isn't on the website, or is being written)
+//         {do: 'run', code, main, all, from}         runs the file, then the samples, or all the tests (from: the first)
+//   out:  {is: 'state', text}  {is: 'ready', tests, given}  {is: 'failed', text, tests}   (tests: they can't be read)
 //         {is: 'began'}  {is: 'ran', result}  {is: 'testing', i}  {is: 'tested', i, result}  {is: 'done'}
 /* global importScripts, loadPyodide */
 // PyTorch needs the Python it was compiled for (js/vendor/torch/README.md); a worker has one or the other (ide.js).
@@ -147,24 +148,31 @@ async function open(p) {
     return;
   }
   const file = (folder, name) => get(new URL(`${folder}/${encodeURIComponent(name)}`, at), 'bytes');
+  const own = p.sources;
   const [checks, solution, ...bytes] = await Promise.all([
-    get(new URL('checks.py', at)), get(new URL('solution.py', at)),
+    own ? own.checks : get(new URL('checks.py', at)), own ? own.solution : get(new URL('solution.py', at)),
     ...p.files.map(f => file('files', f)), ...p.hidden.map(f => file('hidden', f)),
   ]);
   data = [...p.files.map(f => `/work/${f}`), ...p.hidden.map(f => `/work/hidden/${f}`)].map((path, i) => ({ path, bytes: bytes[i] }));
   putFiles();
-  tests = result(grader.load(checks, solution)).tests;
-  say({ is: 'ready', tests });
+  let loaded;
+  try { loaded = result(grader.load(checks, solution)); } catch (err) {
+    if (!own) throw err;
+    say({ is: 'failed', tests: true, text: `The tests can’t be read. ${String(err && err.message || err).trim().split('\n').pop().slice(0, 300)}` });
+    return;
+  }
+  tests = loaded.tests;
+  say({ is: 'ready', tests, given: loaded.given });
 }
 
-function run({ code, main, all }) {
+function run({ code, main, all, from = 0 }) {
   putFiles();
   say({ is: 'began' });
   const ran = result(grader.start(code, main));
   say({ is: 'ran', result: ran });
   if (ran.ok) {
     tests.forEach((t, i) => {
-      if (!all && !t.sample) return;
+      if (i < from || (!all && !t.sample)) return;
       say({ is: 'testing', i });
       say({ is: 'tested', i, result: result(grader.run_test(i)) });
     });

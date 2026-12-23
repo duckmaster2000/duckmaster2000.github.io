@@ -19,6 +19,8 @@ export const isOnline = p => typeof p.link === 'string' && LINK_RE.test(p.link);
 export const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'another site'; } };
 // Rough minutes a problem takes, by difficulty: used to fit a test into a time limit.
 export const MINUTES = { 1: 2, 2: 3, 3: 5, 4: 8, 5: 12 };
+// A coding problem takes three times as long.
+export const minutesFor = p => MINUTES[p.difficulty] * (isCoding(p) ? 3 : 1);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -116,7 +118,8 @@ export function allTopics(problems) {
 }
 
 export const checkable = p => (p.answer.parts || []).length > 0;
-// A coding problem: an editor and tests on its own page (ide.js), with its files in problems/code/<id>/.
+// A coding problem: an editor and tests (ide.js), with its files in problems/code/<id>/. One's own, kept in this
+// browser, has them with it: code.sources = {starter, solution, checks, samples}.
 export const isCoding = p => p.type === 'program';
 
 // A problem's page, from inside problemset/: ?p=1001 for the bank's problems, ?p=<id> for your own.
@@ -147,6 +150,7 @@ export function problemError(p, id = p && p.id) {
     if (!c || typeof c !== 'object' || !names(c.packages)) return 'a coding problem needs “code” with a list of “packages”';
     if (!names(c.optional ?? [])) return '“optional” in “code” must be a list of packages';
     if (!names(c.files ?? []) || !names(c.hidden ?? [])) return '“files” and “hidden” in “code” must be lists of file names';
+    if ((c.sources !== undefined || id.startsWith('my-')) && !(c.sources && ['starter', 'solution', 'checks', 'samples'].every(k => typeof c.sources[k] === 'string'))) return 'a coding problem of your own needs its starter code, solution, tests and samples';
     if (c.seconds !== undefined && !(isNum(c.seconds) && c.seconds >= 1 && c.seconds <= 300)) return '“seconds” in “code” must be a number from 1 to 300';
   }
   const a = p.answer;

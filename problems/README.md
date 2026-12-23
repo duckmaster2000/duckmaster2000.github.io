@@ -44,7 +44,7 @@ warning naming the file and what is wrong.
 | `title` | A short name, shown in lists. |
 | `statement` | The problem, in Markdown (below). |
 | `topics` | At least one topic. Tests balance by topic, and results link weak topics to practice and to lectures. Reuse the topics already in the bank where you can. |
-| `difficulty` | 1 Warm-up, 2 Easy, 3 Medium, 4 Hard, 5 Very hard. A timed test counts 2, 3, 5, 8 and 12 minutes for them. |
+| `difficulty` | 1 Warm-up, 2 Easy, 3 Medium, 4 Hard, 5 Very hard. A timed test counts 2, 3, 5, 8 and 12 minutes for them, and three times as long for a coding problem. |
 | `round` | The USAAIO round the problem prepares for: 1, 2 or 3. A problem without it counts as Round 1. Practice, folders and mock tests can be filtered by round. |
 | `type` | `number`, `choice`, `code` (what code prints), `formula`, `explain`, or `program` (a coding problem, shown as “Coding”: see below). It describes the problem; how it is marked comes from `answer`, and for `program` from its tests. |
 | `answer` | Parts the site can check, a model answer `text`, or both (below). |
@@ -142,8 +142,23 @@ one. `check_all.mjs` does the same.
 
 **Problemset → Python editor** (`problemset/?python`) runs any code, without a problem, with the packages it imports.
 
-The Problemset editor can change a coding problem's statement, hints and other details, but not its code or tests.
-Mock tests leave coding problems out.
+### Writing one on the website
+
+**Add problems → Write a new problem** in a folder, with the type **Coding**, asks for the starter code, the solution
+and the tests, and **Try it** runs the tests on both. A problem is saved only when its solution passes every test and
+its starter code does not. The tests are written as inputs for one function, or as Python (`checks.py` itself), which is
+needed for anything `same` with plain inputs can't say. Saved for oneself, the four files are kept in the browser, in
+the problem's `code.sources`; saved to the bank, they are committed to `problems/code/<id>/` like the others, with
+`samples.json` made from what the solution gave. Data files (`files`, `hidden`) can't be added there: put them in the
+repository. A problem that has some keeps them when its code is changed.
+
+`checks.py` files made this way start with a comment that says so. The form shows them as inputs again as long as
+nothing else was added to them by hand.
+
+### In a mock test
+
+A coding problem has its editor in the test. Run tries the samples; the other tests run when the test is finished. The
+mark is the part of them that passes (3 of 4 is 0.75), or nothing when a rule of the problem was broken.
 
 ## Where problems are used
 

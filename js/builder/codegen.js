@@ -190,6 +190,13 @@ export function toPyTorch(graph, an, opts) {
   // class it uses), with no imports or example lines, for the full training script.
   const o = Object.assign({ className: 'Net', datasetShape: null, showShapes: true, training: null, bare: false }, opts);
   if (!an.outputId) return '# Finish the model first: ' + an.problems.join(' ');
+  // A block that can't be sized (say, an LSTM on images) can't be written out either.
+  const unsized = an.order.filter((id) => !an.shapes[id]);
+  if (unsized.length) {
+    const bad = an.order.find((id) => an.status[id] === 'error') || unsized[0];
+    const node = graph.nodes.find((n) => n.id === bad);
+    return `# Fix the model first. ${node ? (BLOCK[node.type] ? BLOCK[node.type].label : node.type) + ': ' : ''}${(an.errors && an.errors[bad]) || 'this block has no shape yet.'}`;
+  }
   const order = an.order;
   const flatNodes = expandCustom(graph).nodes;
   const usesReshape = flatNodes.some((n) => n.type === 'Reshape');
