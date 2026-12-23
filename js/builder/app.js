@@ -5,20 +5,21 @@
   Saved in this browser (localStorage): the model, the view and the settings.
   Uploaded datasets stay in memory only and are never sent anywhere.
 */
-import { BLOCKS, BLOCK, CATEGORIES, CATEGORY, defaultParams, cleanParams, fmtShape } from './blocks.js';
-import { analyze, tidy, uid, incoming, outgoing, createsCycle } from './graph.js';
+import { BLOCKS, BLOCK, CATEGORIES, CATEGORY, defaultParams, cleanParams, fmtShape, customGraph } from './blocks.js';
+import { analyze, tidy, uid, incoming, outgoing, createsCycle, expandCustom } from './graph.js';
 import { toPyTorch } from './codegen.js';
 import { TEMPLATES } from './templates.js';
 import { readCode, compareModels } from './pycheck.js';
 import { CHALLENGES, CHALLENGE, KINDS, checkRules } from './challenges.js';
 import { toTrainingScript } from './scriptgen.js';
-import { BUILT_IN, loadBuiltIn, imagesFromFiles, parseCsv, tableFromCsv, drawSample } from './data.js';
+import { BUILT_IN, loadBuiltIn, imagesFromFiles, parseCsv, tableFromCsv, drawSample, batchX } from './data.js';
 import { Trainer, OPTIMIZERS, LOSSES, lossOptions, checkModel, ensureBackend } from './train.js';
 
 const STORE = 'prep.builder.v1';
 const CODE_STORE = 'prep.builder.code.v1';
 const HISTORY_STORE = 'prep.builder.history.v1';
 const CHALLENGE_STORE = 'prep.builder.challenges.v1';
+const MYBLOCKS_STORE = 'prep.builder.myblocks.v1';
 const NODE_W = 216;
 const NODE_H = 58;
 const ROW = 96;
@@ -62,7 +63,13 @@ function el(tag, props, ...kids) {
       if (v === null || v === undefined || v === false) continue;
       if (k === 'class') node.className = v;
       else if (k === 'text') node.textContent = v;
-      else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
+      else if (k === 'style' && typeof v === 'object') {
+        // CSS variables (--c) need setProperty; Object.assign silently ignores them.
+        for (const [prop, val] of Object.entries(v)) {
+          if (prop.startsWith('--')) node.style.setProperty(prop, val);
+          else node.style[prop] = val;
+        }
+      }
       else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
       else if (v === true) node.setAttribute(k, '');
       else node.setAttribute(k, v);
@@ -104,6 +111,23 @@ function toast(msg) {
 }
 
 const nodeById = (id) => state.graph.nodes.find((n) => n.id === id);
+
+// The selection: { kind: 'node', id }, { kind: 'edge', id }, { kind: 'nodes', ids } (several blocks) or null.
+const isSelected = (id) => !!state.sel && ((state.sel.kind === 'node' && state.sel.id === id) || (state.sel.kind === 'nodes' && state.sel.ids.includes(id)));
+const selectedIds = () => (!state.sel ? [] : state.sel.kind === 'node' ? [state.sel.id] : state.sel.kind === 'nodes' ? state.sel.ids.slice() : []);
+// After undo or a load: drop the parts of the selection that are gone.
+function checkSelection() {
+  const s = state.sel;
+  if (!s) return;
+  if (s.kind === 'edge') { if (!state.graph.edges.some((e) => e.id === s.id)) state.sel = null; return; }
+  const ids = selectedIds().filter((id) => nodeById(id));
+  state.sel = !ids.length ? null : ids.length === 1 ? { kind: 'node', id: ids[0] } : { kind: 'nodes', ids };
+}
+// A block's name as shown: a reusable block shows its own name.
+function blockLabel(node) {
+  if (node.type === 'Custom' && node.params && typeof node.params.name === 'string' && node.params.name) return node.params.name;
+  return BLOCK[node.type].label;
+}
 
 function datasetInfo(id) {
   return BUILT_IN.find((d) => d.id === (id || state.datasetId)) || uploads.find((d) => d.id === (id || state.datasetId)) || null;
@@ -168,7 +192,7 @@ function readTrain(t, into) {
 }
 
 // Accepts a graph from storage or a file, keeping only what makes sense.
-function sanitizeGraph(g) {
+function sanitizeGraph(g, depth = 0, idMap) {
   if (!g || !Array.isArray(g.nodes) || !Array.isArray(g.edges)) return null;
   const nodes = [];
   const idOf = new Map();       // a block's id in g -> its id here: a long id is shortened, and its wires follow it
@@ -176,11 +200,13 @@ function sanitizeGraph(g) {
   const at = (v) => (Number.isFinite(+v) ? Math.max(-1e5, Math.min(1e5, Math.round(+v))) : 0);   // 1e400 reads as Infinity
   for (const n of g.nodes.slice(0, 500)) {
     if (!n || !Object.hasOwn(BLOCK, n.type) || typeof n.id !== 'string' || idOf.has(n.id)) continue;   // not "constructor"
+    let params = cleanParams(n.type, n.params);
+    if (n.type === 'Custom') { params = sanitizeCustom(params, depth); if (!params) continue; }
     let id = n.id.slice(0, 40);
     while (taken.has(id)) id = uid();
     taken.add(id);
     idOf.set(n.id, id);
-    nodes.push({ id, type: n.type, x: at(n.x), y: at(n.y), params: cleanParams(n.type, n.params) });
+    nodes.push({ id, type: n.type, x: at(n.x), y: at(n.y), params });
   }
   const out = { nodes, edges: [] };
   for (const e of g.edges.slice(0, 2000)) {
@@ -192,7 +218,29 @@ function sanitizeGraph(g) {
     if (createsCycle(out, from, to)) continue;
     out.edges.push({ id: typeof e.id === 'string' ? e.id.slice(0, 40) : uid('e'), from, to });
   }
+  if (idMap) for (const [k, v] of idOf) idMap.set(k, v);
   return out;
+}
+
+// A reusable block's params from storage or a file, or null if its inside doesn't make sense.
+function sanitizeCustom(p, depth) {
+  const d = p.def;
+  if (depth > 5 || !d || typeof d !== 'object') return null;
+  const idMap = new Map();
+  const g = sanitizeGraph(d, depth + 1, idMap);
+  if (!g || g.nodes.length < 2 || g.nodes.length > 200) return null;
+  const inputId = idMap.get(d.inputId);
+  const outputId = idMap.get(d.outputId);
+  const inputs = g.nodes.filter((n) => n.type === 'Input');
+  if (!inputId || !outputId || inputId === outputId || inputs.length !== 1 || inputs[0].id !== inputId) return null;
+  const width0 = Math.round(Number(d.width0));
+  if (!(width0 >= 1 && width0 <= 4096)) return null;
+  return {
+    width: p.width,
+    name: (typeof p.name === 'string' && p.name.trim() ? p.name.trim() : 'Block').slice(0, 40),
+    ref: typeof p.ref === 'string' && p.ref ? p.ref.slice(0, 40) : uid('b'),
+    def: { nodes: g.nodes, edges: g.edges, inputId, outputId, width0 },
+  };
 }
 
 const snapshot = () => JSON.stringify(state.graph);
@@ -207,14 +255,14 @@ function undo() {
   if (!past.length) return;
   future.push(snapshot());
   state.graph = JSON.parse(past.pop());
-  if (state.sel && !(state.sel.kind === 'node' ? nodeById(state.sel.id) : state.graph.edges.find((e) => e.id === state.sel.id))) state.sel = null;
+  checkSelection();
   changed(true);
 }
 function redo() {
   if (!future.length) return;
   past.push(snapshot());
   state.graph = JSON.parse(future.pop());
-  if (state.sel && !(state.sel.kind === 'node' ? nodeById(state.sel.id) : state.graph.edges.find((e) => e.id === state.sel.id))) state.sel = null;
+  checkSelection();
   changed(true);
 }
 function updateUndoButtons() {
@@ -241,8 +289,25 @@ function renderPalette() {
   const list = $('#palette-list');
   const q = $('#block-search').value.trim().toLowerCase();
   list.replaceChildren();
+  const mine = myBlocks.filter((b) => !q || b.name.toLowerCase().includes(q) || 'my blocks'.includes(q));
+  if (mine.length) {
+    const color = CATEGORY.custom.color;
+    list.append(el('div', { class: 'pal-group' },
+      el('h3', { text: 'My blocks' }),
+      mine.map((b) => el('div', { class: 'chip-row' },
+        el('button', {
+          type: 'button', class: 'chip', title: `${b.name}: ${b.def.nodes.length - 1} blocks, made at width ${b.def.width0}`,
+          onpointerdown: (e) => startPaletteDrag(e, mySpec(b)),
+          onclick: () => {
+            if (suppressClick) { suppressClick = false; return; }
+            addBlock(mySpec(b));
+          },
+        }, el('span', { class: 'dot', style: { background: color } }), b.name),
+        el('button', { type: 'button', class: 'chip-x', title: `Remove ${b.name} from My blocks (models that use it keep it)`, 'aria-label': `Remove ${b.name}`, text: '×', onclick: () => removeMyBlock(b.ref) }))),
+    ));
+  }
   for (const cat of CATEGORIES) {
-    const items = BLOCKS.filter((b) => b.cat === cat.id && (!q || b.label.toLowerCase().includes(q) || b.type.toLowerCase().includes(q) || cat.label.toLowerCase().includes(q)));
+    const items = BLOCKS.filter((b) => b.cat === cat.id && b.type !== 'Custom' && (!q || b.label.toLowerCase().includes(q) || b.type.toLowerCase().includes(q) || cat.label.toLowerCase().includes(q)));
     if (!items.length) continue;
     list.append(el('div', { class: 'pal-group' },
       el('h3', { text: cat.label }),
@@ -291,7 +356,7 @@ function renderNodes() {
   for (const node of state.graph.nodes) {
     const def = BLOCK[node.type];
     const status = shownStatus(node.id);
-    const sel = state.sel && state.sel.kind === 'node' && state.sel.id === node.id;
+    const sel = isSelected(node.id);
     let shapeText;
     let title = def.help;
     if (!state.showShapes && status !== 'loose') {
@@ -314,7 +379,7 @@ function renderNodes() {
       style: { left: node.x - NODE_W / 2 + 'px', top: node.y + 'px', '--c': CATEGORY[def.cat].color },
     },
     el('span', { class: 'port in', 'data-port': 'in', title: def.multiIn ? 'Inputs: connect two or more blocks here' : 'Input' }),
-    el('div', { class: 'node-top' }, el('span', { class: 'node-title', text: def.label }), el('span', { class: 'node-sum', text: nodeSummary(node) })),
+    el('div', { class: 'node-top' }, el('span', { class: 'node-title', text: blockLabel(node) }), el('span', { class: 'node-sum', text: nodeSummary(node) })),
     el('div', { class: 'node-shape', text: shapeText }),
     el('span', { class: 'port out', 'data-port': 'out', title: 'Output: drag to another block to connect' }));
     box.append(elNode);
@@ -457,8 +522,12 @@ function makeRoomBelow(id, newNode) {
   for (const n of state.graph.nodes) if (below.has(n.id)) n.y += dy;
 }
 
-function newNode(type, x, y) {
-  return { id: uid(), type, x: Math.round(x / GRID) * GRID, y: Math.round(y / GRID) * GRID, params: defaultParams(type) };
+// spec: a block type, or { type, params, label } for one of My blocks.
+const specType = (spec) => (typeof spec === 'string' ? spec : spec.type);
+function newNode(spec, x, y) {
+  const type = specType(spec);
+  const params = typeof spec === 'string' ? defaultParams(type) : Object.assign(defaultParams(type), JSON.parse(JSON.stringify(spec.params)));
+  return { id: uid(), type, x: Math.round(x / GRID) * GRID, y: Math.round(y / GRID) * GRID, params };
 }
 
 function connect(from, to, quiet) {
@@ -474,7 +543,8 @@ function connect(from, to, quiet) {
 }
 
 // Click on a palette block: add it below the selected block and wire it in.
-function addBlock(type) {
+function addBlock(spec) {
+  const type = specType(spec);
   if (type === 'Input' && state.graph.nodes.some((n) => n.type === 'Input')) {
     toast('The model already has an Input.');
     return;
@@ -486,7 +556,7 @@ function addBlock(type) {
   if (anchor && type !== 'Input') {
     const outs = outgoing(state.graph, anchor.id);
     if (outs.length === 1) {
-      node = newNode(type, anchor.x, anchor.y + ROW);
+      node = newNode(spec, anchor.x, anchor.y + ROW);
       state.graph.nodes.push(node);
       const child = outs[0].to;
       makeRoomBelow(child, node);
@@ -494,14 +564,14 @@ function addBlock(type) {
       connect(anchor.id, node.id, true);
       connect(node.id, child, true);
     } else {
-      node = newNode(type, anchor.x + (outs.length ? NODE_W + 30 : 0), anchor.y + ROW);
+      node = newNode(spec, anchor.x + (outs.length ? NODE_W + 30 : 0), anchor.y + ROW);
       state.graph.nodes.push(node);
       connect(anchor.id, node.id, true);
     }
   } else {
     const r = ws().getBoundingClientRect();
     const c = toWorld(r.left + r.width / 2, r.top + 80);
-    node = newNode(type, c.x, c.y);
+    node = newNode(spec, c.x, c.y);
     state.graph.nodes.push(node);
   }
   state.sel = { kind: 'node', id: node.id };
@@ -516,13 +586,14 @@ function flash(id) {
 }
 
 // Drop from the palette at a point in the workspace. Dropping on a wire inserts the block there.
-function dropBlock(type, wx, wy, edgeId) {
+function dropBlock(spec, wx, wy, edgeId) {
+  const type = specType(spec);
   if (type === 'Input' && state.graph.nodes.some((n) => n.type === 'Input')) {
     toast('The model already has an Input.');
     return;
   }
   checkpoint();
-  const node = newNode(type, wx, wy - NODE_H / 2);
+  const node = newNode(spec, wx, wy - NODE_H / 2);
   const snap = edgeId ? null : findSnap(node);
   state.graph.nodes.push(node);
   if (edgeId && !BLOCK[type].noInput) insertIntoEdge(node, edgeId);
@@ -559,6 +630,20 @@ function deleteNode(id) {
   changed(true);
 }
 
+function deleteNodes(ids) {
+  checkpoint();
+  for (const id of ids) {
+    if (!nodeById(id)) continue;
+    const ins = incoming(state.graph, id).map((e) => e.from);
+    const outs = outgoing(state.graph, id).map((e) => e.to);
+    state.graph.edges = state.graph.edges.filter((e) => e.from !== id && e.to !== id);
+    state.graph.nodes = state.graph.nodes.filter((n) => n.id !== id);
+    if (ins.length === 1) for (const o of outs) connect(ins[0], o, true);
+  }
+  state.sel = null;
+  changed(true);
+}
+
 function deleteEdge(id) {
   checkpoint();
   state.graph.edges = state.graph.edges.filter((e) => e.id !== id);
@@ -576,6 +661,208 @@ function duplicateNode(id) {
   changed(true);
 }
 
+/* ------------------------------------------------------ reusable blocks */
+
+/*
+  My blocks: reusable blocks made from a selection, kept in this browser as
+  [{ ref, name, def }]. Each use in a model is a Custom block carrying its own
+  copy of the def, so a saved model or a shared file still works without the
+  library. Making a block with a name already in the library replaces it, and
+  updates the copies in the open model.
+*/
+let myBlocks = [];
+
+function loadMyBlocks() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MYBLOCKS_STORE) || '[]');
+    myBlocks = (Array.isArray(raw) ? raw : []).slice(0, 100).map((b) => {
+      if (!b || typeof b !== 'object') return null;
+      const p = sanitizeCustom({ width: 32, name: b.name, ref: b.ref, def: b.def }, 0);
+      return p ? { ref: p.ref, name: p.name, def: p.def } : null;
+    }).filter(Boolean);
+  } catch (e) {
+    myBlocks = [];
+  }
+}
+function saveMyBlocks() {
+  try { localStorage.setItem(MYBLOCKS_STORE, JSON.stringify(myBlocks)); } catch (e) { /* storage full: the blocks still work in this model */ }
+}
+const mySpec = (b) => ({ type: 'Custom', label: b.name, params: { name: b.name, ref: b.ref, def: b.def, width: b.def.width0 } });
+
+// Adds a block to the library (or replaces the one with that name).
+function saveMyBlock(name, def, ref, announce) {
+  const old = myBlocks.find((b) => b.name.toLowerCase() === name.toLowerCase() || b.ref === ref);
+  const entry = { ref: old ? old.ref : ref, name, def: JSON.parse(JSON.stringify(def)) };
+  if (old) myBlocks[myBlocks.indexOf(old)] = entry; else myBlocks.push(entry);
+  saveMyBlocks();
+  renderPalette();
+  if (announce) { toast(`${name} is in My blocks.`); renderInspector(); }
+  return entry;
+}
+function removeMyBlock(ref) {
+  const b = myBlocks.find((x) => x.ref === ref);
+  if (!b) return;
+  myBlocks = myBlocks.filter((x) => x !== b);
+  saveMyBlocks();
+  renderPalette();
+  if (state.tab === 'block') renderInspector();
+  toast(`Removed ${b.name} from My blocks. Models that use it still have it.`);
+}
+
+function customHelp(node) {
+  const p = cleanParams('Custom', node.params);
+  const n = p.def ? p.def.nodes.length - 1 : 0;
+  return `Your reusable block: ${n} blocks inside, made at width ${p.def ? p.def.width0 : '?'}. Width scales every Conv2d and Linear inside, so the same block works at 32, 64 or 128 channels. To change what’s inside, unpack it, edit the blocks, then make a reusable block with the same name: that updates it everywhere in this model.`;
+}
+
+// Why the selected blocks can't become one block, or what goes in and out.
+function selectionPlan(ids) {
+  const set = new Set(ids);
+  const nodes = ids.map(nodeById).filter(Boolean);
+  if (nodes.length < 2) return { error: 'Select at least two blocks.' };
+  if (nodes.some((n) => n.type === 'Input')) return { error: 'Leave the Input block out: a reusable block takes the tensor that flows into it.' };
+  const inEdges = state.graph.edges.filter((e) => set.has(e.to) && !set.has(e.from));
+  const outEdges = state.graph.edges.filter((e) => set.has(e.from) && !set.has(e.to));
+  const sources = [...new Set(inEdges.map((e) => e.from))];
+  if (sources.length !== 1) return { error: sources.length ? 'Blocks from more than one place feed into the selection. A reusable block takes one input.' : 'Connect the selected blocks to the block above them first.' };
+  const outs = [...new Set(outEdges.map((e) => e.from))];
+  let output;
+  if (outs.length > 1) return { error: 'More than one of the selected blocks feeds blocks outside it. A reusable block gives one output.' };
+  if (outs.length === 1) output = outs[0];
+  else {
+    const sinks = ids.filter((id) => !state.graph.edges.some((e) => e.from === id && set.has(e.to)));
+    if (sinks.length !== 1) return { error: 'The selection ends in more than one block. A reusable block gives one output.' };
+    output = sinks[0];
+  }
+  // Every selected block must lead to the output, or it would be left out.
+  const reach = new Set([output]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const e of state.graph.edges) if (set.has(e.from) && reach.has(e.to) && !reach.has(e.from)) { reach.add(e.from); grew = true; }
+  }
+  if (ids.some((id) => !reach.has(id))) return { error: 'Some selected blocks don’t lead to the block’s output. Select a connected piece of the model.' };
+  if (ids.some((id) => an.status[id] !== 'ok')) return { error: 'Fix the shape problems in the selection first, so the block’s width is known.' };
+  const outShape = an.shapes[output];
+  return { source: sources[0], output, inEdges, outEdges, width0: outShape[0], inShape: an.shapes[sources[0]] };
+}
+
+function renderMultiInspector(pane) {
+  const ids = state.sel.ids;
+  const plan = selectionPlan(ids);
+  const nodes = ids.map(nodeById).filter(Boolean);
+  const guess = nodes.some((n) => n.type === 'Add') && nodes.some((n) => n.type === 'Conv2d') ? 'ResBlock' : 'MyBlock';
+  let name = guess;
+  for (let i = 2; myBlocks.some((b) => b.name === name) && guess === 'MyBlock'; i++) name = guess + i;
+  const input = el('input', { type: 'text', id: 'f-block-name', value: name, maxlength: 40, spellcheck: 'false', autocomplete: 'off' });
+  const total = nodes.reduce((t, n) => t + (an.status[n.id] === 'ok' ? an.params[n.id] || 0 : 0), 0);
+  add(pane,
+    el('h2', { class: 'p-title', text: `${nodes.length} blocks selected` }),
+    el('p', { class: 'p-help', text: 'Shift+click a block to add or remove it. Drag any of them to move them together.' }),
+    el('div', { class: 'p-section' },
+      el('h3', { text: 'Make a reusable block' }),
+      el('p', { class: 'p-help', text: 'Turns the selection into one block you can add again from My blocks, at any width. Good for a ResNet block: Conv, BatchNorm, ReLU, Conv, BatchNorm, then Add the input back.' }),
+      plan.error ? el('p', { class: 'callout', text: plan.error }) : [
+        el('dl', { class: 'facts' },
+          el('dt', { text: 'In' }), el('dd', { text: fmtShape(plan.inShape) }),
+          el('dt', { text: 'Out' }), el('dd', { text: fmtShape(an.shapes[plan.output]) }),
+          el('dt', { text: 'Parameters' }), el('dd', { text: fmtInt(total) })),
+        el('label', { class: 'field', for: 'f-block-name' }, el('span', { class: 'field-label', text: 'Name' }), input,
+          el('small', { class: 'field-hint', text: 'Using a name that’s already in My blocks replaces that block.' })),
+        el('div', { class: 'p-row' }, el('button', { type: 'button', class: 'btn', onclick: () => makeReusable(ids, input.value), text: 'Make reusable block' })),
+      ]),
+    el('div', { class: 'p-section p-row' },
+      el('button', { type: 'button', class: 'btn-quiet bordered danger', onclick: () => deleteNodes(ids), text: `Delete ${nodes.length} blocks` })),
+  );
+}
+
+// Replaces the selected blocks with one reusable block, and adds it to My blocks.
+function makeReusable(ids, rawName) {
+  const name = String(rawName || '').trim().slice(0, 40);
+  if (!/[A-Za-z]/.test(name)) { toast('Give the block a name with a letter in it.'); return; }
+  const plan = selectionPlan(ids);
+  if (plan.error) { toast(plan.error); return; }
+  const set = new Set(ids);
+  const nodes = ids.map(nodeById);
+  const top = Math.min(...nodes.map((n) => n.y));
+  const bottom = Math.max(...nodes.map((n) => n.y));
+  const x0 = nodes.reduce((t, n) => t + n.x, 0) / nodes.length;
+  const first = nodes.reduce((a, b) => (b.y < a.y ? b : a));
+  // The def: an Input, copies of the blocks, the wires between them (in order), and the wires from the source.
+  const def = {
+    nodes: [{ id: 'in', type: 'Input', x: 0, y: -ROW, params: Object.assign(defaultParams('Input'), { match: false, shape: plan.inShape.join(', ') }) }],
+    edges: [],
+    inputId: 'in', outputId: plan.output, width0: plan.width0,
+  };
+  for (const n of nodes) def.nodes.push({ id: n.id, type: n.type, x: Math.round(n.x - x0), y: n.y - top, params: JSON.parse(JSON.stringify(n.params)) });
+  for (const e of state.graph.edges) {
+    if (set.has(e.to) && set.has(e.from)) def.edges.push({ id: e.id, from: e.from, to: e.to });
+    else if (set.has(e.to)) def.edges.push({ id: e.id, from: 'in', to: e.to });
+  }
+  const existing = myBlocks.find((b) => b.name.toLowerCase() === name.toLowerCase());
+  checkpoint();
+  const entry = saveMyBlock(name, def, existing ? existing.ref : uid('b'), false);
+  const node = { id: uid(), type: 'Custom', x: first.x, y: first.y, params: { width: plan.width0, name: entry.name, ref: entry.ref, def: JSON.parse(JSON.stringify(def)) } };
+  // Rewire in place, so blocks with several inputs (Add, Concat) keep their order.
+  let fed = false;
+  const edges = [];
+  for (const e of state.graph.edges) {
+    if (set.has(e.from) && set.has(e.to)) continue;
+    if (set.has(e.to)) { if (!fed) { edges.push({ id: e.id, from: e.from, to: node.id }); fed = true; } continue; }
+    if (set.has(e.from)) { edges.push({ id: e.id, from: node.id, to: e.to }); continue; }
+    edges.push(e);
+  }
+  state.graph.edges = edges;
+  state.graph.nodes = state.graph.nodes.filter((n) => !set.has(n.id));
+  state.graph.nodes.push(node);
+  // Close the gap the blocks leave.
+  const gap = bottom - top;
+  if (gap > 0) for (const n of state.graph.nodes) if (n.y > bottom) n.y -= gap;
+  // Other copies of a block with this name in the model get the new inside.
+  let updated = 0;
+  for (const n of state.graph.nodes) {
+    if (n.type === 'Custom' && n !== node && n.params.ref === entry.ref) { n.params.def = JSON.parse(JSON.stringify(def)); n.params.name = entry.name; updated++; }
+  }
+  state.sel = { kind: 'node', id: node.id };
+  changed(true);
+  flash(node.id);
+  toast(existing ? `Updated ${name}${updated ? ` and the ${updated} other use${updated > 1 ? 's' : ''} in this model` : ''}.` : `Made ${name}. Add it again from My blocks on the left.`);
+}
+
+// Puts a reusable block's blocks back into the model, at its width.
+function unpackNode(id) {
+  const node = nodeById(id);
+  if (!node || node.type !== 'Custom') return;
+  const p = cleanParams('Custom', node.params);
+  const g = customGraph(p, null);
+  checkpoint();
+  const map = {};
+  const inner = g.nodes.filter((n) => n.id !== p.def.inputId);
+  const minY = Math.min(...inner.map((n) => n.y));
+  const height = Math.max(...inner.map((n) => n.y)) - minY;
+  for (const n of inner) map[n.id] = uid();
+  // Make room: what's below the block moves down by the blocks' height.
+  for (const n of state.graph.nodes) if (n.y > node.y) n.y += height;
+  const src = state.graph.edges.find((e) => e.to === id);
+  const edges = [];
+  for (const e of state.graph.edges) {
+    if (e.to === id) continue;
+    edges.push(e.from === id ? { id: e.id, from: map[p.def.outputId], to: e.to } : e);
+  }
+  for (const e of g.edges) {
+    if (e.from === p.def.inputId) { if (src) edges.push({ id: uid('e'), from: src.from, to: map[e.to] }); }
+    else edges.push({ id: uid('e'), from: map[e.from], to: map[e.to] });
+  }
+  state.graph.edges = edges;
+  state.graph.nodes = state.graph.nodes.filter((n) => n.id !== id);
+  for (const n of inner) {
+    state.graph.nodes.push({ id: map[n.id], type: n.type, x: Math.round((node.x + n.x) / GRID) * GRID, y: Math.round((node.y + n.y - minY) / GRID) * GRID, params: JSON.parse(JSON.stringify(n.params)) });
+  }
+  const ids = inner.map((n) => map[n.id]);
+  state.sel = { kind: 'nodes', ids };
+  changed(true);
+}
+
 function loadTemplate(id) {
   const t = TEMPLATES.find((x) => x.id === id);
   if (!t) return;
@@ -583,6 +870,10 @@ function loadTemplate(id) {
   checkpoint();
   state.graph = t.make();
   state.sel = null;
+  // A template's reusable blocks go into My blocks too, so they can be added again.
+  for (const n of state.graph.nodes) {
+    if (n.type === 'Custom' && !myBlocks.some((b) => b.ref === n.params.ref || b.name === n.params.name)) saveMyBlock(n.params.name, n.params.def, n.params.ref, false);
+  }
   an = analyze(state.graph, datasetShape());
   tidy(state.graph, an);
   changed(true);
@@ -595,8 +886,9 @@ function loadTemplate(id) {
 let suppressClick = false;
 let drag = null;
 
-function startPaletteDrag(e, type) {
+function startPaletteDrag(e, spec) {
   if (e.button !== 0) return;
+  const type = specType(spec);
   e.preventDefault(); // no text selection while dragging
   const sx = e.clientX;
   const sy = e.clientY;
@@ -606,7 +898,7 @@ function startPaletteDrag(e, type) {
   const move = (ev) => {
     if (!ghost) {
       if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
-      ghost = el('div', { class: 'drag-ghost', text: def.label, style: { '--c': CATEGORY[def.cat].color } });
+      ghost = el('div', { class: 'drag-ghost', text: typeof spec === 'string' ? def.label : spec.label, style: { '--c': CATEGORY[def.cat].color } });
       document.body.append(ghost);
     }
     ghost.style.left = ev.clientX + 'px';
@@ -631,7 +923,7 @@ function startPaletteDrag(e, type) {
     ws().classList.remove('drop-target');
     if (ev.type === 'pointerup' && overWorkspace(ev)) {
       const w = toWorld(ev.clientX, ev.clientY);
-      dropBlock(type, w.x, w.y, hintEdge);
+      dropBlock(spec, w.x, w.y, hintEdge);
     } else if (hintEdge) renderWires();
   };
   window.addEventListener('pointermove', move);
@@ -721,13 +1013,87 @@ function onWorkspaceDown(e) {
   const port = e.target.closest('.port');
   const nodeEl = e.target.closest('.node');
   const hit = e.target.closest('.wire-hit');
-  if (port && nodeEl) return startWire(e, nodeEl.dataset.id, port.dataset.port);
+  if (port && nodeEl && !e.shiftKey) return startWire(e, nodeEl.dataset.id, port.dataset.port);
+  if (nodeEl && e.shiftKey) { toggleSelected(nodeEl.dataset.id); return; }
   if (nodeEl) return startNodeDrag(e, nodeEl.dataset.id);
-  if (hit) { select({ kind: 'edge', id: hit.dataset.edge }); return; }
+  if (hit && !e.shiftKey) { select({ kind: 'edge', id: hit.dataset.edge }); return; }
+  if (e.shiftKey) return startMarquee(e);
   startPan(e);
 }
 
+// Shift+click adds a block to the selection, or takes it out.
+function toggleSelected(id) {
+  const ids = selectedIds();
+  const i = ids.indexOf(id);
+  if (i >= 0) ids.splice(i, 1); else ids.push(id);
+  select(!ids.length ? null : ids.length === 1 ? { kind: 'node', id: ids[0] } : { kind: 'nodes', ids });
+}
+
+// Shift+drag on the background draws a box; the blocks it touches are selected.
+function startMarquee(e) {
+  e.preventDefault();
+  const a = toWorld(e.clientX, e.clientY);
+  const before = selectedIds();
+  const box = el('div', { class: 'marquee' });
+  $('#world').append(box);
+  let ids = before;
+  const move = (ev) => {
+    const b = toWorld(ev.clientX, ev.clientY);
+    const x0 = Math.min(a.x, b.x); const x1 = Math.max(a.x, b.x);
+    const y0 = Math.min(a.y, b.y); const y1 = Math.max(a.y, b.y);
+    Object.assign(box.style, { left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' });
+    const inBox = state.graph.nodes.filter((n) => n.x + NODE_W / 2 >= x0 && n.x - NODE_W / 2 <= x1 && n.y + NODE_H >= y0 && n.y <= y1).map((n) => n.id);
+    ids = [...new Set([...before, ...inBox])];
+    for (const n of document.querySelectorAll('#nodes .node')) n.classList.toggle('sel', ids.includes(n.dataset.id));
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    box.remove();
+    select(!ids.length ? null : ids.length === 1 ? { kind: 'node', id: ids[0] } : { kind: 'nodes', ids });
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+}
+
+// Dragging one of several selected blocks moves them all.
+function startGroupDrag(e, ids) {
+  const start = toWorld(e.clientX, e.clientY);
+  const nodes = ids.map(nodeById).filter(Boolean);
+  const orig = nodes.map((n) => ({ x: n.x, y: n.y }));
+  let moved = false;
+  let before = null;
+  const move = (ev) => {
+    const p = toWorld(ev.clientX, ev.clientY);
+    if (!moved && Math.hypot(p.x - start.x, p.y - start.y) * state.view.z < 4) return;
+    if (!moved) { moved = true; before = snapshot(); }
+    const dx = Math.round((p.x - start.x) / GRID) * GRID;
+    const dy = Math.round((p.y - start.y) / GRID) * GRID;
+    nodes.forEach((n, i) => {
+      n.x = orig[i].x + dx;
+      n.y = orig[i].y + dy;
+      const elNode = $(`.node[data-id="${n.id}"]`);
+      if (elNode) { elNode.style.left = n.x - NODE_W / 2 + 'px'; elNode.style.top = n.y + 'px'; }
+    });
+    renderWires();
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    if (moved) { past.push(before); future.length = 0; changed(false); return; }
+    const t = e.target.closest('.node');
+    select(t ? { kind: 'node', id: t.dataset.id } : null);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+}
+
 function startNodeDrag(e, id) {
+  if (state.sel && state.sel.kind === 'nodes' && state.sel.ids.includes(id)) return startGroupDrag(e, state.sel.ids);
   const node = nodeById(id);
   const start = toWorld(e.clientX, e.clientY);
   const ox = node.x;
@@ -888,21 +1254,24 @@ function onKey(e) {
   if (!state.sel) return;
   if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();
-    if (state.sel.kind === 'node') deleteNode(state.sel.id); else deleteEdge(state.sel.id);
+    if (state.sel.kind === 'node') deleteNode(state.sel.id);
+    else if (state.sel.kind === 'nodes') deleteNodes(state.sel.ids);
+    else deleteEdge(state.sel.id);
   } else if (e.key === 'Escape') {
     select(null);
   } else if (mod && e.key.toLowerCase() === 'd' && state.sel.kind === 'node') {
     e.preventDefault();
     duplicateNode(state.sel.id);
-  } else if (state.sel.kind === 'node' && e.key.startsWith('Arrow')) {
+  } else if (state.sel.kind !== 'edge' && e.key.startsWith('Arrow')) {
     e.preventDefault();
-    const n = nodeById(state.sel.id);
     const step = e.shiftKey ? GRID * 4 : GRID;
     checkpoint();
-    if (e.key === 'ArrowLeft') n.x -= step;
-    if (e.key === 'ArrowRight') n.x += step;
-    if (e.key === 'ArrowUp') n.y -= step;
-    if (e.key === 'ArrowDown') n.y += step;
+    for (const n of selectedIds().map(nodeById).filter(Boolean)) {
+      if (e.key === 'ArrowLeft') n.x -= step;
+      if (e.key === 'ArrowRight') n.x += step;
+      if (e.key === 'ArrowUp') n.y -= step;
+      if (e.key === 'ArrowDown') n.y += step;
+    }
     changed(false);
   }
 }
@@ -975,19 +1344,26 @@ function renderInspector() {
     const node = nodeById(sel.id);
     const def = BLOCK[node.type];
     const cat = CATEGORY[def.cat];
-    const params = def.params;
+    const params = def.params.filter((p) => p.type !== 'hidden');
     const half = params.length >= 4 && params.every((p) => p.type === 'int' || p.type === 'bool');
     const fields = params.map((p) => fieldFor(node, p));
+    const custom = node.type === 'Custom';
+    const inLibrary = custom && myBlocks.some((b) => b.ref === node.params.ref);
     add(pane,
-      el('h2', { class: 'p-title' }, el('span', { class: 'dot', style: { background: cat.color } }), def.label),
-      el('p', { class: 'p-help', text: def.help }),
+      el('h2', { class: 'p-title' }, el('span', { class: 'dot', style: { background: cat.color } }), blockLabel(node)),
+      el('p', { class: 'p-help', text: custom ? customHelp(node) : def.help }),
       params.length ? el('div', { class: 'p-section' }, el('h3', { text: 'Attributes' }), half ? el('div', { class: 'fields-2' }, fields) : fields) : null,
       el('div', { class: 'p-section', id: 'insp-info' }),
+      custom ? el('div', { class: 'p-section p-row' },
+        el('button', { type: 'button', class: 'btn-quiet bordered', onclick: () => unpackNode(node.id), text: 'Unpack into blocks' }),
+        inLibrary ? null : el('button', { type: 'button', class: 'btn-quiet bordered', onclick: () => saveMyBlock(node.params.name, node.params.def, node.params.ref, true), text: 'Add to My blocks' })) : null,
       el('div', { class: 'p-section p-row' },
         node.type !== 'Input' ? el('button', { type: 'button', class: 'btn-quiet bordered', onclick: () => duplicateNode(node.id), text: 'Duplicate' }) : null,
         el('button', { type: 'button', class: 'btn-quiet bordered danger', onclick: () => deleteNode(node.id), text: 'Delete' })),
     );
     renderInspectorInfo();
+  } else if (sel && sel.kind === 'nodes') {
+    renderMultiInspector(pane);
   } else if (sel && sel.kind === 'edge') {
     const e = state.graph.edges.find((x) => x.id === sel.id);
     if (!e) { state.sel = null; renderInspector(); return; }
@@ -995,7 +1371,7 @@ function renderInspector() {
     const b = nodeById(e.to);
     add(pane,
       el('h2', { class: 'p-title', text: 'Connection' }),
-      el('p', { class: 'p-help', text: `${BLOCK[a.type].label} → ${BLOCK[b.type].label}. It carries a tensor shaped ${an.shapes[a.id] ? '(N, ' + an.shapes[a.id].join(', ') + ')' : 'not known yet'}.` }),
+      el('p', { class: 'p-help', text: `${blockLabel(a)} → ${blockLabel(b)}. It carries a tensor shaped ${an.shapes[a.id] ? '(N, ' + an.shapes[a.id].join(', ') + ')' : 'not known yet'}.` }),
       el('div', { class: 'p-section p-row' }, el('button', { type: 'button', class: 'btn-quiet bordered danger', onclick: () => deleteEdge(e.id), text: 'Delete connection' })),
     );
   } else {
@@ -1010,7 +1386,7 @@ function renderInspectorInfo() {
     if (!state.sel && state.tab === 'block') renderInspector();
     return;
   }
-  const node = state.sel && nodeById(state.sel.id);
+  const node = state.sel && state.sel.kind === 'node' && nodeById(state.sel.id);
   if (!node) return;
   const def = BLOCK[node.type];
   const status = an.status[node.id];
@@ -1044,7 +1420,150 @@ function renderInspectorInfo() {
     else code = def.torch(p, ins, an.shapes[node.id]);
   }
   if (code) kids.push(el('h3', { text: 'PyTorch', style: { marginTop: '16px' } }), el('code', { class: 'code-line', text: code }));
+  if (status === 'ok') kids.push(...learnedSection(node));
   fill(box, kids);
+}
+
+/* -------------------------------------------- inside the trained model */
+
+/*
+  After training, a Conv2d block shows the filters it learned, and any block
+  whose output is an image, (C, H, W), shows its feature maps for a test image.
+*/
+let trained = null;       // { graph, analysis, ds, normalize, feature } from the last finished run
+let sampleIdx = null;     // which test image the feature maps are for
+
+// This block as it was trained, or null if the model has changed since.
+function trainedLayer(node) {
+  if (!trained || !trainer.model || !trainer.model.builderSym) return null;
+  const old = trained.graph.nodes.find((n) => n.id === node.id);
+  if (!old || old.type !== node.type || JSON.stringify(old.params) !== JSON.stringify(node.params)) return null;
+  const a = trained.analysis;
+  const now = an.inShapes[node.id] && an.inShapes[node.id][0];
+  const then = a.inShapes[node.id] && a.inShapes[node.id][0];
+  if (!now || !then || now.join() !== then.join() || a.status[node.id] !== 'ok') return null;
+  const sym = trainer.model.builderSym[node.id];
+  return sym ? { sym, shape: a.shapes[node.id] } : null;
+}
+
+function learnedSection(node) {
+  const isConv = node.type === 'Conv2d';
+  const out = an.shapes[node.id];
+  const imageOut = out && out.length === 3 && node.type !== 'Input';
+  if (!isConv && !imageOut) return [];
+  const layer = trainedLayer(node);
+  if (!layer) {
+    if (trained) return [el('p', { class: 'callout', text: 'This block changed since the last training run (or wasn’t in it). Train again to see what it learned.' })];
+    return isConv ? [el('p', { class: 'field-hint', style: { marginTop: '14px' }, text: 'After training, this shows the filters this layer learned and what it picks out in an image.' })] : [];
+  }
+  const kids = [];
+  if (isConv) kids.push(...filterView(layer, node));
+  if (trained.ds.kind === 'image') kids.push(...featureView(layer, node));
+  return kids;
+}
+
+// One tile per filter; rows are output channels, columns input channels (or one colour tile for RGB input).
+function filterView(layer, node) {
+  const conv = layer.sym.sourceLayer;
+  if (!conv || conv.getClassName() !== 'Conv2D') return [];
+  const w = conv.getWeights()[0].arraySync(); // [k][k][in][out]
+  const k = w.length;
+  const inC = w[0][0].length;
+  const outC = w[0][0][0].length;
+  const rgb = inC === 3;
+  const showOut = Math.min(outC, 32);
+  const showIn = rgb ? 1 : Math.min(inC, 8);
+  const cols = inC === 1 || rgb ? Math.min(showOut, 8) : showIn;
+  const rows = inC === 1 || rgb ? Math.ceil(showOut / cols) : showOut;
+  const scale = Math.max(2, Math.floor(26 / k));
+  const tile = k * scale;
+  const gap = 3;
+  const canvas = el('canvas', { class: 'filters', width: cols * (tile + gap) - gap, height: rows * (tile + gap) - gap });
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(k, k);
+  const tmp = document.createElement('canvas');
+  tmp.width = k; tmp.height = k;
+  const draw = (col, row, pick) => {
+    // pick(y, x) -> [r, g, b] in 0..255
+    for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) {
+      const [r, g, b] = pick(y, x);
+      const o = (y * k + x) * 4;
+      img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
+    }
+    tmp.getContext('2d').putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tmp, col * (tile + gap), row * (tile + gap), tile, tile);
+  };
+  for (let o = 0; o < showOut; o++) {
+    if (rgb) {
+      // Each filter as a colour picture, stretched to its own range.
+      let lo = Infinity, hi = -Infinity;
+      for (const r of w) for (const c of r) for (let i = 0; i < 3; i++) { lo = Math.min(lo, c[i][o]); hi = Math.max(hi, c[i][o]); }
+      const s = 255 / (hi - lo || 1);
+      draw(o % cols, Math.floor(o / cols), (y, x) => [0, 1, 2].map((i) => (w[y][x][i][o] - lo) * s));
+    } else {
+      for (let i = 0; i < showIn; i++) {
+        // Grey: mid-grey is 0, white positive, black negative, scaled per tile.
+        let m = 0;
+        for (const r of w) for (const c of r) m = Math.max(m, Math.abs(c[i][o]));
+        const s = 127.5 / (m || 1);
+        const col = inC === 1 ? o % cols : i;
+        const row = inC === 1 ? Math.floor(o / cols) : o;
+        draw(col, row, (y, x) => { const v = 127.5 + w[y][x][i][o] * s; return [v, v, v]; });
+      }
+    }
+  }
+  let note;
+  if (rgb) note = `${outC} filters, each ${k}×${k} over the red, green and blue channels, shown as colour pictures.`;
+  else if (inC === 1) note = `${outC} filters, each ${k}×${k}. White is a positive weight, black negative, grey near 0.`;
+  else note = `Each row is one of the ${outC} output channels; each column is its ${k}×${k} weights for one of the ${inC} input channels. White is positive, black negative.`;
+  if (showOut < outC || showIn < (rgb ? 1 : inC)) note += ` Showing the first ${showOut} output${showIn < inC && !rgb ? ` and ${showIn} input` : ''} channels.`;
+  return [el('h3', { text: 'Learned filters', style: { marginTop: '16px' } }), canvas, el('p', { class: 'field-hint', text: note })];
+}
+
+// What each output channel of this block lights up on, for one test image.
+function featureView(layer, node) {
+  const ds = trained.ds;
+  if (sampleIdx === null || sampleIdx >= ds.test.n) sampleIdx = Math.floor(Math.random() * ds.test.n);
+  const model = trained.feature[node.id] || (trained.feature[node.id] = tf.model({ inputs: trainer.model.inputs, outputs: layer.sym }));
+  const [C, H, W] = layer.shape;
+  const maps = tf.tidy(() => {
+    const s = ds.shape;
+    const x = tf.tensor(batchX(ds, 'test', [sampleIdx], trained.normalize), [1, s[1], s[2], s[0]]);
+    return model.predict(x).arraySync()[0]; // [H][W][C]
+  });
+  const show = Math.min(C, 32);
+  const cols = Math.min(show, 8);
+  const rows = Math.ceil(show / cols);
+  const scale = Math.max(1, Math.floor(40 / Math.max(H, W)));
+  const gap = 3;
+  const canvas = el('canvas', { class: 'filters', width: cols * (W * scale + gap) - gap, height: rows * (H * scale + gap) - gap });
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  const tmp = document.createElement('canvas');
+  tmp.width = W; tmp.height = H;
+  for (let c = 0; c < show; c++) {
+    let lo = Infinity, hi = -Infinity;
+    for (const r of maps) for (const v of r) { lo = Math.min(lo, v[c]); hi = Math.max(hi, v[c]); }
+    const s = 255 / (hi - lo || 1);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = (maps[y][x][c] - lo) * s;
+      const o = (y * W + x) * 4;
+      img.data[o] = v; img.data[o + 1] = v; img.data[o + 2] = v; img.data[o + 3] = 255;
+    }
+    tmp.getContext('2d').putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tmp, (c % cols) * (W * scale + gap), Math.floor(c / cols) * (H * scale + gap), W * scale, H * scale);
+  }
+  const pic = el('canvas', { class: 'filters sample', width: ds.shape[2], height: ds.shape[1] });
+  drawSample(pic.getContext('2d'), ds, 'test', sampleIdx, 0, 0, 1);
+  return [
+    el('h3', { text: 'Feature maps', style: { marginTop: '16px' } }),
+    el('div', { class: 'fm-head' }, pic,
+      el('p', { class: 'field-hint', text: `What each of the ${C} channels coming out of this block lights up on, for this test image (a ${ds.classes[ds.test.y[sampleIdx]]}). Bright is high.` + (show < C ? ` Showing the first ${show}.` : '') })),
+    canvas,
+    el('button', { type: 'button', class: 'btn-quiet bordered', style: { marginTop: '8px' }, text: 'Another image', onclick: () => { sampleIdx = Math.floor(Math.random() * ds.test.n); renderInspectorInfo(); } }),
+  ];
 }
 
 function renderSummary(pane) {
@@ -1055,7 +1574,7 @@ function renderSummary(pane) {
     const def = BLOCK[n.type];
     const ok = an.status[id] === 'ok';
     return el('tr', { class: 'clickable' + (show && an.status[id] === 'error' ? ' bad' : ''), onclick: () => { select({ kind: 'node', id }); reveal(n); } },
-      el('td', {}, el('span', { class: 'dot', style: { background: CATEGORY[def.cat].color } }), def.label),
+      el('td', {}, el('span', { class: 'dot', style: { background: CATEGORY[def.cat].color } }), blockLabel(n)),
       show ? el('td', { class: 'mono', text: ok ? fmtShape(an.shapes[id]) : '—' }) : null,
       show ? el('td', { class: 'num', text: ok && def.count ? fmtInt(an.params[id]) : '' }) : null);
   });
@@ -1078,6 +1597,7 @@ function renderSummary(pane) {
         el('li', { text: 'Click a block on the left to add it under the selected block.' }),
         el('li', { text: 'Connect blocks by dragging from the bottom dot of one to another.' }),
         el('li', { text: 'Delete removes the selected block or wire. Ctrl+Z undoes.' }),
+        el('li', { text: 'Shift+click blocks, or Shift+drag a box, to select several. Then you can move them together, or make them a reusable block (like a ResNet block) that appears under My blocks.' }),
         el('li', { text: 'Scroll to move around, Ctrl+scroll or pinch to zoom.' }))),
   );
 }
@@ -1408,6 +1928,7 @@ async function startTraining() {
   if (checks.some((c) => c.level === 'error')) { renderTrain(); return; }
   const backend = await ensureBackend();
   trainView = { ds, backend, batches: [], epochs: [], latest: null, done: null, best: null, epochsTotal: state.train.epochs, started: Date.now() };
+  trained = null; // the last model is replaced by this run
   const graph = JSON.parse(JSON.stringify(state.graph));
   const analysis = analyze(graph, ds.shape);
   const runSettings = Object.assign({ normalize: state.normalize }, state.train);
@@ -1456,6 +1977,10 @@ async function startTraining() {
     trainView.error = err.message;
   }
   recordRun(trainView, graph, analysis);
+  if (trainer.model && trainer.model.builderSym && trainView.epochs.length) {
+    trained = { graph, analysis, ds, normalize: runSettings.normalize, feature: {} };
+    if (state.sel && state.sel.kind === 'node') renderInspectorInfo();
+  }
   renderTrain();
   if (runChallenge && runChallenge === state.challenge) await checkChallengeRun(trainView, graph, analysis, runSettings);
 }
@@ -1725,6 +2250,7 @@ function saveHistory() {
 
 // A short description of a model: its main layers, and extras it uses.
 function archText(graph) {
+  graph = expandCustom(graph);
   const count = (t) => graph.nodes.filter((n) => n.type === t).length;
   const parts = [];
   for (const t of ['Conv2d', 'ConvTranspose2d', 'Linear']) { const c = count(t); if (c) parts.push(`${c} ${t}`); }
@@ -2028,7 +2554,10 @@ function checkPractice() {
   const result = readCode(practiceCode, shape);
   let compare = null;
   const wsReady = an.outputId && !an.order.some((id) => an.status[id] !== 'ok');
-  if (!result.problems.length && result.an && wsReady) compare = compareModels(result, state.graph, an);
+  if (!result.problems.length && result.an && wsReady) {
+    const flat = expandCustom(state.graph);
+    compare = compareModels(result, flat, flat === state.graph ? an : analyze(flat, datasetShape()));
+  }
   const lines = result.problems.map((p) => p.line).concat(compare && !compare.same && compare.line ? [compare.line] : []);
   lastCheck = { result, compare, wsReady, lines };
   renderCodePane();
@@ -2398,6 +2927,7 @@ function download(name, text, type) {
 /* -------------------------------------------------------------------- init */
 
 function init() {
+  loadMyBlocks();
   const hadSaved = restore();
   loadHistory();
   loadPracticeCode();

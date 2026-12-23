@@ -22,6 +22,8 @@
     torch(p, inShapes)            PyTorch module, e.g. "nn.ReLU()"
 */
 
+import { analyze } from './graph.js';
+
 export const CATEGORIES = [
   { id: 'io', label: 'Input', color: '#e2a65a' },
   { id: 'linear', label: 'Linear', color: '#7fa7e8' },
@@ -32,6 +34,7 @@ export const CATEGORIES = [
   { id: 'reg', label: 'Regularization', color: '#9aaab8' },
   { id: 'shape', label: 'Reshaping', color: '#cdb47c' },
   { id: 'merge', label: 'Merge (skip connections)', color: '#68c2d6' },
+  { id: 'custom', label: 'My blocks', color: '#e8915c' },
 ];
 
 const prod = (a) => a.reduce((x, y) => x * y, 1);
@@ -503,6 +506,96 @@ function poolTorch(name, p) {
   return a + ')';
 }
 
+/*
+  A reusable block of your own ("Custom"): a small graph of blocks, kept in the
+  node itself (params.def), so a saved or exported model carries it along.
+    def = { nodes, edges, inputId, outputId, width0 }
+  The def has one Input node (inputId) and one output block (outputId). width0
+  is the channels (or features) it gave out when it was made; params.width
+  scales every Conv2d, ConvTranspose2d and Linear inside by width / width0, so
+  one ResNet block can be used at 32, 64 or 128 channels.
+*/
+export const CUSTOM_SCALED = { Conv2d: 'out_channels', ConvTranspose2d: 'out_channels', Linear: 'out_features', Custom: 'width' };
+
+// The def's graph at a width: the layers inside scaled, its Input set to inShape.
+export function customGraph(p, inShape) {
+  const def = p.def;
+  const f = p.width / def.width0;
+  const nodes = def.nodes.map((n) => {
+    const params = Object.assign({}, n.params);
+    if (n.id === def.inputId) Object.assign(params, { match: false, shape: inShape ? inShape.join(', ') : '1' });
+    else if (CUSTOM_SCALED[n.type] && f !== 1) params[CUSTOM_SCALED[n.type]] = Math.max(1, Math.round(params[CUSTOM_SCALED[n.type]] * f));
+    return { id: n.id, type: n.type, x: n.x || 0, y: n.y || 0, params };
+  });
+  return { nodes, edges: def.edges.map((e) => ({ id: e.id, from: e.from, to: e.to })) };
+}
+
+// customGraph and its analysis, remembered: shape checks ask for the same ones often.
+const customCache = new Map();
+let customDepth = 0;
+export function customAnalysis(p, inShape) {
+  if (!p.def || !Array.isArray(p.def.nodes)) fail('This block\u2019s definition is missing.');
+  const key = JSON.stringify([p.def, p.width, inShape]);
+  let hit = customCache.get(key);
+  if (!hit) {
+    if (customDepth > 6) fail('Blocks inside blocks go too deep.');
+    customDepth++;
+    try {
+      const graph = customGraph(p, inShape);
+      hit = { graph, an: analyze(graph, null) };
+    } finally {
+      customDepth--;
+    }
+    if (customCache.size > 200) customCache.clear();
+    customCache.set(key, hit);
+  }
+  return hit;
+}
+
+function pascal(name) {
+  const s = String(name || '').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+  return /^[A-Za-z]/.test(s) ? s : 'Block' + s;
+}
+export { pascal as className };
+
+BLOCKS.push({
+  type: 'Custom', label: 'My block', cat: 'custom',
+  help: 'One of your reusable blocks. Width sets how many channels it gives out; the layers inside scale with it.',
+  params: [
+    int('width', 'Width (channels out)', 32, 1, 4096, 'Every Conv2d and Linear inside scales by this, compared with the width it was made at.'),
+    { key: 'name', type: 'hidden', default: 'Block' },
+    { key: 'ref', type: 'hidden', default: null },
+    { key: 'def', type: 'hidden', default: null },
+  ],
+  infer(s, p) {
+    const { graph, an } = customAnalysis(p, one(s));
+    const bad = an.order.find((id) => an.status[id] === 'error');
+    if (bad) {
+      const n = graph.nodes.find((x) => x.id === bad);
+      fail(`Inside ${p.name}, ${BLOCK[n.type].label}: ${an.errors[bad]}`);
+    }
+    const out = p.def.outputId;
+    if (!an.shapes[out]) fail(`Inside ${p.name}: ${an.problems[0] || 'the blocks aren\u2019t connected to its output.'}`);
+    return an.shapes[out].slice();
+  },
+  count: (s, p) => customAnalysis(p, one(s)).an.total,
+  summary: (p) => `${Math.max(0, (p.def && p.def.nodes ? p.def.nodes.length : 1) - 1)} blocks · width ${p.width}`,
+  tf(x, p, s) {
+    const { graph, an } = customAnalysis(p, one(s));
+    const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]));
+    const sym = { [an.inputId]: x };
+    for (const id of an.order.slice(1)) {
+      const node = byId[id];
+      const def = BLOCK[node.type];
+      const ins = graph.edges.filter((e) => e.to === id && e.from in sym).map((e) => sym[e.from]);
+      sym[id] = def.tf(def.multiIn ? ins : ins[0], cleanParams(node.type, node.params), an.inShapes[id], an.shapes[id]);
+    }
+    return sym[p.def.outputId];
+  },
+  // As the exported code writes it when one class fits every use (see codegen.js).
+  torch: (p, s) => `${pascal(p.name)}(${s && s[0] && s[0][0] !== p.width ? s[0][0] + ', ' : ''}${p.width})`,
+});
+
 export const BLOCK = Object.fromEntries(BLOCKS.map((b) => [b.type, b]));
 export const CATEGORY = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 
@@ -532,6 +625,8 @@ export function cleanParams(type, raw) {
     } else if (p.type === 'select') {
       const keys = p.options.map((o) => (Array.isArray(o) ? o[0] : o));
       if (!keys.includes(v)) v = p.default;
+    } else if (p.type === 'hidden') {
+      // kept as it is (a name, an id, or a block's inside); checked when a model is opened
     } else {
       v = String(v).slice(0, 60);
     }

@@ -27,6 +27,7 @@
 
 /* Light colours, chosen with the button in the header (js/theme.js). */
 :root[data-theme="light"] {
+  --node-tint: 13%;          /* block colour tint: a touch more on white to show as much */
   --bg: #f6f4ef;
   --bg-raised: #ffffff;
   --bg-sunken: #edeae3;
@@ -193,6 +194,29 @@ h1, h2, h3, p { margin: 0; }
 .chip:hover { background: var(--bg-raised); color: var(--ink); }
 .chip:active { cursor: grabbing; }
 .chip .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.chip-row { display: flex; align-items: center; }
+.chip-row .chip { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-x {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius);
+  color: var(--faint);
+  font-size: 1rem;
+  line-height: 1;
+  opacity: 0;
+}
+.chip-row:hover .chip-x, .chip-x:focus-visible { opacity: 1; }
+.chip-x:hover { color: var(--danger); background: var(--bg-raised); }
+@media (hover: none) { .chip-x { opacity: 1; } }
+.marquee {
+  position: absolute;
+  border: 1px dashed var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 5;
+}
 .palette-tip { padding: 10px 14px 14px; font-size: 0.75rem; color: var(--faint); border-top: 1px solid var(--line); }
 
 .drag-ghost {
@@ -388,8 +412,11 @@ h1, h2, h3, p { margin: 0; }
   height: var(--node-h);
   padding: 7px 10px 0 13px;
   border: 1px solid var(--line-strong);
+  /* a light tint of the block's category colour (--c), so kinds of block stand apart at a glance */
+  border-color: color-mix(in srgb, var(--c, var(--line-strong)) 30%, var(--line-strong));
   border-radius: 7px;
   background: var(--bg-raised);
+  background: color-mix(in srgb, var(--c, var(--bg-raised)) var(--node-tint, 11%), var(--bg-raised));
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 4px 14px rgba(0, 0, 0, 0.35);
   cursor: grab;
   user-select: none;
@@ -705,6 +732,13 @@ h1, h2, h3, p { margin: 0; }
 .check-item.ok .line-link { background: var(--bg-raised); color: var(--ink-2); }
 .line-link:hover { text-decoration: underline; }
 
+/* ----------------------------------------------- filters and feature maps */
+
+.filters { display: block; max-width: 100%; image-rendering: pixelated; margin-top: 4px; }
+.fm-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.fm-head .field-hint { margin: 0; }
+.filters.sample { flex: none; width: 56px; height: 56px; border-radius: 4px; border: 1px solid var(--line); margin: 0; }
+
 /* --------------------------------------------------------------- challenges */
 
 .chal-card {
@@ -860,6 +894,8 @@ h1, h2, h3, p { margin: 0; }
   .pal-group { display: contents; }
   .pal-group h3 { display: none; }
   .chip { width: auto; }
+  .chip-row { display: contents; }
+  .chip-x { display: none; }
   .palette-tip { display: none; }
   .stage { height: 62vh; }
   .panel { border-left: 0; border-top: 1px solid var(--line); min-height: 60vh; }

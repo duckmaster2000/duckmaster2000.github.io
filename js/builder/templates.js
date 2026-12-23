@@ -34,6 +34,30 @@ function tinyResNet() {
   };
 }
 
+// A ResNet basic block as a reusable block: two 3×3 convolutions and a skip connection.
+export function resBlockDef() {
+  const n = (id, type, params, y) => ({ id, type, x: 0, y, params: Object.assign(defaultParams(type), params || {}) });
+  return {
+    nodes: [
+      n('in', 'Input', { match: false, shape: '32, 16, 16' }, 0),
+      n('c1', 'Conv2d', { out_channels: 32, kernel_size: 3, padding: 1, bias: false }, 96),
+      n('b1', 'BatchNorm', {}, 192),
+      n('r1', 'ReLU', {}, 288),
+      n('c2', 'Conv2d', { out_channels: 32, kernel_size: 3, padding: 1, bias: false }, 384),
+      n('b2', 'BatchNorm', {}, 480),
+      n('add', 'Add', {}, 576),
+      n('r2', 'ReLU', {}, 672),
+    ],
+    edges: [
+      { id: 'e1', from: 'in', to: 'c1' }, { id: 'e2', from: 'c1', to: 'b1' }, { id: 'e3', from: 'b1', to: 'r1' },
+      { id: 'e4', from: 'r1', to: 'c2' }, { id: 'e5', from: 'c2', to: 'b2' }, { id: 'e6', from: 'b2', to: 'add' },
+      { id: 'e7', from: 'in', to: 'add' }, { id: 'e8', from: 'add', to: 'r2' },
+    ],
+    inputId: 'in', outputId: 'r2', width0: 32,
+  };
+}
+const resBlock = (width) => ['Custom', { name: 'ResBlock', ref: 'resblock', width, def: resBlockDef() }];
+
 export const TEMPLATES = [
   {
     id: 'mlp', name: 'MLP', note: 'Two linear layers. Try it on MNIST.', dataset: 'mnist',
@@ -60,6 +84,13 @@ export const TEMPLATES = [
   {
     id: 'resnet', name: 'Residual block', note: 'A skip connection joined with Add, as in ResNet.', dataset: 'cifar10',
     make: tinyResNet,
+  },
+  {
+    id: 'resnet-blocks', name: 'Mini ResNet', note: 'A reusable ResBlock, used three times at two widths.', dataset: 'cifar10',
+    make: () => chain(
+      ['Input'], ...convBnRelu(32), resBlock(32), resBlock(32), ['MaxPool2d'],
+      ...convBnRelu(64), resBlock(64), ['AdaptiveAvgPool2d'], ['Flatten'], ['Linear', { out_features: 10 }],
+    ),
   },
   {
     id: 'empty', name: 'Empty', note: 'Just the Input.', dataset: null,

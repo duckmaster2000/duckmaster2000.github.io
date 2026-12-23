@@ -6,7 +6,7 @@
   analyze() works out the order to run the blocks in, every block's output
   shape and parameter count, and anything that is wrong, with a message.
 */
-import { BLOCK, cleanParams, fmtShape } from './blocks.js';
+import { BLOCK, cleanParams, fmtShape, customGraph } from './blocks.js';
 
 export function uid(prefix) {
   return (prefix || 'n') + Math.random().toString(36).slice(2, 9);
@@ -148,4 +148,41 @@ export function tidy(graph, an) {
   for (const n of graph.nodes) {
     if (!(n.id in depth)) { n.x = maxX + colW + 40; n.y = y; y += rowH; }
   }
+}
+
+/*
+  The same model with every reusable block (Custom) replaced by the blocks
+  inside it, scaled to its width. Ids inside become "<block id>/<inner id>".
+  Used to compare with code and to count the layers a model really has.
+*/
+export function expandCustom(graph, depth = 0) {
+  if (!graph.nodes.some((n) => n.type === 'Custom') || depth > 6) return graph;
+  const nodes = [];
+  const edges = [];
+  const inner = {}; // custom id -> { graph (expanded, prefixed), input, output }
+  for (const n of graph.nodes) {
+    if (n.type !== 'Custom') { nodes.push(n); continue; }
+    const p = cleanParams('Custom', n.params);
+    if (!p.def || !Array.isArray(p.def.nodes)) { nodes.push(n); continue; }
+    const g = expandCustom(customGraph(p, null), depth + 1);
+    const pre = (id) => n.id + '/' + id;
+    inner[n.id] = { input: p.def.inputId, output: pre(p.def.outputId), edges: g.edges, pre };
+    for (const m of g.nodes) {
+      if (m.id === p.def.inputId) continue;
+      nodes.push(Object.assign({}, m, { id: pre(m.id), x: n.x + (m.x || 0) * 0.01, y: n.y + (m.y || 0) * 0.01 }));
+    }
+  }
+  const from = (id) => (inner[id] ? inner[id].output : id);
+  for (const e of graph.edges) {
+    if (inner[e.to]) continue; // the block's input is wired to the blocks inside, below
+    edges.push({ id: e.id, from: from(e.from), to: e.to });
+  }
+  for (const [cid, b] of Object.entries(inner)) {
+    const src = graph.edges.find((e) => e.to === cid);
+    for (const e of b.edges) {
+      if (e.from === b.input) { if (src) edges.push({ id: cid + '/' + e.id, from: from(src.from), to: b.pre(e.to) }); }
+      else edges.push({ id: cid + '/' + e.id, from: b.pre(e.from), to: b.pre(e.to) });
+    }
+  }
+  return { nodes, edges };
 }

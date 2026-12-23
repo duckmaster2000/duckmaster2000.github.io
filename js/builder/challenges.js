@@ -19,7 +19,7 @@
     hints, solution                     shown on request
 */
 import { BLOCK, defaultParams, cleanParams, fmtShape } from './blocks.js';
-import { uid } from './graph.js';
+import { uid, analyze, expandCustom } from './graph.js';
 
 function node(type, params) {
   return { id: uid(), type, x: 0, y: 0, params: Object.assign(defaultParams(type), params || {}) };
@@ -248,6 +248,9 @@ const sameShape = (a, b) => !!a && a.length === b.length && a.every((v, i) => v 
   Returns [{ ok, text }], in order.
 */
 export function checkRules(ch, graph, an, ctx) {
+  // Count the layers inside reusable blocks too.
+  const flat = expandCustom(graph);
+  if (flat !== graph) { an = analyze(flat, an.inputId && an.shapes[an.inputId] ? an.shapes[an.inputId] : null); graph = flat; }
   const reach = new Set(an.order);
   const used = graph.nodes.filter((n) => reach.has(n.id) && n.type !== 'Input');
   const count = (t) => used.filter((n) => n.type === t).length;
