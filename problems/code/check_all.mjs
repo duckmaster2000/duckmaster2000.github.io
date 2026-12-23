@@ -1,6 +1,6 @@
 // Tries every coding problem's reference solution on its own tests, in the same Python the site uses.
 //
-//   npm install pyodide@0.29.0          (anywhere: run this from that folder, or a folder inside it)
+//   npm install pyodide@0.29.0 pyodide-torch@npm:pyodide@314.0.2          (anywhere: run this from that folder, or a folder inside it)
 //   node .../problems/code/check_all.mjs [part of an id] [--mutants file.json] [--samples]
 //
 // The solution must pass every test, and the starter code must not.  --mutants: {"id": [["text", "changed"], ...]},
@@ -23,14 +23,20 @@ const only = args[0] && !args[0].startsWith('--') ? args[0].split(',') : [''];
 const ids = readdirSync(here, { withFileTypes: true }).filter(d => d.isDirectory() && existsSync(join(here, d.name, 'checks.py')))
   .map(d => d.name).filter(id => only.some(o => (o[0] === '=' ? id === o.slice(1) : id.includes(o)))).sort();
 
+const meta = id => JSON.parse(readFileSync(join(here, `../${id}.json`), 'utf8'));
+const packages = id => (existsSync(join(here, `../${id}.json`)) ? meta(id).code.packages : ['numpy']);
+const needsTorch = id => packages(id).includes('torch');      // these run in another Python, as on the site (worker.js)
+
 // Several at once, each in a process of its own; one that hangs (a loop that never ends) is stopped.
 const jobs = Math.max(1, Math.min(6, availableParallelism() - 3, Math.ceil(ids.length / 2)));
-if (!process.env.PART && jobs > 1) {
-  const left = [...ids];
+const kinds = [ids.filter(needsTorch), ids.filter(id => !needsTorch(id))].filter(k => k.length);
+if (!process.env.PART && (jobs > 1 || kinds.length > 1)) {
+  const size = Math.max(1, Math.ceil(ids.length / jobs / 2));
+  const left = kinds.flatMap(k => Array.from({ length: Math.ceil(k.length / size) }, (_, i) => k.slice(i * size, (i + 1) * size)));
   let bad = 0;
   const one = async () => {
     while (left.length) {
-      const some = left.splice(0, Math.max(1, Math.ceil(ids.length / jobs / 2)));
+      const some = left.shift();
       await new Promise(done => {
         const child = spawn(process.execPath, [process.argv[1], some.map(id => `=${id}`).join(','), ...(at >= 0 ? args.slice(at, at + 2) : []), ...(args.includes('--samples') ? ['--samples'] : [])], { env: { ...process.env, PART: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
         child.stdout.on('data', d => process.stdout.write(d));
@@ -43,13 +49,16 @@ if (!process.env.PART && jobs > 1) {
   console.log(bad ? 'Some problems failed.' : `All ${ids.length} problems are fine.`);
   process.exit(bad ? 1 : 0);
 }
-const meta = id => JSON.parse(readFileSync(join(here, `../${id}.json`), 'utf8'));
 const read = (id, f) => readFileSync(join(here, id, f), 'utf8');
-const packages = id => (existsSync(join(here, `../${id}.json`)) ? meta(id).code.packages : ['numpy']);
 
-const { loadPyodide } = createRequire(join(process.cwd(), 'x.js'))('pyodide');
-const py = await loadPyodide(existsSync('cache') ? { packageCacheDir: './cache' } : {});
-await py.loadPackage([...new Set(ids.flatMap(packages))], { messageCallback() {} });
+const torch = ids.some(needsTorch);
+const { loadPyodide } = createRequire(join(process.cwd(), 'x.js'))(torch ? 'pyodide-torch' : 'pyodide');
+const py = await loadPyodide(existsSync('cache') && !torch ? { packageCacheDir: './cache' } : {});
+await py.loadPackage([...new Set(ids.flatMap(packages)), ...(torch ? ['typing-extensions'] : [])].filter(p => p !== 'torch'), { messageCallback() {} });
+if (torch) {
+  const file = readFileSync(join(here, '../../js/vendor/torch/torch-2.13.0-pyodide-314.0.2.whl'));
+  py.unpackArchive(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), 'wheel', { extractDir: py.runPython('import site; site.getsitepackages()[0]') });
+}
 py.FS.mkdirTree('/grader');
 for (const f of readdirSync(grader).filter(f => f.endsWith('.py'))) py.FS.writeFile(`/grader/${f}`, readFileSync(join(grader, f), 'utf8'));
 py.runPython('import sys, json; sys.path.insert(0, "/grader"); import grader');

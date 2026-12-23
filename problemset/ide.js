@@ -17,13 +17,17 @@ const FREE_START = `import numpy as np
 x = np.arange(5)
 print(x ** 2)
 `;
-const IMPORTS = { numpy: 'numpy', pandas: 'pandas', scipy: 'scipy', sklearn: 'scikit-learn' };
+const IMPORTS = { numpy: 'numpy', pandas: 'pandas', scipy: 'scipy', sklearn: 'scikit-learn', torch: 'torch', sympy: 'sympy', networkx: 'networkx' };
+// What PyTorch itself imports as soon as something is trained (its optimizers do).
+const TORCH_HELPERS = ['sympy'];
 function importedPackages(code) {
   const names = new Set();
   for (const m of code.matchAll(/^[ \t]*(?:from[ \t]+(\w+)|import[ \t]+([^#;\n]+))/gm)) {
     for (const part of (m[1] || m[2]).split(',')) names.add(part.trim().split(/[\s.]/)[0]);
   }
-  return [...names].map(n => IMPORTS[n]).filter(Boolean).sort();
+  const wanted = [...names].map(n => IMPORTS[n]).filter(Boolean);
+  if (names.has('torch')) wanted.push(...TORCH_HELPERS);
+  return [...new Set(wanted)].sort();
 }
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || '');
 
@@ -129,7 +133,7 @@ export const solutionBox = p => `<div class="solution code-solution">
 // ------------------------------------------------------------------------------------- Python
 // One worker for the page: it keeps Python, so the next problem starts at once.
 const python = {
-  worker: null, has: null, tests: [], waiting: null, timer: 0,
+  worker: null, torch: false, has: null, tests: [], waiting: null, timer: 0,
 
   end() {
     clearTimeout(this.timer);
@@ -142,7 +146,8 @@ const python = {
   // hear(message) gets every message of the worker until 'done' or 'failed'
   send(message, hear) {
     if (!this.worker) {
-      this.worker = new Worker(new URL('./coding/worker.js', import.meta.url));
+      // the Python that PyTorch runs on can only be loaded by a module
+      this.worker = new Worker(new URL('./coding/worker.js', import.meta.url), { type: this.torch ? 'module' : 'classic' });
       this.worker.onmessage = e => this.waiting && this.waiting(e.data);
       this.worker.onerror = e => { e.preventDefault(); if (this.waiting) this.waiting({ is: 'failed', text: 'Python stopped with an error. Try again.' }); };
     }
@@ -152,9 +157,12 @@ const python = {
 
   open(p, code, onState) {
     const { files = [], hidden = [] } = p.code;
-    const packages = p.free ? importedPackages(code) : p.code.packages || [];
+    const imported = importedPackages(code);
+    const optional = (p.code.optional || []).some(x => imported.includes(x)) ? [...p.code.optional, ...TORCH_HELPERS].filter(x => imported.includes(x)) : [];
+    const packages = p.free ? imported : [...new Set([...p.code.packages, ...optional])];
     const key = [p.id, ...packages].join(' ');
     if (this.has === key) return Promise.resolve();
+    if (this.torch !== packages.includes('torch')) { this.end(); this.torch = !this.torch; }      // another Python
     return new Promise((resolve, reject) => {
       this.send({ do: 'open', problem: { id: p.id, free: !!p.free, packages, files, hidden } }, m => {
         if (m.is === 'state') onState(m.text);
@@ -247,7 +255,7 @@ export function makeIde(p, { changed }) {
     try {
       await python.open(p, editor.text(), text => { if (busy === turn) say(text); });
     } catch (e) {
-      if (busy === turn) finish(turn, () => say(e.message, 'bad'));
+      if (busy === turn) finish(turn, () => { results.hidden = true; say(e.message, 'bad'); });
       return;
     }
     if (busy !== turn) return;

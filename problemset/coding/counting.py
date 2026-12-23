@@ -4,19 +4,82 @@ import itertools
 
 import numpy as np
 
-import grader as g
-import tinytorch
+import torch
+from torch.overrides import TorchFunctionMode, resolve_name
 
-tinytorch.install()
-import torch  # noqa: E402  (the stand-in)
+import grader as g
 
 ALLOWED = ["torch", "torch.nn"]
+LAYERS = (torch.nn.Conv1d, torch.nn.Linear, torch.nn.ReLU, torch.nn.Flatten, torch.nn.Identity)
+
+# What `forward` may do outside the layers: change dtype or shape, add, sum, round, and pick entries by position.
+FREELY = set("""to type type_as float double half int long short bool cpu detach clone contiguous requires_grad_
+    reshape view flatten unflatten unsqueeze squeeze permute transpose swapaxes swapdims movedim moveaxis t T mT expand expand_as
+    reshape_as view_as chunk split narrow select cat concat stack sum round
+    size dim ndim numel nelement shape dtype device is_floating_point requires_grad __len__ __repr__ __format__ data
+    zeros ones zeros_like ones_like tensor as_tensor new_zeros new_ones""".split())
+SIGNS = {"sub": "-", "rsub": "-", "mul": "*", "rmul": "*", "truediv": "/", "div": "/", "rtruediv": "/", "rdiv": "/", "matmul": "@", "rmatmul": "@",
+         "pow": "**", "rpow": "**", "neg": "-", "mod": "%", "rmod": "%", "floordiv": "//", "rfloordiv": "//", "and": "&", "or": "|", "xor": "^",
+         "invert": "~", "eq": "==", "ne": "!=", "lt": "<", "le": "<=", "gt": ">", "ge": ">="}
+READS = {"bool": "A branch that depends on pixel values", "iter": "A loop over the entries of a tensor", "int": "Reading a value as a Python number",
+         "float": "Reading a value as a Python number", "index": "Reading a value as a Python number", "item": "Reading a value as a Python number",
+         "tolist": "Reading values as Python numbers", "numpy": "Leaving PyTorch", "array": "Leaving PyTorch", "setitem": "Writing into a tensor"}
+_layer = [0]            # > 0 inside one of the layers
+
+
+def _enter(module, _):
+    _layer[0] += type(module) in LAYERS
+
+
+def _leave(module, *_):
+    _layer[0] -= type(module) in LAYERS
+
+
+torch.nn.modules.module.register_module_forward_pre_hook(_enter)
+torch.nn.modules.module.register_module_forward_hook(_leave)
+
+
+class _Forward(TorchFunctionMode):
+    """While the visitor's `forward` runs: everything that is done to a tensor outside the layers passes here."""
+
+    def __torch_function__(self, func, types, args=(), kwargs=None):
+        if not _layer[0]:
+            path = (resolve_name(func) or getattr(func, "__name__", str(func))).split(".")
+            name = path[-2] if path[-1] in ("__get__", "__set__") and len(path) > 1 else path[-1]
+            plain = name.strip("_")
+            if name in FREELY or name == "__getitem__" and not _picks_by_value(args):
+                pass
+            elif plain in ("add", "radd", "iadd"):
+                if not all(isinstance(a, torch.Tensor) or plain == "radd" and a == 0 for a in args[:2]):
+                    raise _not_allowed("Adding a number in `forward` (use a bias)")
+            elif name.startswith("__") and plain in READS or plain in ("item", "tolist", "numpy"):
+                raise _not_allowed(f"{READS[plain]} in `forward`")
+            elif name.startswith("__") and plain in SIGNS:
+                raise _not_allowed(f"`{SIGNS[plain]}` in `forward`")
+            else:
+                raise _not_allowed(f"`{plain}` in `forward`")
+        return func(*args, **(kwargs or {}))
+
+
+def _picks_by_value(args):
+    at = args[1] if isinstance(args[1], tuple) else (args[1],)
+    return any(isinstance(i, torch.Tensor) for i in at)
+
+
+def _not_allowed(what):
+    return RuntimeError(f"{what} is not allowed in this problem. Outside the layers, only change dtype or shape, sum, and round.")
 
 
 def _run(model, rows, name):
     images = torch.tensor(rows, dtype=torch.int32)
     before = images.numpy().copy()
-    out = model(images)
+    if isinstance(model, torch.nn.Module):
+        for m in model.modules():
+            if type(m).__module__.startswith("torch.") and type(m) not in (*LAYERS, torch.nn.Sequential):
+                raise g.Fail(f"`nn.{type(m).__name__}` is not one of the layers this problem allows: Conv1d, Linear, ReLU, Flatten, Identity, Sequential.")
+    _layer[0] = 0
+    with _Forward():
+        out = model(images)
     if not np.array_equal(before, images.numpy()):
         raise g.Fail("`forward` changed `images`. Work on a copy: `images.float()` makes one.")
     if out is None:

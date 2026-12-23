@@ -2,7 +2,7 @@
   "id": "count-adjacent-ones",
   "number": 1187,
   "title": "Count Adjacent 11 Pairs",
-  "statement": "A binary sequence may contain overlapping adjacent pairs of ones. Build a fixed neural network that counts each length-two `1,1` window.\n\nWrite the class `AdjacentOnesModel`.\n\nInput: binary `torch.int32` tensor `(B,L)` with `L >= 2`. Output: int32 tensor `(B,)`, where a row containing `r` consecutive ones contributes `max(r-1,0)` for that run.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.\n\nThis page runs your code on a small imitation of PyTorch, which has only what these rules allow.",
+  "statement": "A binary sequence may contain overlapping adjacent pairs of ones. Build a fixed neural network that counts each length-two `1,1` window.\n\nWrite the class `AdjacentOnesModel`.\n\nInput: binary `torch.int32` tensor `(B,L)` with `L >= 2`. Output: int32 tensor `(B,)`, where a row containing `r` consecutive ones contributes `max(r-1,0)` for that run.\n\n#### Rules\n\n- Only `torch` and `torch.nn` may be imported, and the layers `Conv1d`, `Linear`, `ReLU`, `Flatten`, `Identity` and `Sequential`.\n- Set the weights and biases by hand in the constructor, which takes no arguments. No training, no optimizer.\n- In `forward`, outside the layers, only change dtype and shape, sum, and round before turning the result into int32. No comparisons, `abs`, `diff`, `roll`, `where`, `argmax`, sorting or `nonzero`, and no loops or branches that depend on the pixels.\n- One model has to work for every batch size and every length.",
   "topics": [
     "PyTorch training",
     "CNNs"
@@ -12,7 +12,8 @@
   "type": "program",
   "code": {
     "packages": [
-      "numpy"
+      "numpy",
+      "torch"
     ]
   },
   "answer": {},

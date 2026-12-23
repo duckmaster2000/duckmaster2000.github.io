@@ -97,7 +97,8 @@ Its JSON has `"answer": {}` and a `code` field:
 
 | Field | What it holds |
 |---|---|
-| `packages` | `numpy`, `pandas`, `scikit-learn` (brings SciPy). A visitor downloads only what is named. |
+| `packages` | `numpy`, `pandas`, `scikit-learn` (brings SciPy), `torch`. A visitor downloads only what is named; PyTorch is about 40 MB with its Python. A problem that trains with PyTorch also needs `sympy`, which its optimizers import (added by itself when `torch` is `optional`). |
+| `optional` | Optional. Packages that are loaded only when the visitor's code imports them, such as `torch`. |
 | `files` | Optional. Data in `problems/code/<id>/files/`: shown on the page and next to the visitor's program. |
 | `hidden` | Optional. Data in `problems/code/<id>/hidden/`, for the tests only. |
 | `seconds` | Optional. How long the program may take before it is stopped, from 1 to 300 (10 if left out). |
@@ -125,7 +126,7 @@ The rest is in the folder `problems/code/<id>/`:
   problems of one kind share.
 - `samples.json`: the samples as the page shows them. It is written by the command below, not by hand.
 
-After adding or changing one, run this from any folder where `npm install pyodide@0.29.0` was run:
+After adding or changing one, run this from any folder where `npm install pyodide@0.29.0 pyodide-torch@npm:pyodide@314.0.2` was run:
 
 ```
 node <this repository>/problems/code/check_all.mjs --samples             # all of them, about a minute
@@ -135,8 +136,11 @@ node <this repository>/problems/code/check_all.mjs cosine --samples      # those
 It checks that the solution passes every test and that the starter code does not, and writes `samples.json`.
 `make_tables.py` and `make_regression.py` made the data files (always the same ones).
 
-PyTorch does not run in a browser. The problems that use it run on `problemset/coding/tinytorch.py`, a small imitation
-that has only the layers and tensor operations those problems allow.
+PyTorch is an unofficial build for the browser, kept in `js/vendor/torch/` (its README says where it is from and what it
+can't do). It needs a newer Python than the other problems use, so a problem with `torch` in its `packages` runs in that
+one. `check_all.mjs` does the same.
+
+**Problemset → Python editor** (`problemset/?python`) runs any code, without a problem, with the packages it imports.
 
 The Problemset editor can change a coding problem's statement, hints and other details, but not its code or tests.
 Mock tests leave coding problems out.

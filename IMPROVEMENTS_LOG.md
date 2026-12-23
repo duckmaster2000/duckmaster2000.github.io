@@ -1048,6 +1048,11 @@ not be fixed. This file stays in the repository; the website build leaves it out
     problem, in the same editor. It loads the packages the code imports (NumPy, pandas, SciPy, scikit-learn). The tests
     of the PyTorch problems no longer look inside the imitation of PyTorch, so they can run on another torch.
     Test: free_test (new).
+123. **Real PyTorch (asked for):** PyTorch 2.13.0, compiled for the browser by mmtftr/pyodide-pytorch (unofficial;
+    `js/vendor/torch/README.md`), replaces the small imitation in the 12 PyTorch problems and works in the Python
+    editor and the regression projects. All 12 solutions pass on it and the known mistakes are still caught. The
+    rules ("outside the layers, only change dtype or shape, sum, and round") are now checked while `forward` runs.
+    Tried in Chrome only. Test: torch_page_test (new).
 
 ## Ideas for bigger or visible changes (not made)
 
